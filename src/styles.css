@@ -1090,3 +1090,4 @@ a { color: var(--accent); }
 .pill-btn:disabled { opacity: 0.4; }
 .again-tag { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #9cc6ff; padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, var(--t) 14%, transparent); }
 .nbox .r { font-size: 14px; }
+.loop-credit { margin: 0; text-align: center; font-size: 11px; color: var(--faint); }

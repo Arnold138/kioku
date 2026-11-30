@@ -139,3 +139,12 @@ export function carCommand(alts: string[]): 1 | 2 | 3 | 4 | 5 | null {
   }
   return null
 }
+
+/**
+ * v1.25 — Phrases et blocs sont lus 2 fois : tout de suite, puis 4 s après le début du décompte.
+ * Le décompte s'allonge pour que la 2e lecture se termine avant la traduction (phrase longue → 12 à 15 s).
+ * `said` = durée de la 1re lecture en secondes.
+ */
+export const SECOND_READ_AT = 4
+export const readsTwice = (tag: LoopTag): boolean => tag === 'phrase' || tag === 'block'
+export const thinkTime = (gap: number, said: number): number => Math.min(20, Math.max(gap, SECOND_READ_AT + Math.ceil(said) + 1))

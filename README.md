@@ -4,6 +4,15 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.25 — Une vraie voix japonaise
+
+- **Nouvelle voix japonaise** : tous les mots, phrases et blocs ont été enregistrés avec la voix **青山龍星 (Aoyama Ryūsei)** de VOICEVOX, gratuite, posée et bien articulée, un peu ralentie pour bien entendre les particules. Partout dans l'app : séances, écoute en boucle, mode voiture, bibliothèque. La voix de l'appareil ne sert plus que pour tes cartes perso.
+- **Lectures vérifiées** : quand la voix lisait un kanji autrement que la carte (ex. 何 lu « nani » au lieu de « nan », 晴れる, 明後日…), elle lit les kana de la carte à la place (71 cas).
+- **Phrases et blocs lus 2 fois** dans l'écoute en boucle : tout de suite, puis **4 s plus tard**, avant la fin du décompte. Le décompte s'allonge tout seul pour les longues phrases (jusqu'à 12–15 s). Les mots seuls restent lus une fois.
+- **Mode voiture** : pareil, une phrase est relue une 2e fois pendant que tu réfléchis.
+- Crédit : « VOICEVOX:青山龍星 » (affiché dans les réglages de l'écoute).
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), mêmes cartes, rien de nouveau dans la sauvegarde. Copie `kioku:backup:avant-v1.25` à la première ouverture.
+
 ## Nouveautés de la version 1.24 — L'écoute tourne vraiment
 
 - **Plus les mêmes mots à chaque écoute** : l'app retient ce qui est déjà passé. Chaque nouvelle écoute commence par ce que tu n'as **jamais entendu**, puis par ce que tu as entendu **il y a le plus longtemps**. Ça marche pour les mots ratés, les mots nouveaux, les phrases et les blocs.

@@ -48,7 +48,14 @@ export function CarMode() {
       await (prod ? speakFr(item.fr) : speak(item.kana || item.jp))
       if (!alive) return
       setPhase('think')
-      await wait(item.kind === 'sentence' ? 6000 : 4000)
+      if (!prod && item.kind === 'sentence') {
+        // v1.25 : une phrase est relue une 2e fois 4 s plus tard
+        await wait(4000)
+        if (!alive) return
+        await speak(item.kana || item.jp)
+        if (!alive) return
+        await wait(1500)
+      } else await wait(item.kind === 'sentence' ? 6000 : 4000)
       if (!alive) return
       reveal()
       setShown(true)
