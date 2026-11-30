@@ -4,6 +4,13 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.26 — Ryūsei pour de vrai, partout
+
+- **La voix de Ryūsei se joue enfin sur iPhone** : l'iPhone refusait de lire les sons enregistrés quand ils ne partaient pas directement d'un tap (carte qui se retourne, écoute qui avance seule, mode voiture). L'app prenait alors la voix de secours de l'iPhone (féminine). Les sons passent maintenant par un autre lecteur (Web Audio), que l'iPhone laisse jouer seul une fois qu'on a touché l'écran. Chaque tap le réactive (après un appel, par exemple), et il joue même téléphone en mode silencieux.
+- **Plus que Ryūsei, même en mode normal** : les morceaux qu'on touche pour les entendre (blocs des phrases, variantes, mots dans les phrases) ont aussi été enregistrés avec sa voix.
+- **Écoute en boucle** : le son suivant est préparé pendant que le précédent joue (pas de blanc entre deux cartes).
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), mêmes cartes, rien de nouveau dans la sauvegarde. Copie `kioku:backup:avant-v1.26` à la première ouverture.
+
 ## Nouveautés de la version 1.25 — Une vraie voix japonaise
 
 - **Nouvelle voix japonaise** : tous les mots, phrases et blocs ont été enregistrés avec la voix **青山龍星 (Aoyama Ryūsei)** de VOICEVOX, gratuite, posée et bien articulée, un peu ralentie pour bien entendre les particules. Partout dans l'app : séances, écoute en boucle, mode voiture, bibliothèque. La voix de l'appareil ne sert plus que pour tes cartes perso.

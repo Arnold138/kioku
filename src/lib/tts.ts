@@ -75,7 +75,7 @@ function synthJa(text: string, rate?: number): Promise<void> {
 
 export function stopSpeaking() {
   if (hasSynth()) speechSynthesis.cancel()
-  if (player && !player.paused) player.pause()
+  playGen++
   stopClip?.()
 }
 
@@ -93,7 +93,6 @@ export function frKey(text: string): string {
 // Un seul lecteur audio, « débloqué » par un tap (sur iPhone, un son ne peut partir seul qu'ensuite).
 let player: HTMLAudioElement | null = null
 const audio = () => (player ??= typeof Audio !== 'undefined' ? new Audio() : null)
-const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
 
 function synthFr(text: string, rate: number): Promise<void> {
   if (!hasSynth() || !text) return Promise.resolve()
@@ -112,13 +111,91 @@ function synthFr(text: string, rate: number): Promise<void> {
   })
 }
 
-/** Joue un son enregistré. Répond false s'il n'existe pas ou ne peut pas être lu (on passe alors à la voix de l'appareil). */
+// v1.26 — Les sons enregistrés passent par le Web Audio : sur iPhone, une fois débloqué par un tap,
+// il peut jouer seul ensuite (écoute en boucle, voiture, retournement de carte). Avant, le lecteur audio était
+// souvent refusé hors d'un tap et c'était la voix de l'iPhone (féminine) qui parlait à la place.
+type Ctx = AudioContext
+let ctx: Ctx | null = null
+function getCtx(): Ctx | null {
+  if (ctx) return ctx
+  const C = typeof window !== 'undefined' ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) : undefined
+  if (!C) return null
+  try {
+    // iPhone : jouer même en mode silencieux, comme une appli de musique
+    const nav = navigator as Navigator & { audioSession?: { type: string } }
+    if (nav.audioSession) nav.audioSession.type = 'playback'
+    ctx = new C()
+  } catch {
+    ctx = null
+  }
+  return ctx
+}
+
+const buffers = new Map<string, Promise<AudioBuffer | null>>()
+function loadBuffer(c: Ctx, url: string): Promise<AudioBuffer | null> {
+  let p = buffers.get(url)
+  if (!p) {
+    p = fetch(url)
+      .then((r) => (r.ok && (r.headers.get('content-type') ?? '').startsWith('audio') ? r.arrayBuffer() : null))
+      .then((ab) => (ab ? new Promise<AudioBuffer | null>((res) => c.decodeAudioData(ab, res, () => res(null))) : null))
+      .catch(() => null)
+    buffers.set(url, p)
+    if (buffers.size > 120) buffers.delete(buffers.keys().next().value as string)
+    void p.then((b) => { if (!b) buffers.delete(url) })
+  }
+  return p
+}
+
+/** Prépare le son suivant à l'avance (pas d'attente entre deux cartes). */
+export function prefetchJa(text: string) {
+  const c = getCtx()
+  if (c && text) void loadBuffer(c, `${import.meta.env.BASE_URL}ja/${frKey(text)}.m4a`)
+}
+
+let playGen = 0
 let stopClip: (() => void) | null = null
-function playClip(url: string, rate: number): Promise<boolean> {
+/** Joue un son enregistré. Répond false s'il n'existe pas ou ne peut pas être lu (on passe alors à la voix de l'appareil). */
+async function playClip(url: string, rate: number): Promise<boolean> {
+  const my = ++playGen
+  stopClip?.()
+  if (hasSynth()) speechSynthesis.cancel()
+  const c = getCtx()
+  if (c) {
+    if (c.state !== 'running') await c.resume().catch(() => {})
+    if (c.state === 'running') {
+      const buf = await loadBuffer(c, url)
+      if (my !== playGen) return true // un autre son a pris la place entre-temps
+      if (!buf) return false
+      return new Promise<boolean>((resolve) => {
+        const src = c.createBufferSource()
+        src.buffer = buf
+        src.playbackRate.value = rate
+        src.connect(c.destination)
+        let done = false
+        const finish = () => {
+          if (done) return
+          done = true
+          if (stopClip === stop) stopClip = null
+          resolve(true)
+        }
+        const stop = () => {
+          try { src.stop() } catch { /* déjà fini */ }
+          finish()
+        }
+        stopClip = stop
+        src.onended = finish
+        src.start()
+        setTimeout(finish, buf.duration * 1000 / rate + 1500) // au cas où « ended » ne viendrait pas
+      })
+    }
+  }
+  return playElement(url, rate, my)
+}
+
+/** Secours sans Web Audio : le lecteur audio classique. */
+function playElement(url: string, rate: number, my: number): Promise<boolean> {
   const el = audio()
   if (!el) return Promise.resolve(false)
-  stopClip?.() // le son précédent est terminé pour de bon
-  if (hasSynth()) speechSynthesis.cancel()
   return new Promise((resolve) => {
     let settled = false
     const finish = (ok: boolean) => {
@@ -132,7 +209,8 @@ function playClip(url: string, rate: number): Promise<boolean> {
     }
     const onEnd = () => finish(true)
     const onErr = () => finish(false)
-    const stop = () => finish(true)
+    const stop = () => { el.pause(); finish(true) }
+    if (my !== playGen) return resolve(true)
     stopClip = stop
     const guard = setTimeout(() => finish(true), 20_000)
     el.addEventListener('ended', onEnd)
@@ -166,10 +244,16 @@ export async function keepAwake(): Promise<() => void> {
 
 /** v1.21 : sur iPhone, la voix doit d'abord partir d'un tap. On lance une phrase muette au moment du tap. */
 export function unlockSpeech() {
-  const el = audio()
-  if (el && el.paused) {
-    el.src = SILENCE
-    el.play().catch(() => {})
+  const c = getCtx()
+  if (c) {
+    void c.resume().catch(() => {})
+    try {
+      // un son vide joué pendant le tap : c'est ce qui débloque le son sur iPhone
+      const src = c.createBufferSource()
+      src.buffer = c.createBuffer(1, 1, 22050)
+      src.connect(c.destination)
+      src.start(0)
+    } catch { /* rien */ }
   }
   if (!hasSynth()) return
   try {
@@ -177,4 +261,13 @@ export function unlockSpeech() {
     u.volume = 0
     speechSynthesis.speak(u)
   } catch { /* rien */ }
+}
+
+// v1.26 : chaque tap dans l'app (re)débloque le son — après un appel ou une mise en veille, iOS le coupe.
+if (typeof document !== 'undefined') {
+  const wake = () => {
+    const c = getCtx()
+    if (c && c.state !== 'running') unlockSpeech()
+  }
+  for (const ev of ['touchend', 'pointerdown', 'click', 'keydown']) document.addEventListener(ev, wake, { capture: true, passive: true })
 }

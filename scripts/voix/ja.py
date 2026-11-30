@@ -46,6 +46,18 @@ def items():
         out[(s.get('kana') or s['jp']).strip()] = (s['jp'], s.get('kana') or s['jp'])
     for c in d('chunks.json'):
         out[c['kana'].strip()] = (c['jp'], c['kana'])
+    # v1.26 : aussi les morceaux qu'on peut toucher pour les entendre (blocs des phrases, variantes, mots des phrases)
+    for sb in d('blocks.json').values():
+        for b in sb['b']:
+            out.setdefault(b[1].strip(), (b[0], b[1]))
+        v = sb.get('v')
+        if v:
+            out.setdefault(v['kana'].strip(), (v['jp'], v['kana']))
+    for words in d('gloss.json').values():
+        for w in words:
+            if w[1].strip():
+                out.setdefault(w[1].strip(), (w[0], w[1]))
+    out.pop('', None)
     return out
 
 def main():

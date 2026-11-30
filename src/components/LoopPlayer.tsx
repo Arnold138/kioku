@@ -4,7 +4,7 @@ import { useStore } from '../lib/store'
 import { dayNumber } from '../lib/scheduler'
 import { LOOP_DURATIONS, LOOP_FORMATS, LOOP_GAPS, SECOND_READ_AT, buildLoop, readsTwice, thinkTime, loadLoopPrefs, loadPending, loadSeen, markSeen, saveLoopPrefs, savePending, type LoopEntry } from '../lib/loop'
 import { toRomaji } from '../lib/romaji'
-import { keepAwake, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
+import { keepAwake, prefetchJa, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
 import { Icon } from './ui'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -73,6 +73,8 @@ export function LoopPlayer() {
         heard.current.push(cur)
         keep()
       }
+      const nxt = seq[(idx + 1) % seq.length]
+      if (nxt) prefetchJa(nxt.it.kana || nxt.it.jp) // v1.26 : le son suivant est prêt à l'avance
       const say = () => speak(cur.it.kana || cur.it.jp)
       const t0 = Date.now()
       await say()
