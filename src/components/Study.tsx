@@ -8,6 +8,7 @@ import { estimateLevel } from '../lib/level'
 import { countDue } from '../lib/queue'
 import { aidLevel, romajiHidden, type Aid } from '../lib/aid'
 import { SayBack, SayFront, isSayCard } from './SayCard'
+import { Recap } from './Recap'
 import { contextFor } from '../lib/context'
 import { blocksFor, useBlocksReady } from '../lib/blocks'
 import { GapCard, type GapResult as BlockResult } from './GapCard'
@@ -484,6 +485,17 @@ export function Study() {
     const prog = computeProgress(state, items)
     const est = estimateLevel(prog.wordsKnownR)
     const toNext = est.next ? Math.max(0, est.next.at - prog.wordsKnownR) : 0
+    // v1.26 : séance normale terminée → le grand résumé (anneaux, courbes, objectif N4)
+    if (!s.practice && s.answered > 0)
+      return (
+        <Recap
+          s={s} acc={acc} mins={mins} deferred={deferred}
+          onEnd={endSession}
+          onRetry={() => startSession({ ...ALL, scope: 'practice', keys: s.missed }, 0)}
+          onMoreReviews={() => startSession({ ...s.filter, moreReviews: 10 }, s.extra, { typeTr: s.typeTr })}
+          onMoreCards={() => startSession(s.filter, s.extra + 10, { typeTr: s.typeTr })}
+        />
+      )
     return (
       <motion.div className="study neon" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         <div className="study-top">

@@ -1,3 +1,4 @@
+import { kwKey } from './recap'
 import { create } from 'zustand'
 import {
   type AppState,
@@ -258,6 +259,8 @@ interface Store {
   setLoop: (on: boolean) => void
   /** v1.23 : le temps passé dans l'écoute en boucle compte dans le temps de pratique (sans XP). */
   addListenTime: (sec: number) => void
+  /** v1.26 : relevé du nombre de mots retenus, une fois par jour (courbe du résumé de fin de séance). */
+  noteKnown: (known: number) => void
   toasts: Toast[]
   confettiTick: number
   sync: { status: 'off' | 'idle' | 'syncing' | 'ok' | 'error'; email?: string; last?: number; message?: string }
@@ -939,6 +942,14 @@ export const useStore = create<Store>((set, get) => {
       if (reward.ok / reward.total >= 0.8) set((x) => ({ confettiTick: x.confettiTick + 1 }))
       afterAction()
       return reward
+    },
+
+    noteKnown: (known) => {
+      const { state } = get()
+      const k = kwKey(dayNumber(Date.now()))
+      if (state.ach[k] !== undefined || !Number.isFinite(known)) return
+      commit({ ach: { ...state.ach, [k]: Math.max(0, Math.round(known)) } })
+      afterAction()
     },
 
     addListenTime: (sec0) => {

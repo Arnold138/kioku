@@ -1,4 +1,4 @@
-"""v1.25 — Enregistre le japonais (mots, phrases, blocs) avec VOICEVOX, voix « 青山龍星 » (Aoyama Ryūsei).
+"""v1.25 — Enregistre le japonais (mots, phrases, blocs) avec VOICEVOX, voix « 青山龍星 » (Aoyama Ryūsei), style しっとり (posé).
 Crédit obligatoire : « VOICEVOX:青山龍星 ».
 
 Usage : python3 scripts/voix/ja.py <dossier_voicevox> [--check]
@@ -14,8 +14,9 @@ from fr import key  # même clé que l'app
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 OUT = os.path.join(ROOT, 'public', 'ja')
-STYLE = 13  # 青山龍星 ノーマル
-SPEED = 0.92
+STYLE = 84  # 青山龍星 しっとり (v1.26 : moins robotique, choisi par Arnold)
+SPEED = 0.97
+INTONATION = 1.2
 
 H2K = {chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)}
 def kata(s): return ''.join(H2K.get(ch, ch) for ch in s)
@@ -85,9 +86,10 @@ def main():
             if check:
                 continue
             q.speed_scale = SPEED
+            q.intonation_scale = INTONATION
             wav = os.path.join(tmp, 'a.wav')
             open(wav, 'wb').write(syn.synthesis(q, STYLE))
-            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-ac', '1', '-c:a', 'aac', '-b:a', '40k', out], check=True)
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-ac', '1', '-c:a', 'aac', '-b:a', '64k', out], check=True)
             n += 1
             if n % 200 == 0:
                 print(n, flush=True)
