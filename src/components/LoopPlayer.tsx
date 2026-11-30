@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { dayNumber } from '../lib/scheduler'
-import { LOOP_DURATIONS, LOOP_FORMATS, LOOP_GAPS, buildLoop, loadLoopPrefs, saveLoopPrefs, type LoopEntry } from '../lib/loop'
+import { LOOP_DURATIONS, LOOP_FORMATS, LOOP_GAPS, buildLoop, loadLoopPrefs, loadPending, loadSeen, markSeen, saveLoopPrefs, savePending, type LoopEntry } from '../lib/loop'
 import { toRomaji } from '../lib/romaji'
 import { keepAwake, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
 import { Icon } from './ui'
@@ -18,7 +18,9 @@ const fit = (jp: string) => (jp.length <= 3 ? 56 : jp.length <= 6 ? 40 : jp.leng
 export function LoopPlayer() {
   const { state, items, setLoop, addListenTime } = useStore()
   const [prefs, setPrefs] = useState(loadLoopPrefs)
-  const list = useMemo(() => buildLoop(state.cards, items, dayNumber(Date.now()), 90, prefs.fmt), [prefs.fmt]) // eslint-disable-line
+  // v1.24 : la liste est refaite à chaque nouveau tour, en commençant par ce qui n'est pas encore passé
+  const [gen, setGen] = useState(0)
+  const list = useMemo(() => buildLoop(state.cards, items, dayNumber(Date.now()), 400, prefs.fmt, loadSeen()), [prefs.fmt, gen]) // eslint-disable-line
   const [draft, setDraft] = useState(prefs)
   const [setup, setSetup] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -27,10 +29,14 @@ export function LoopPlayer() {
   const [cd, setCd] = useState<number | null>(null)
   const [showFr, setShowFr] = useState(false)
   // v1.23 : à la fin, « C'était compliqué ? » → Oui : on réécoute une fois ce qu'on vient d'entendre ; Non : on continue
-  const [ask, setAsk] = useState(false)
+  // v1.24 : une écoute coupée (appel, appli quittée) est gardée ; au retour on demande « dur ou facile ? »
+  const [pending0] = useState(loadPending)
+  const [ask, setAsk] = useState(!!pending0)
   const [again, setAgain] = useState<LoopEntry[] | null>(null)
-  const heard = useRef<LoopEntry[]>([]) // ce qui est passé pendant l'écoute en cours, dans l'ordre
-  const mainIdx = useRef(0)
+  const [resumed, setResumed] = useState(!!pending0)
+  const heard = useRef<LoopEntry[]>(pending0?.entries ?? []) // ce qui est passé pendant l'écoute en cours, dans l'ordre
+  const roundSec = useRef(pending0?.sec ?? 0) // durée écoutée de ce tour
+  const keep = () => savePending({ entries: heard.current, sec: roundSec.current, at: Date.now() })
   const seq = again ?? list
   const cur = seq.length ? seq[idx % seq.length] : null
 
@@ -62,7 +68,11 @@ export function LoopPlayer() {
         if (touched) void speak(cur.it.kana || cur.it.jp) // en pause : on fait juste entendre le mot choisi
         return
       }
-      if (!again && !heard.current.some((e) => e.it.id === cur.it.id)) heard.current.push(cur)
+      markSeen([cur.it.id])
+      if (!again && !heard.current.some((e) => e.it.id === cur.it.id)) {
+        heard.current.push(cur)
+        keep()
+      }
       await speak(cur.it.kana || cur.it.jp)
       for (let n = prefs.gap; n > 0; n--) {
         if (!alive) return
@@ -97,37 +107,54 @@ export function LoopPlayer() {
     if (!playing) return
     const t = setInterval(() => {
       spent.current++
+      if (!again) roundSec.current++
       if (spent.current >= 30) { addListenTime(spent.current); spent.current = 0 }
     }, 1000)
     return () => {
       clearInterval(t)
       if (spent.current) { addListenTime(spent.current); spent.current = 0 }
     }
-  }, [playing]) // eslint-disable-line
+  }, [playing, again]) // eslint-disable-line
   useEffect(() => {
     if (left === 0 && !again && playing) endRound()
   }, [left]) // eslint-disable-line
+  // v1.24 : l'appli passe en arrière-plan (appel, autre appli) → on s'arrête et on garde l'écoute pour le retour
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden' && playing && heard.current.length) {
+        setResumed(true)
+        endRound()
+      }
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [playing]) // eslint-disable-line
 
   function endRound() {
     stopSpeaking()
-    if (!again) mainIdx.current = idx
+    if (heard.current.length) keep()
     setPlaying(false)
     setAsk(true)
   }
-  /** Oui : on réécoute une fois chaque mot / phrase de l'écoute qu'on vient de finir. */
+  /** Dur : on réécoute une fois chaque mot / phrase de l'écoute qu'on vient de finir. */
   const replayHard = () => {
     unlockSpeech()
-    setAgain((a) => a ?? [...heard.current])
+    setResumed(false)
+    setAgain([...heard.current])
     setIdx(0)
     setAsk(false)
     setPlaying(true)
   }
-  /** Non : on repart sur un tour normal, à la suite, avec la même durée. */
+  /** Facile : nouveau tour, avec ce qui n'est pas encore passé (liste refaite), même durée. */
   const goOn = () => {
     unlockSpeech()
     heard.current = []
+    roundSec.current = 0
+    savePending(null)
+    setResumed(false)
     setAgain(null)
-    setIdx(list.length ? (mainIdx.current + 1) % list.length : 0)
+    setGen((g) => g + 1)
+    setIdx(0)
     setLeft(prefs.dur * 60)
     setAsk(false)
     setPlaying(true)
@@ -148,8 +175,12 @@ export function LoopPlayer() {
   const start = () => {
     unlockSpeech()
     saveLoopPrefs(draft)
-    if (draft.fmt !== prefs.fmt) setIdx(0)
+    setIdx(0)
     heard.current = []
+    roundSec.current = 0
+    savePending(null)
+    setResumed(false)
+    setGen((g) => g + 1)
     setAgain(null)
     setAsk(false)
     setPrefs(draft)
@@ -185,12 +216,12 @@ export function LoopPlayer() {
         </div>
       ) : ask ? (
         <div className="lis-stage loop-ask">
-          <div className="eyebrow">{again ? 'réécoute terminée' : 'écoute terminée'}</div>
-          <div className="mean">C'était compliqué ?</div>
-          <p className="loop-note">{heard.current.length} mot{heard.current.length > 1 ? 's' : ''} et phrases entendus. Oui : on les réécoute une fois chacun. Non : on continue avec la suite.</p>
+          <div className="eyebrow">{resumed ? 'écoute interrompue' : again ? 'réécoute terminée' : 'écoute terminée'}</div>
+          <div className="mean">{again ? 'Et cette fois ?' : `Ton écoute (${Math.max(1, Math.round(roundSec.current / 60))} min)`}</div>
+          <p className="loop-note">{heard.current.length} élément{heard.current.length > 1 ? 's' : ''} entendu{heard.current.length > 1 ? 's' : ''}. C'était plutôt dur ou facile ?</p>
           <div className="ask-btns">
-            <button className="pill-btn" onClick={replayHard} disabled={!heard.current.length}>Oui, on les réécoute</button>
-            <button className="pill-btn ghost" onClick={goOn}>Non, on continue</button>
+            <button className="pill-btn" onClick={replayHard} disabled={!heard.current.length}>Dur, on les réécoute</button>
+            <button className="pill-btn ghost" onClick={goOn}>Facile, on passe à d'autres</button>
           </div>
         </div>
       ) : (
