@@ -13,12 +13,12 @@ describe('v1.23 — le temps d\'écoute compte dans « Progrès »', () => {
     useStore.getState().init()
     useStore.setState({ state: emptyState() })
   })
-  it('les secondes écoutées s\'ajoutent au temps du jour, sans XP ni carte', () => {
+  it('les secondes écoutées s\'ajoutent au temps du jour, sans carte répondue', () => {
     useStore.getState().addListenTime(30)
     useStore.getState().addListenTime(30)
     const d = Object.values(useStore.getState().state.daily[todayKey()])[0]
     expect(secToday()).toBe(60)
-    expect(d.xp).toBe(0)
+    // v1.24.1 : pas de test sur l'XP — le temps peut valider un défi du jour (ex. « Pratiquer »), qui change selon la date
     expect(d.n).toBe(0)
     expect(Object.keys(useStore.getState().state.cards)).toHaveLength(0)
   })
