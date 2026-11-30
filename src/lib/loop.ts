@@ -41,6 +41,45 @@ export function saveLoopPrefs(p: LoopPrefs) {
   try { localStorage.setItem(LS_LOOP, JSON.stringify(p)) } catch { /* navigation privée */ }
 }
 
+// v1.24 — Ce qui est déjà passé dans l'écoute (sur cet appareil) : id → minute du dernier passage.
+// La liste suivante commence par ce qui n'est jamais passé, puis ce qui est passé il y a le plus longtemps.
+const LS_SEEN = 'kioku:ecoute:vu'
+export type LoopSeen = Record<string, number>
+export function loadSeen(): LoopSeen {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_SEEN) ?? '{}') as unknown
+    return v && typeof v === 'object' ? (v as LoopSeen) : {}
+  } catch {
+    return {}
+  }
+}
+export function markSeen(ids: string[], now = Date.now()) {
+  if (!ids.length) return
+  const seen = loadSeen()
+  const m = Math.floor(now / 60_000)
+  for (const id of ids) seen[id] = m
+  try { localStorage.setItem(LS_SEEN, JSON.stringify(seen)) } catch { /* plein ou navigation privée */ }
+}
+
+// v1.24 — Écoute coupée en route (appel, appli quittée) : on garde ce qui est passé pour demander au retour
+// « plutôt dur ou facile ? ».
+const LS_PENDING = 'kioku:ecoute:encours'
+export interface LoopPending { entries: LoopEntry[]; sec: number; at: number }
+export function loadPending(): LoopPending | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(LS_PENDING) ?? 'null') as LoopPending | null
+    return p && Array.isArray(p.entries) && p.entries.length ? p : null
+  } catch {
+    return null
+  }
+}
+export function savePending(p: LoopPending | null) {
+  try {
+    if (p && p.entries.length) localStorage.setItem(LS_PENDING, JSON.stringify(p))
+    else localStorage.removeItem(LS_PENDING)
+  } catch { /* navigation privée */ }
+}
+
 /** Un mot « bien connu » : intervalle long et réussi 2 fois de suite, ou très long. Il ne passe pas dans l'écoute. */
 export const wellKnown = (c: CardState | undefined): boolean => !!c && c.s === 'review' && (c.i >= 60 || (c.i >= 21 && (c.ok ?? 0) >= 2))
 
@@ -50,21 +89,23 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
  * Construit la liste : on alterne raté → nouveau → phrase → bloc (selon le format choisi). Les ratés d'abord les plus ratés,
  * les mots nouveaux dans l'ordre où tu vas les apprendre, les phrases mélangées (autrement chaque jour).
  */
-export function buildLoop(cards: Record<string, CardState>, items: Item[], day: number, max = 90, fmt: LoopFormat = 'mix'): LoopEntry[] {
+export function buildLoop(cards: Record<string, CardState>, items: Item[], day: number, max = 400, fmt: LoopFormat = 'mix', heard: LoopSeen = {}): LoopEntry[] {
+  // v1.24 : jamais passé d'abord, puis le plus ancien passage (à égalité, l'ordre habituel)
+  const last = (id: string) => heard[id] ?? 0
   const seenIds = new Set(Object.keys(cards).map((k) => k.slice(0, k.lastIndexOf(':'))))
   const seen = (it: Item) => seenIds.has(it.id)
   const words = items.filter((it) => it.kind === 'word' && !isOptIn(it.deck))
   const missed = words
     .map((it) => ({ it, n: Math.max(misses(cards[`${it.id}:r`]), misses(cards[`${it.id}:p`])) }))
     .filter((x) => x.n > 0 && !wellKnown(cards[`${x.it.id}:r`]))
-    .sort((a, b) => b.n - a.n || a.it.order - b.it.order)
-  const fresh = words.filter((it) => !seen(it)).sort((a, b) => a.order - b.order)
+    .sort((a, b) => last(a.it.id) - last(b.it.id) || b.n - a.n || a.it.order - b.it.order)
+  const fresh = words.filter((it) => !seen(it)).sort((a, b) => last(a.id) - last(b.id) || a.order - b.order)
   const phrases = items
     .filter((it) => it.kind === 'sentence' && !isNaturalId(it.id) && !isOptIn(it.deck) && !wellKnown(cards[`${it.id}:r`]))
-    .sort((a, b) => hash(a.id + day) - hash(b.id + day))
+    .sort((a, b) => last(a.id) - last(b.id) || hash(a.id + day) - hash(b.id + day))
 
   const out: LoopEntry[] = []
-  const blocks = [...BLOCKS].sort((a, b) => hash(a.id + day) - hash(b.id + day))
+  const blocks = [...BLOCKS].sort((a, b) => last(a.id) - last(b.id) || hash(a.id + day) - hash(b.id + day))
   const all: Record<LoopTag, LoopEntry[]> = {
     miss: missed.map(({ it, n }) => ({ it, tag: 'miss', label: `mot difficile · raté ${n} fois` })),
     new: fresh.map((it) => ({ it, tag: 'new', label: 'nouveau mot' })),

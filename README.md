@@ -4,6 +4,13 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.24 — L'écoute tourne vraiment
+
+- **Plus les mêmes mots à chaque écoute** : l'app retient ce qui est déjà passé. Chaque nouvelle écoute commence par ce que tu n'as **jamais entendu**, puis par ce que tu as entendu **il y a le plus longtemps**. Ça marche pour les mots ratés, les mots nouveaux, les phrases et les blocs.
+- **Écoute coupée en route** (appel, autre appli, appli fermée) : ce que tu as entendu et le temps passé sont **gardés**. En revenant dans l'écoute, l'app demande : « Ton écoute (6 min) : plutôt **dur** ou **facile** ? ». **Dur** → tu réécoutes une fois chacun ces éléments. **Facile** → un nouveau tour avec d'autres.
+- Même question à la fin d'une écoute complète (5, 10, 15, 20 min). Les écoutes longues (30 min et plus, en enchaînant les tours) ont maintenant **plus de 300 éléments différents** avant de repasser par les mêmes.
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), mêmes cartes. Ce qui est déjà passé dans l'écoute reste sur l'appareil (pas dans la sauvegarde). Copie `kioku:backup:avant-v1.24` à la première ouverture.
+
 ## Nouveautés de la version 1.23 — Rōmaji au retournement et réécoute
 
 - **Rōmaji quand la carte se retourne** : dans l'écoute en boucle et le mode voiture, dès que la traduction apparaît, le **rōmaji** s'affiche sous les kana. Avant, rien : on écoute d'abord.
