@@ -13,7 +13,7 @@ describe('v1.26 — Ryūsei partout', () => {
       if (sb.v) texts.add(sb.v.kana)
     }
     for (const ws of Object.values(gloss as Record<string, string[][]>)) for (const w of ws) if (w[1].trim()) texts.add(w[1])
-    const missing = [...texts].filter((t) => t.trim() && !JA_FILES.has(`${frKey(t)}.m4a`))
+    const missing = [...texts].filter((t) => /[\u3040-\u30ff\u4e00-\u9fff]/.test(t) && !JA_FILES.has(`${frKey(t)}.m4a`)) // un « - » seul n'a pas de son
     expect(missing).toEqual([])
   })
 

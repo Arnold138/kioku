@@ -72,17 +72,23 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     todo = items()
     mism = []
+    skipped = []
     n = 0
     with tempfile.TemporaryDirectory() as tmp:
         for k, (jp, kana) in todo.items():
             out = os.path.join(OUT, key(k) + '.m4a')
             if os.path.exists(out) and not check:
                 continue
-            q = syn.create_audio_query(jp, STYLE)
-            heard = ''.join(m.text for ap in q.accent_phrases for m in ap.moras)
-            if norm(heard) != norm(kana):
-                mism.append((jp, kana, heard))
-                q = syn.create_audio_query(re.sub(r'\s+', '', kana), STYLE)
+            try:
+                q = syn.create_audio_query(jp, STYLE)
+                heard = ''.join(m.text for ap in q.accent_phrases for m in ap.moras)
+                if norm(heard) != norm(kana):
+                    mism.append((jp, kana, heard))
+                    q = syn.create_audio_query(re.sub(r'\s+', '', kana), STYLE)
+            except Exception:
+                # texte illisible pour la voix (symbole seul…) : l'app prendra la voix de l'appareil
+                skipped.append(k)
+                continue
             if check:
                 continue
             q.speed_scale = SPEED
@@ -93,7 +99,7 @@ def main():
             n += 1
             if n % 200 == 0:
                 print(n, flush=True)
-    print(len(todo), 'textes ;', len(mism), 'lus depuis les kana')
+    print(len(todo), 'textes ;', len(mism), 'lus depuis les kana ;', len(skipped), 'impossibles :', skipped[:20])
     json.dump(mism, open(os.path.join(tempfile.gettempdir(), 'ja-mismatch.json'), 'w'), ensure_ascii=False, indent=0)
 
 if __name__ == '__main__':
