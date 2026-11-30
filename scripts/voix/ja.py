@@ -1,0 +1,86 @@
+"""v1.25 — Enregistre le japonais (mots, phrases, blocs) avec VOICEVOX, voix « 青山龍星 » (Aoyama Ryūsei).
+Crédit obligatoire : « VOICEVOX:青山龍星 ».
+
+Usage : python3 scripts/voix/ja.py <dossier_voicevox> [--check]
+  <dossier_voicevox> contient : 15.vvm, open_jtalk_dic_utf_8-1.11/, voicevox_onnxruntime-linux-x64-1.17.3/
+Fichiers : public/ja/<clé>.m4a, clé = frKey(kana || jp) (comme l'app appelle speak()).
+On fait lire l'écriture japonaise (meilleure intonation, particules justes) ; si la lecture trouvée
+ne correspond pas aux kana de la carte, on fait lire les kana (lecture sûre).
+"""
+import json, os, re, subprocess, sys, tempfile
+
+sys.path.insert(0, os.path.dirname(__file__))
+from fr import key  # même clé que l'app
+
+ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
+OUT = os.path.join(ROOT, 'public', 'ja')
+STYLE = 13  # 青山龍星 ノーマル
+SPEED = 0.92
+
+H2K = {chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)}
+def kata(s): return ''.join(H2K.get(ch, ch) for ch in s)
+
+ROWS = {'ア': 'アカガサザタダナハバパマヤャラワァ', 'イ': 'イキギシジチヂニヒビピミリィ', 'ウ': 'ウクグスズツヅヌフブプムユュルゥ',
+        'エ': 'エケゲセゼテデネヘベペメレェ', 'オ': 'オコゴソゾトドノホボポモヨョロヲォ'}
+VOWEL = {ch: v for v, chars in ROWS.items() for ch in chars}
+
+def norm(k):
+    """Lecture comparable : katakana, sans ponctuation ; voyelles longues (ー, おう, えい) et particules ramenées pareil."""
+    k = kata(re.sub(r'[\s、。！？!?「」『』・,.〜~]', '', k))
+    out = []
+    for ch in k:
+        prev = out[-1] if out else ''
+        if ch == 'ー' and prev in VOWEL: ch = VOWEL[prev]
+        elif ch == 'ウ' and VOWEL.get(prev) == 'オ': ch = 'オ'
+        elif ch == 'イ' and VOWEL.get(prev) == 'エ': ch = 'エ'
+        out.append(ch)
+    k = ''.join(out)
+    return k.replace('ハ', 'ワ').replace('ヘ', 'エ').replace('ヲ', 'オ').replace('ヅ', 'ズ').replace('ヂ', 'ジ')
+
+def items():
+    d = lambda f: json.load(open(os.path.join(ROOT, 'src', 'data', f)))
+    out = {}
+    for w in d('words.json'):
+        out[(w['kana'] or w['jp']).strip()] = (w['jp'], w['kana'] or w['jp'])
+    for s in d('sentences.json'):
+        out[(s.get('kana') or s['jp']).strip()] = (s['jp'], s.get('kana') or s['jp'])
+    for c in d('chunks.json'):
+        out[c['kana'].strip()] = (c['jp'], c['kana'])
+    return out
+
+def main():
+    base = sys.argv[1]
+    check = '--check' in sys.argv
+    from voicevox_core.blocking import Onnxruntime, OpenJtalk, Synthesizer, VoiceModelFile
+    ort = Onnxruntime.load_once(filename=os.path.join(base, 'voicevox_onnxruntime-linux-x64-1.17.3/lib/libvoicevox_onnxruntime.so.1.17.3'))
+    syn = Synthesizer(ort, OpenJtalk(os.path.join(base, 'open_jtalk_dic_utf_8-1.11')))
+    with VoiceModelFile.open(os.path.join(base, '15.vvm')) as m:
+        syn.load_voice_model(m)
+    os.makedirs(OUT, exist_ok=True)
+    todo = items()
+    mism = []
+    n = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for k, (jp, kana) in todo.items():
+            out = os.path.join(OUT, key(k) + '.m4a')
+            if os.path.exists(out) and not check:
+                continue
+            q = syn.create_audio_query(jp, STYLE)
+            heard = ''.join(m.text for ap in q.accent_phrases for m in ap.moras)
+            if norm(heard) != norm(kana):
+                mism.append((jp, kana, heard))
+                q = syn.create_audio_query(re.sub(r'\s+', '', kana), STYLE)
+            if check:
+                continue
+            q.speed_scale = SPEED
+            wav = os.path.join(tmp, 'a.wav')
+            open(wav, 'wb').write(syn.synthesis(q, STYLE))
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-ac', '1', '-c:a', 'aac', '-b:a', '40k', out], check=True)
+            n += 1
+            if n % 200 == 0:
+                print(n, flush=True)
+    print(len(todo), 'textes ;', len(mism), 'lus depuis les kana')
+    json.dump(mism, open(os.path.join(tempfile.gettempdir(), 'ja-mismatch.json'), 'w'), ensure_ascii=False, indent=0)
+
+if __name__ == '__main__':
+    main()

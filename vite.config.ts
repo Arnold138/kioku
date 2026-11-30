@@ -30,7 +30,11 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,webp,json,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // v1.22 : voix française enregistrée, gardée sur le téléphone au fil de l'écoute (pas tout d'un coup)
-        runtimeCaching: [{ urlPattern: /\/fr\/[0-9a-f]+\.m4a$/, handler: 'CacheFirst', options: { cacheName: 'kioku-voix-fr', expiration: { maxEntries: 4000 } } }]
+        runtimeCaching: [
+          { urlPattern: /\/fr\/[0-9a-f]+\.m4a$/, handler: 'CacheFirst', options: { cacheName: 'kioku-voix-fr', expiration: { maxEntries: 4000 } } },
+          // v1.25 : voix japonaise enregistrée (VOICEVOX:青山龍星)
+          { urlPattern: /\/ja\/[0-9a-f]+\.m4a$/, handler: 'CacheFirst', options: { cacheName: 'kioku-voix-ja', expiration: { maxEntries: 4000 } } },
+        ]
       }
     })
   ],

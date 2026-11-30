@@ -44,7 +44,16 @@ export const speakable = (text: string) => text.replace(/\s+/g, '')
  * Lit un texte japonais à voix haute (on privilégie les kana pour éviter les erreurs de lecture des kanji).
  * Renvoie une promesse résolue à la fin de la lecture (ou tout de suite si la voix n'est pas disponible).
  */
+/**
+ * Lit un texte en japonais. v1.25 : d'abord la voix enregistrée (VOICEVOX « 青山龍星 ») pour les mots, phrases et blocs
+ * de l'app ; sinon (cartes perso, morceaux de phrase) la voix de l'appareil.
+ */
 export function speak(text: string, rate?: number): Promise<void> {
+  if (!text) return Promise.resolve()
+  return playClip(`${import.meta.env.BASE_URL}ja/${frKey(text)}.m4a`, rate ? Math.max(0.6, rate + 0.1) : 1).then((ok) => (ok ? undefined : synthJa(text, rate)))
+}
+
+function synthJa(text: string, rate?: number): Promise<void> {
   if (!hasSynth() || !text) return Promise.resolve()
   speechSynthesis.cancel()
   return new Promise((resolve) => {
@@ -67,6 +76,7 @@ export function speak(text: string, rate?: number): Promise<void> {
 export function stopSpeaking() {
   if (hasSynth()) speechSynthesis.cancel()
   if (player && !player.paused) player.pause()
+  stopClip?.()
 }
 
 /** v1.22 : clé du fichier son d'une traduction (identique à scripts/voix/fr.py) : FNV-1a 32 bits + longueur. */
@@ -102,31 +112,45 @@ function synthFr(text: string, rate: number): Promise<void> {
   })
 }
 
+/** Joue un son enregistré. Répond false s'il n'existe pas ou ne peut pas être lu (on passe alors à la voix de l'appareil). */
+let stopClip: (() => void) | null = null
+function playClip(url: string, rate: number): Promise<boolean> {
+  const el = audio()
+  if (!el) return Promise.resolve(false)
+  stopClip?.() // le son précédent est terminé pour de bon
+  if (hasSynth()) speechSynthesis.cancel()
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      clearTimeout(guard)
+      el.removeEventListener('ended', onEnd)
+      el.removeEventListener('error', onErr)
+      if (stopClip === stop) stopClip = null
+      resolve(ok)
+    }
+    const onEnd = () => finish(true)
+    const onErr = () => finish(false)
+    const stop = () => finish(true)
+    stopClip = stop
+    const guard = setTimeout(() => finish(true), 20_000)
+    el.addEventListener('ended', onEnd)
+    el.addEventListener('error', onErr)
+    el.src = url
+    el.playbackRate = rate
+    ;(el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true
+    el.play().catch(() => finish(false))
+  })
+}
+
 /**
  * Lit un texte en français. v1.22 : voix naturelle enregistrée à l'avance (Piper « siwis », gratuite) pour les mots,
  * phrases et blocs de l'app ; la voix de l'appareil sert de secours (cartes perso, son introuvable).
  */
 export function speakFr(text: string, rate = 1): Promise<void> {
-  const el = audio()
-  if (!el || !text) return synthFr(text, rate)
-  if (hasSynth()) speechSynthesis.cancel()
-  return new Promise((resolve) => {
-    let settled = false
-    const finish = (fallback: boolean) => {
-      if (settled) return
-      settled = true
-      clearTimeout(guard)
-      el.onended = el.onerror = null
-      if (fallback) void synthFr(text, rate).then(resolve)
-      else resolve()
-    }
-    const guard = setTimeout(() => finish(false), 12_000)
-    el.onended = () => finish(false)
-    el.onerror = () => finish(true)
-    el.src = `${import.meta.env.BASE_URL}fr/${frKey(text)}.m4a`
-    el.playbackRate = rate
-    el.play().catch(() => finish(true))
-  })
+  if (!text) return Promise.resolve()
+  return playClip(`${import.meta.env.BASE_URL}fr/${frKey(text)}.m4a`, rate).then((ok) => (ok ? undefined : synthFr(text, rate)))
 }
 
 /** v1.21 : garde l'écran allumé (mode voiture, écoute en boucle). Sans effet si le téléphone ne le permet pas. */

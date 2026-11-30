@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { dayNumber } from '../lib/scheduler'
-import { LOOP_DURATIONS, LOOP_FORMATS, LOOP_GAPS, buildLoop, loadLoopPrefs, loadPending, loadSeen, markSeen, saveLoopPrefs, savePending, type LoopEntry } from '../lib/loop'
+import { LOOP_DURATIONS, LOOP_FORMATS, LOOP_GAPS, SECOND_READ_AT, buildLoop, readsTwice, thinkTime, loadLoopPrefs, loadPending, loadSeen, markSeen, saveLoopPrefs, savePending, type LoopEntry } from '../lib/loop'
 import { toRomaji } from '../lib/romaji'
 import { keepAwake, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
 import { Icon } from './ui'
@@ -73,12 +73,20 @@ export function LoopPlayer() {
         heard.current.push(cur)
         keep()
       }
-      await speak(cur.it.kana || cur.it.jp)
-      for (let n = prefs.gap; n > 0; n--) {
+      const say = () => speak(cur.it.kana || cur.it.jp)
+      const t0 = Date.now()
+      await say()
+      // v1.25 : phrase ou bloc → 2e lecture 4 s plus tard, décompte allongé si besoin
+      const twice = readsTwice(cur.tag)
+      const total = twice ? thinkTime(prefs.gap, (Date.now() - t0) / 1000) : prefs.gap
+      let second: Promise<void> | null = null
+      for (let n = total; n > 0; n--) {
         if (!alive) return
         setCd(n)
+        if (twice && total - n === SECOND_READ_AT) second = say()
         await wait(1000)
       }
+      if (second) await second
       if (!alive) return
       setCd(null)
       setShowFr(true)
@@ -213,6 +221,7 @@ export function LoopPlayer() {
             <div className="seg">{LOOP_GAPS.map((g) => <button key={g} aria-pressed={draft.gap === g} onClick={() => setDraft({ ...draft, gap: g })}>{g} s</button>)}</div>
           </div>
           <button className="pill-btn" onClick={start}>C'est parti</button>
+          <p className="loop-credit">Voix : VOICEVOX:青山龍星 · Piper siwis</p>
         </div>
       ) : ask ? (
         <div className="lis-stage loop-ask">
