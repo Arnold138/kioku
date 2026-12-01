@@ -1,4 +1,4 @@
-"""v1.25 — Enregistre le japonais (mots, phrases, blocs) avec VOICEVOX, voix « 青山龍星 » (Aoyama Ryūsei).
+"""v1.25 — Enregistre le japonais (mots, phrases, blocs) avec VOICEVOX, voix « 青山龍星 » (Aoyama Ryūsei), style しっとり (posé).
 Crédit obligatoire : « VOICEVOX:青山龍星 ».
 
 Usage : python3 scripts/voix/ja.py <dossier_voicevox> [--check]
@@ -14,8 +14,9 @@ from fr import key  # même clé que l'app
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 OUT = os.path.join(ROOT, 'public', 'ja')
-STYLE = 13  # 青山龍星 ノーマル
-SPEED = 0.92
+STYLE = 84  # 青山龍星 しっとり (v1.26 : moins robotique, choisi par Arnold)
+SPEED = 0.97
+INTONATION = 1.2
 
 H2K = {chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)}
 def kata(s): return ''.join(H2K.get(ch, ch) for ch in s)
@@ -46,6 +47,18 @@ def items():
         out[(s.get('kana') or s['jp']).strip()] = (s['jp'], s.get('kana') or s['jp'])
     for c in d('chunks.json'):
         out[c['kana'].strip()] = (c['jp'], c['kana'])
+    # v1.26 : aussi les morceaux qu'on peut toucher pour les entendre (blocs des phrases, variantes, mots des phrases)
+    for sb in d('blocks.json').values():
+        for b in sb['b']:
+            out.setdefault(b[1].strip(), (b[0], b[1]))
+        v = sb.get('v')
+        if v:
+            out.setdefault(v['kana'].strip(), (v['jp'], v['kana']))
+    for words in d('gloss.json').values():
+        for w in words:
+            if w[1].strip():
+                out.setdefault(w[1].strip(), (w[0], w[1]))
+    out.pop('', None)
     return out
 
 def main():
@@ -59,27 +72,34 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     todo = items()
     mism = []
+    skipped = []
     n = 0
     with tempfile.TemporaryDirectory() as tmp:
         for k, (jp, kana) in todo.items():
             out = os.path.join(OUT, key(k) + '.m4a')
             if os.path.exists(out) and not check:
                 continue
-            q = syn.create_audio_query(jp, STYLE)
-            heard = ''.join(m.text for ap in q.accent_phrases for m in ap.moras)
-            if norm(heard) != norm(kana):
-                mism.append((jp, kana, heard))
-                q = syn.create_audio_query(re.sub(r'\s+', '', kana), STYLE)
+            try:
+                q = syn.create_audio_query(jp, STYLE)
+                heard = ''.join(m.text for ap in q.accent_phrases for m in ap.moras)
+                if norm(heard) != norm(kana):
+                    mism.append((jp, kana, heard))
+                    q = syn.create_audio_query(re.sub(r'\s+', '', kana), STYLE)
+            except Exception:
+                # texte illisible pour la voix (symbole seul…) : l'app prendra la voix de l'appareil
+                skipped.append(k)
+                continue
             if check:
                 continue
             q.speed_scale = SPEED
+            q.intonation_scale = INTONATION
             wav = os.path.join(tmp, 'a.wav')
             open(wav, 'wb').write(syn.synthesis(q, STYLE))
-            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-ac', '1', '-c:a', 'aac', '-b:a', '40k', out], check=True)
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-ac', '1', '-c:a', 'aac', '-b:a', '64k', out], check=True)
             n += 1
             if n % 200 == 0:
                 print(n, flush=True)
-    print(len(todo), 'textes ;', len(mism), 'lus depuis les kana')
+    print(len(todo), 'textes ;', len(mism), 'lus depuis les kana ;', len(skipped), 'impossibles :', skipped[:20])
     json.dump(mism, open(os.path.join(tempfile.gettempdir(), 'ja-mismatch.json'), 'w'), ensure_ascii=False, indent=0)
 
 if __name__ == '__main__':

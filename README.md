@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.26 — Ryūsei pour de vrai, partout
+
+- **Nouveau résumé de fin de séance** (maquette validée) : trois **anneaux** façon Apple (objectif du jour, retenues, temps), tes XP, ta série et ton temps total ; la courbe **« Tu retiens de mieux en mieux »** (bonnes réponses semaine par semaine depuis le début) ; tes **mots retenus** avec une **date estimée pour le N4 solide** (1 190 mots) à ton rythme des 14 derniers jours, et si tu accélères ; **« Cette semaine vs ta 1re semaine »** ; les mots qui t'ont résisté, avec un bouton pour les revoir. L'entraînement libre garde son petit bilan.
+- La courbe des mots retenus est **reconstituée pour le passé** (l'app ne gardait pas ce chiffre jour après jour) ; à partir de maintenant, il est relevé chaque jour à la fin de ta 1re séance.
+- **Ryūsei, style posé (しっとり)** : la voix a été réenregistrée dans un style plus calme et moins robotique, avec un son de meilleure qualité.
+- **La voix de Ryūsei se joue enfin sur iPhone** : l'iPhone refusait de lire les sons enregistrés quand ils ne partaient pas directement d'un tap (carte qui se retourne, écoute qui avance seule, mode voiture). L'app prenait alors la voix de secours de l'iPhone (féminine). Les sons passent maintenant par un autre lecteur (Web Audio), que l'iPhone laisse jouer seul une fois qu'on a touché l'écran. Chaque tap le réactive (après un appel, par exemple), et il joue même téléphone en mode silencieux.
+- **Plus que Ryūsei, même en mode normal** : les morceaux qu'on touche pour les entendre (blocs des phrases, variantes, mots dans les phrases) ont aussi été enregistrés avec sa voix.
+- **Écoute en boucle** : le son suivant est préparé pendant que le précédent joue (pas de blanc entre deux cartes).
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), mêmes cartes, rien de nouveau dans la sauvegarde. Le relevé quotidien des mots retenus est rangé dans l'historique (`kw:` + date). Copie `kioku:backup:avant-v1.26` à la première ouverture.
+
 ## Nouveautés de la version 1.25 — Une vraie voix japonaise
 
 - **Nouvelle voix japonaise** : tous les mots, phrases et blocs ont été enregistrés avec la voix **青山龍星 (Aoyama Ryūsei)** de VOICEVOX, gratuite, posée et bien articulée, un peu ralentie pour bien entendre les particules. Partout dans l'app : séances, écoute en boucle, mode voiture, bibliothèque. La voix de l'appareil ne sert plus que pour tes cartes perso.
