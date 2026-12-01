@@ -12,6 +12,7 @@ import { Settings } from './components/Settings'
 import { Study } from './components/Study'
 import { CarMode } from './components/CarMode'
 import { LoopPlayer } from './components/LoopPlayer'
+import { downloadVoices } from './lib/voicecache'
 import { AddCard } from './components/AddCard'
 import { autoSnapshot } from './lib/snapshots'
 import { configureVoice } from './lib/tts'
@@ -88,6 +89,15 @@ export default function App() {
     mq.addEventListener('change', h)
     return () => mq.removeEventListener('change', h)
   }, [ready, state.settings.theme])
+
+  // v1.27 : les voix sont téléchargées une fois sur le téléphone pour écouter sans réseau (reprend si coupé)
+  useEffect(() => {
+    if (!ready) return
+    const go = () => void downloadVoices()
+    const t = setTimeout(go, 4000)
+    window.addEventListener('online', go)
+    return () => { clearTimeout(t); window.removeEventListener('online', go) }
+  }, [ready])
 
   useEffect(() => {
     if (!confettiTick) return

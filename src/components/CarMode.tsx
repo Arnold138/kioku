@@ -11,6 +11,8 @@ import { Icon } from './ui'
 type Phase = 'q' | 'think' | 'a' | 'cmd' | 'wait'
 const DOT: Record<Phase, string> = { q: 'parle', think: 'à toi', a: 'parle', cmd: 'bien · encore', wait: 'touche ✓ ou ✕' }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+// v1.27 : une lecture ne bloque jamais la suite (au pire 15 s), même sans réseau
+const cap = <T,>(p: Promise<T>, ms = 15_000) => Promise.race([p, wait(ms)])
 
 /**
  * v1.21 — Mode voiture : l'app dit le mot, te laisse répondre à voix haute, donne le sens,
@@ -45,14 +47,14 @@ export function CarMode() {
       setPhase('q')
       await wait(350)
       if (!alive) return
-      await (prod ? speakFr(item.fr) : speak(item.kana || item.jp))
+      await cap((prod ? speakFr(item.fr) : speak(item.kana || item.jp)))
       if (!alive) return
       setPhase('think')
       if (!prod && item.kind === 'sentence') {
         // v1.25 : une phrase est relue une 2e fois 4 s plus tard
         await wait(4000)
         if (!alive) return
-        await speak(item.kana || item.jp)
+        await cap(speak(item.kana || item.jp))
         if (!alive) return
         await wait(1500)
       } else await wait(item.kind === 'sentence' ? 6000 : 4000)
@@ -60,14 +62,16 @@ export function CarMode() {
       reveal()
       setShown(true)
       setPhase('a')
-      await (prod ? speak(item.kana || item.jp) : speakFr(item.fr))
+      await cap((prod ? speak(item.kana || item.jp) : speakFr(item.fr)))
       if (!alive) return
       if (canRecognize()) {
         for (let i = 0; i < 3 && alive; i++) {
           setPhase('cmd')
           rec = recognize('fr-FR')
           try {
-            const r = carCommand(await rec.result)
+            const res = (await cap(rec.result, 10_000)) as string[] | undefined
+            if (!res) rec.abort() // rien entendu à temps : on relance proprement
+            const r = carCommand(res ?? [])
             if (r && alive) return void rate(r)
           } catch (e) {
             if (e === 'unsupported' || e === 'not-allowed') break

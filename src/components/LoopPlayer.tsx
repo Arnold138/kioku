@@ -75,7 +75,8 @@ export function LoopPlayer() {
       }
       const nxt = seq[(idx + 1) % seq.length]
       if (nxt) prefetchJa(nxt.it.kana || nxt.it.jp) // v1.26 : le son suivant est prêt à l'avance
-      const say = () => speak(cur.it.kana || cur.it.jp)
+      // v1.27 : une lecture ne bloque jamais la suite (au pire 15 s), même sans réseau
+      const say = (): Promise<void> => Promise.race([speak(cur.it.kana || cur.it.jp), wait(15_000).then(() => undefined)])
       const t0 = Date.now()
       await say()
       // v1.25 : phrase ou bloc → 2e lecture 4 s plus tard, décompte allongé si besoin
@@ -92,7 +93,7 @@ export function LoopPlayer() {
       if (!alive) return
       setCd(null)
       setShowFr(true)
-      await speakFr(cur.it.fr)
+      await Promise.race([speakFr(cur.it.fr), wait(15_000)])
       await wait(1500)
       if (!alive) return
       if (again && idx + 1 >= again.length) return endRound() // réécoute finie : on redemande

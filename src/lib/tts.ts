@@ -1,3 +1,4 @@
+import { cachedClip, fetchClip, recordedKeys, type VoiceLang } from './voicecache'
 // Voix japonaise : synthèse vocale de l'appareil (gratuite, fonctionne hors ligne sur iPhone).
 // Sur iPhone, les voix « améliorées » (Kyoko, Otoya…) se téléchargent dans
 // Réglages → Accessibilité → Contenu énoncé → Voix → Japonais.
@@ -48,19 +49,32 @@ export const speakable = (text: string) => text.replace(/\s+/g, '')
  * Lit un texte en japonais. v1.25 : d'abord la voix enregistrée (VOICEVOX « 青山龍星 ») pour les mots, phrases et blocs
  * de l'app ; sinon (cartes perso, morceaux de phrase) la voix de l'appareil.
  */
-export function speak(text: string, rate?: number): Promise<void> {
-  if (!text) return Promise.resolve()
-  return playClip(`${import.meta.env.BASE_URL}ja/${frKey(text)}.m4a`, rate ? Math.max(0.6, rate + 0.1) : 1).then((ok) => (ok ? undefined : synthJa(text, rate)))
+export async function speak(text: string, rate?: number): Promise<void> {
+  if (!text) return
+  const key = frKey(text)
+  if (await playClip(`${import.meta.env.BASE_URL}ja/${key}.m4a`, rate ? Math.max(0.6, rate + 0.1) : 1)) return
+  // v1.27 : un texte enregistré par Ryūsei mais pas joignable (sans réseau) → jamais la voix féminine de l'iPhone :
+  // une voix d'homme de l'appareil s'il y en a une, sinon rien (le texte reste à l'écran)
+  const recorded = (await recordedKeys('ja')).has(key)
+  if (!recorded) return synthJa(text, rate)
+  const male = maleVoice()
+  if (male) return synthJa(text, rate, male)
 }
 
-function synthJa(text: string, rate?: number): Promise<void> {
+/** Une voix japonaise d'homme de l'appareil (iPhone : Otoya, Hattori). */
+function maleVoice(): SpeechSynthesisVoice | null {
+  if (!hasSynth()) return null
+  return speechSynthesis.getVoices().find((v) => /^ja/i.test(v.lang) && /otoya|hattori|ichiro|keita|male|男/i.test(v.name)) ?? null
+}
+
+function synthJa(text: string, rate?: number, as?: SpeechSynthesisVoice): Promise<void> {
   if (!hasSynth() || !text) return Promise.resolve()
   speechSynthesis.cancel()
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(speakable(text))
     u.lang = 'ja-JP'
     u.rate = rate ?? defaultRate
-    if (voice) u.voice = voice
+    if (as ?? voice) u.voice = as ?? voice
     // sécurité : certains navigateurs n'envoient jamais « end »
     const guard = setTimeout(resolve, 1500 + text.length * 400)
     const done = () => {
@@ -132,18 +146,28 @@ function getCtx(): Ctx | null {
 }
 
 const buffers = new Map<string, Promise<AudioBuffer | null>>()
+const langOf = (url: string): VoiceLang => (url.includes('/fr/') || url.startsWith('fr/') ? 'fr' : 'ja')
+/** v1.27 : d'abord le son déjà sur le téléphone ; sinon Internet, mais jamais plus de 3,5 s d'attente. */
 function loadBuffer(c: Ctx, url: string): Promise<AudioBuffer | null> {
   let p = buffers.get(url)
   if (!p) {
-    p = fetch(url)
-      .then((r) => (r.ok && (r.headers.get('content-type') ?? '').startsWith('audio') ? r.arrayBuffer() : null))
-      .then((ab) => (ab ? new Promise<AudioBuffer | null>((res) => c.decodeAudioData(ab, res, () => res(null))) : null))
+    const lang = langOf(url)
+    p = cachedClip(lang, url)
+      .then((ab) => ab ?? fetchClip(lang, url))
+      .then((ab) => (ab ? decode(c, ab) : null))
       .catch(() => null)
     buffers.set(url, p)
     if (buffers.size > 120) buffers.delete(buffers.keys().next().value as string)
     void p.then((b) => { if (!b) buffers.delete(url) })
   }
   return p
+}
+
+function decode(c: Ctx, ab: ArrayBuffer): Promise<AudioBuffer | null> {
+  return new Promise((res) => {
+    const t = setTimeout(() => res(null), 4000) // un décodage qui ne répond pas ne bloque pas la lecture
+    c.decodeAudioData(ab, (b) => { clearTimeout(t); res(b) }, () => { clearTimeout(t); res(null) })
+  })
 }
 
 /** Prépare le son suivant à l'avance (pas d'attente entre deux cartes). */
