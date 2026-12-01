@@ -38,7 +38,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.26.0'
+export const APP_VERSION = '1.27.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -64,6 +64,7 @@ const LS_BACKUP23 = 'kioku:backup:avant-v1.23'
 const LS_BACKUP24 = 'kioku:backup:avant-v1.24'
 const LS_BACKUP25 = 'kioku:backup:avant-v1.25'
 const LS_BACKUP26 = 'kioku:backup:avant-v1.26'
+const LS_BACKUP27 = 'kioku:backup:avant-v1.27'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -148,9 +149,10 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP24)) safeSet(LS_BACKUP24, raw)
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP25)) safeSet(LS_BACKUP25, raw)
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP26)) safeSet(LS_BACKUP26, raw)
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP27)) safeSet(LS_BACKUP27, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)

@@ -4,6 +4,13 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.27 — Les voix marchent sans réseau
+
+- **Écoute sans Internet** (montagne, tunnels) : au lancement, l'app télécharge **une seule fois** toutes les voix (Ryūsei + voix française, environ 50 Mo) sur le téléphone, en arrière-plan. Si le réseau coupe, ça reprend tout seul plus tard. Réglages → Voix japonaise → **« Voix sans réseau »** montre où ça en est.
+- **Plus de blocage** : avant, sans réseau, l'app attendait le son indéfiniment et l'écoute restait figée après une phrase (il fallait toucher l'écran). Maintenant un son introuvable est abandonné au bout de 3,5 s et l'écoute continue toute seule ; le mode voiture aussi.
+- **Plus jamais la voix féminine de l'iPhone** pour un mot ou une phrase enregistré par Ryūsei : si son son n'est pas disponible, l'app prend une voix d'homme de l'iPhone s'il y en a une (Otoya, Hattori), sinon elle se tait et le texte reste à l'écran. Seules tes cartes perso gardent la voix choisie dans les réglages.
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), mêmes cartes, rien de nouveau dans la sauvegarde. Copie `kioku:backup:avant-v1.27` à la première ouverture.
+
 ## Nouveautés de la version 1.26 — Ryūsei pour de vrai, partout
 
 - **Nouveau résumé de fin de séance** (maquette validée) : trois **anneaux** façon Apple (objectif du jour, retenues, temps), tes XP, ta série et ton temps total ; la courbe **« Tu retiens de mieux en mieux »** (bonnes réponses semaine par semaine depuis le début) ; tes **mots retenus** avec une **date estimée pour le N4 solide** (1 190 mots) à ton rythme des 14 derniers jours, et si tu accélères ; **« Cette semaine vs ta 1re semaine »** ; les mots qui t'ont résisté, avec un bouton pour les revoir. L'entraînement libre garde son petit bilan.

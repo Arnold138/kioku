@@ -1,3 +1,4 @@
+import { downloadVoices, onVoiceProgress, voiceProgress, type VoiceProgress } from '../lib/voicecache'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore, getBackup } from '../lib/store'
 import { Segmented, Stepper, Toggle } from './ui'
@@ -5,6 +6,24 @@ import { fetchRemoteSnapshot, getStoredConfig, hasEnvConfig, listRemoteSnapshots
 import { getLocal, listLocal, saveLocal, type SnapMeta } from '../lib/snapshots'
 import { canSpeak, japaneseVoices, speak } from '../lib/tts'
 import type { Settings as SettingsT } from '../lib/state'
+
+/** v1.27 : où en est le téléchargement des voix (écoute sans réseau). */
+function OfflineVoices() {
+  const [p, setP] = useState<VoiceProgress>(voiceProgress)
+  useEffect(() => onVoiceProgress(setP), [])
+  const pct = p.total ? Math.floor((p.done / p.total) * 100) : 0
+  const ready = p.total > 0 && p.done >= p.total
+  return (
+    <Row
+      title="Voix sans réseau"
+      sub={ready ? `Toutes les voix sont sur le téléphone (${p.total.toLocaleString('fr-FR')} sons) : l'écoute marche sans Internet.`
+        : p.total ? `${p.done.toLocaleString('fr-FR')} / ${p.total.toLocaleString('fr-FR')} sons (${pct} %)${p.running ? ' · téléchargement…' : ' · reprend dès qu\'il y a du réseau'}`
+          : 'Ryūsei et la voix française (~50 Mo) se téléchargent une fois, en arrière-plan.'}
+    >
+      {ready ? <span className="chip">✓</span> : <button className="btn" disabled={p.running} onClick={() => void downloadVoices()}>{p.running ? '…' : 'Télécharger'}</button>}
+    </Row>
+  )
+}
 
 /** Voix japonaise (v1.10) : lecture au verso, voix et vitesse. */
 function VoiceSettings({ s, update }: { s: SettingsT; update: (p: Partial<SettingsT>) => void }) {
@@ -21,6 +40,7 @@ function VoiceSettings({ s, update }: { s: SettingsT; update: (p: Partial<Settin
   }
   return (
     <div className="list">
+      <OfflineVoices />
       <Row title="Lire le verso automatiquement" sub="Quand tu retournes la carte, tu entends le mot ; 🔊 pour réécouter"><Toggle on={s.speakBack ?? true} onChange={(v) => update({ speakBack: v })} /></Row>
       <Row title="Lire aussi le recto" sub="Sur les cartes japonais → français, la voix lit le mot avant que tu répondes"><Toggle on={s.autoPlay} onChange={(v) => update({ autoPlay: v })} /></Row>
       <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
