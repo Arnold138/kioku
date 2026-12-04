@@ -1,9 +1,9 @@
-"""v1.25 — Enregistre le japonais (mots, phrases, blocs) avec VOICEVOX, voix « 青山龍星 » (Aoyama Ryūsei), style しっとり (posé).
-Crédit obligatoire : « VOICEVOX:青山龍星 ».
+"""v1.28 — Enregistre le japonais (mots, phrases, blocs) avec VOICEVOX, voix « 玄野武宏 » (Kurono Takehiro), style normal,
+lue posément (choisie par Arnold). Crédit obligatoire : « VOICEVOX:玄野武宏 ».
 
 Usage : python3 scripts/voix/ja.py <dossier_voicevox> [--check]
-  <dossier_voicevox> contient : 15.vvm, open_jtalk_dic_utf_8-1.11/, voicevox_onnxruntime-linux-x64-1.17.3/
-Fichiers : public/ja/<clé>.m4a, clé = frKey(kana || jp) (comme l'app appelle speak()).
+  <dossier_voicevox> contient : 4.vvm, open_jtalk_dic_utf_8-1.11/, voicevox_onnxruntime-linux-x64-1.17.3/
+Fichiers : public/ja2/<clé>.m4a, clé = frKey(kana || jp) (comme l'app appelle speak()).
 On fait lire l'écriture japonaise (meilleure intonation, particules justes) ; si la lecture trouvée
 ne correspond pas aux kana de la carte, on fait lire les kana (lecture sûre).
 """
@@ -13,10 +13,12 @@ sys.path.insert(0, os.path.dirname(__file__))
 from fr import key  # même clé que l'app
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
-OUT = os.path.join(ROOT, 'public', 'ja')
-STYLE = 84  # 青山龍星 しっとり (v1.26 : moins robotique, choisi par Arnold)
-SPEED = 0.97
-INTONATION = 1.2
+OUT = os.path.join(ROOT, 'public', 'ja2')
+STYLE = 11  # 玄野武宏 ノーマル (v1.28 : plus naturel, choisi par Arnold)
+MODEL = '4.vvm'
+SPEED = 0.85  # posé, articulé
+INTONATION = 1.15
+PAUSE = 1.6  # virgules un peu plus marquées
 
 H2K = {chr(c): chr(c + 0x60) for c in range(0x3041, 0x3097)}
 def kata(s): return ''.join(H2K.get(ch, ch) for ch in s)
@@ -67,7 +69,7 @@ def main():
     from voicevox_core.blocking import Onnxruntime, OpenJtalk, Synthesizer, VoiceModelFile
     ort = Onnxruntime.load_once(filename=os.path.join(base, 'voicevox_onnxruntime-linux-x64-1.17.3/lib/libvoicevox_onnxruntime.so.1.17.3'))
     syn = Synthesizer(ort, OpenJtalk(os.path.join(base, 'open_jtalk_dic_utf_8-1.11')))
-    with VoiceModelFile.open(os.path.join(base, '15.vvm')) as m:
+    with VoiceModelFile.open(os.path.join(base, MODEL)) as m:
         syn.load_voice_model(m)
     os.makedirs(OUT, exist_ok=True)
     todo = items()
@@ -93,6 +95,13 @@ def main():
                 continue
             q.speed_scale = SPEED
             q.intonation_scale = INTONATION
+            q.pre_phoneme_length = 0.15
+            q.post_phoneme_length = 0.2
+            for ap in q.accent_phrases:
+                pm = ap.pause_mora
+                if pm is None: continue
+                if isinstance(pm, dict): pm['vowel_length'] = max(0.35, pm['vowel_length'] * PAUSE)
+                else: pm.vowel_length = max(0.35, pm.vowel_length * PAUSE)
             wav = os.path.join(tmp, 'a.wav')
             open(wav, 'wb').write(syn.synthesis(q, STYLE))
             subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-ac', '1', '-c:a', 'aac', '-b:a', '64k', out], check=True)

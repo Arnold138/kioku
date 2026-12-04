@@ -32,8 +32,8 @@ export default defineConfig({
         // v1.22 : voix française enregistrée, gardée sur le téléphone au fil de l'écoute (pas tout d'un coup)
         runtimeCaching: [
           { urlPattern: /\/fr\/[0-9a-f]+\.m4a$/, handler: 'CacheFirst', options: { cacheName: 'kioku-voix-fr', expiration: { maxEntries: 10000 } } },
-          // v1.25 : voix japonaise enregistrée (VOICEVOX:青山龍星)
-          { urlPattern: /\/ja\/[0-9a-f]+\.m4a$/, handler: 'CacheFirst', options: { cacheName: 'kioku-voix-ja', expiration: { maxEntries: 10000 } } },
+          // v1.28 : voix japonaise enregistrée (VOICEVOX:玄野武宏), nouveau dossier et nouveau cache
+          { urlPattern: /\/ja2\/[0-9a-f]+\.m4a$/, handler: 'CacheFirst', options: { cacheName: 'kioku-voix-ja2', expiration: { maxEntries: 10000 } } },
         ]
       }
     })

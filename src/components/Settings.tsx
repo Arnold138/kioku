@@ -18,7 +18,7 @@ function OfflineVoices() {
       title="Voix sans réseau"
       sub={ready ? `Toutes les voix sont sur le téléphone (${p.total.toLocaleString('fr-FR')} sons) : l'écoute marche sans Internet.`
         : p.total ? `${p.done.toLocaleString('fr-FR')} / ${p.total.toLocaleString('fr-FR')} sons (${pct} %)${p.running ? ' · téléchargement…' : ' · reprend dès qu\'il y a du réseau'}`
-          : 'Ryūsei et la voix française (~50 Mo) se téléchargent une fois, en arrière-plan.'}
+          : 'La voix japonaise et la voix française (~50 Mo) se téléchargent une fois, en arrière-plan.'}
     >
       {ready ? <span className="chip">✓</span> : <button className="btn" disabled={p.running} onClick={() => void downloadVoices()}>{p.running ? '…' : 'Télécharger'}</button>}
     </Row>

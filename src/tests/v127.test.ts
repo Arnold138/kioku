@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import jaIndex from '../../public/ja/index.json'
+import jaIndex from '../../public/ja2/index.json'
 import frIndex from '../../public/fr/index.json'
 import { cachedClip, downloadVoices, fetchClip } from '../lib/voicecache'
 import { speak } from '../lib/tts'
 
-const files = (lang: 'ja' | 'fr') => Object.keys(lang === 'ja' ? import.meta.glob('../../public/ja/*.m4a') : import.meta.glob('../../public/fr/*.m4a')).map((p) => p.split('/').pop()!.slice(0, -4)).sort()
+const files = (lang: 'ja' | 'fr') => Object.keys(lang === 'ja' ? import.meta.glob('../../public/ja2/*.m4a') : import.meta.glob('../../public/fr/*.m4a')).map((p) => p.split('/').pop()!.slice(0, -4)).sort()
 
 describe('v1.27 — voix sans réseau', () => {
   it('la liste des sons correspond exactement aux fichiers (tout sera téléchargé)', () => {

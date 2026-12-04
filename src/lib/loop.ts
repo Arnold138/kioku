@@ -1,5 +1,6 @@
 // v1.21 — Écoute en boucle : une liste de lecture faite pour toi.
 // Tes mots les plus ratés, des mots pas encore vus, des phrases et (v1.22) des blocs. Les mots que tu connais bien n'y sont pas.
+import { clampSpeed } from './stretch'
 import { isOptIn, type Item } from './deck'
 import { isNaturalId } from './natural'
 import { misses, type CardState } from './scheduler'
@@ -21,8 +22,9 @@ export const LOOP_FORMATS: Array<{ id: LoopFormat; label: string }> = [
 
 export const LOOP_DURATIONS = [5, 10, 15, 20] as const // minutes
 export const LOOP_GAPS = [4, 6, 8, 10, 15] as const // secondes pour réfléchir
-export interface LoopPrefs { dur: number; gap: number; fmt: LoopFormat }
-export const DEFAULT_LOOP: LoopPrefs = { dur: 10, gap: 6, fmt: 'mix' }
+/** v1.28 : `speed` = vitesse de la voix (1 = telle qu'enregistrée, de 0,7 à 1,3). */
+export interface LoopPrefs { dur: number; gap: number; fmt: LoopFormat; speed: number }
+export const DEFAULT_LOOP: LoopPrefs = { dur: 10, gap: 6, fmt: 'mix', speed: 1 }
 const LS_LOOP = 'kioku:ecoute'
 
 export function loadLoopPrefs(): LoopPrefs {
@@ -32,6 +34,7 @@ export function loadLoopPrefs(): LoopPrefs {
       dur: LOOP_DURATIONS.includes(p?.dur as never) ? (p!.dur as number) : DEFAULT_LOOP.dur,
       gap: LOOP_GAPS.includes(p?.gap as never) ? (p!.gap as number) : DEFAULT_LOOP.gap,
       fmt: LOOP_FORMATS.some((f) => f.id === p?.fmt) ? (p!.fmt as LoopFormat) : DEFAULT_LOOP.fmt,
+      speed: clampSpeed(p?.speed),
     }
   } catch {
     return DEFAULT_LOOP
@@ -64,7 +67,23 @@ export function markSeen(ids: string[], now = Date.now()) {
 // v1.24 — Écoute coupée en route (appel, appli quittée) : on garde ce qui est passé pour demander au retour
 // « plutôt dur ou facile ? ».
 const LS_PENDING = 'kioku:ecoute:encours'
-export interface LoopPending { entries: LoopEntry[]; sec: number; at: number }
+/**
+ * v1.28 : on garde aussi la liste de l'écoute (`list`), où on en était (`idx`) et le temps qui restait (`left`),
+ * pour « Reprendre » là où on s'était arrêté ou « Recommencer » la même liste depuis le début.
+ * (Une écoute coupée avant la v1.28 n'a pas ces champs : seuls « Dur » et « Facile » sont proposés.)
+ */
+export interface LoopPending { entries: LoopEntry[]; sec: number; at: number; list?: LoopEntry[]; idx?: number; left?: number }
+/** Ce qu'on garde de la liste : de quoi tenir une écoute de 20 min, sans remplir le téléphone. */
+export const PENDING_LIST_MAX = 150
+/** Peut-on reprendre / recommencer cette écoute ? */
+export const canResume = (p: LoopPending | null): boolean => !!p?.list?.length
+/** Où reprendre : la carte où on était (bornée à la liste) et le temps qui restait (au moins 30 s). */
+export function resumePoint(p: LoopPending, dur: number): { idx: number; left: number } {
+  const n = p.list?.length ?? 0
+  const idx = n ? Math.min(Math.max(0, Math.floor(p.idx ?? 0)), n - 1) : 0
+  const left = Math.min(dur * 60, Math.max(30, Math.round(p.left ?? dur * 60)))
+  return { idx, left }
+}
 export function loadPending(): LoopPending | null {
   try {
     const p = JSON.parse(localStorage.getItem(LS_PENDING) ?? 'null') as LoopPending | null
@@ -122,22 +141,6 @@ export function buildLoop(cards: Record<string, CardState>, items: Item[], day: 
     }
   }
   return out
-}
-
-/**
- * v1.21 — Mode voiture : comprend « bien », « facile », « encore », « difficile » (et « hésitant », « oublié »).
- * Renvoie la note, ou null si rien de reconnu. On regarde toutes les propositions du téléphone.
- */
-export function carCommand(alts: string[]): 1 | 2 | 3 | 4 | 5 | null {
-  for (const raw of alts) {
-    const t = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    if (/\bdifficile\b/.test(t)) return 2
-    if (/\bfacile\b/.test(t)) return 5
-    if (/\b(encore|oublie|rate|non)\b/.test(t)) return 1
-    if (/\bhesit/.test(t)) return 3
-    if (/\b(bien|ok|oui|bon)\b/.test(t)) return 4
-  }
-  return null
 }
 
 /**

@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useStore, XP_SESSION } from '../lib/store'
+import { useStore } from '../lib/store'
 import { countDue, ALL } from '../lib/queue'
 import { computeProgress, dayTotal, levelFromXp, levelTitle, streaks, totalXp } from '../lib/state'
 import { dayKey, dayNumber } from '../lib/scheduler'
 import { estimateLevel } from '../lib/level'
 import { bestByLevel, examHistory, recommendedLevel } from '../lib/exam'
 import { challengeProgress, ALL_CHALLENGES_BONUS } from '../lib/rewards'
-import { buildingsFor, cityStatuses, currentCity, dirtiest, levelProgress, skyFor, type Sky } from '../lib/village'
+import { buildingsFor, cityStatuses, currentCity, levelProgress, skyFor, type Sky } from '../lib/village'
 import { Exams } from './Exams'
 import { Challenges } from './Rewards'
 import { VillageScene } from './VillageScene'
@@ -54,31 +54,21 @@ const Check = ({ color }: { color: string }) => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 )
 
-/** Yuki, le chat d'Arnold (ragdoll seal point) — v1.15. */
-const Yuki = () => (
-  <div className="tama" aria-hidden="true">
-    <svg width="34" height="34" viewBox="0 0 40 40">
-      <path d="M9 15 L10.5 4 L17 11 Z M31 15 L29.5 4 L23 11 Z" fill="#4a3226" />
-      <ellipse cx="20" cy="22" rx="12.5" ry="11.5" fill="#efe3d0" />
-      <ellipse cx="20" cy="24" rx="7.5" ry="7" fill="#4a3226" />
-      <path d="M14 21 Q16.5 19.2 19 21 Q16.5 22.6 14 21Z M21 21 Q23.5 19.2 26 21 Q23.5 22.6 21 21Z" fill="#79c2ff" />
-      <path d="M19 26.5 h2 l-1 1.2z" fill="#f2a5b8" />
+/** v1.28 — Anneau des révisions du jour : se remplit au fil des cartes faites, le nombre au centre = ce qui reste. */
+const RevRing = ({ done, left }: { done: number; left: number }) => {
+  const r = 38
+  const c = 2 * Math.PI * r
+  const pct = done + left > 0 ? done / (done + left) : 1
+  return (
+    <svg width="88" height="88" viewBox="0 0 88 88" className="rev-ring" role="img" aria-label={left > 0 ? `${left} carte${left > 1 ? 's' : ''} à faire, ${done} déjà faite${done > 1 ? 's' : ''} aujourd'hui` : 'Tout est fait aujourd\'hui'}>
+      <circle cx="44" cy="44" r={r} fill="none" stroke="#4d9bff" strokeOpacity="0.18" strokeWidth="8" />
+      {pct > 0 && <circle cx="44" cy="44" r={r} fill="none" stroke={left > 0 ? '#4d9bff' : '#34d399'} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${Math.max(0.01, pct) * c} ${c}`} transform="rotate(-90 44 44)" />}
+      {left > 0
+        ? <text x="44" y="51" textAnchor="middle" fill="#f1efff" fontSize="22" fontWeight="800">{left}</text>
+        : <path d="M32 45l8 8 16-17" fill="none" stroke="#34d399" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
-  </div>
-)
-
-/** Tama, le chat du village. */
-const Tama = () => (
-  <div className="tama" aria-hidden="true">
-    <svg width="34" height="34" viewBox="0 0 40 40">
-      <path d="M9 14 L11 4 L17 11 Z M31 14 L29 4 L23 11 Z" fill="#2b2250" />
-      <ellipse cx="20" cy="22" rx="12" ry="11" fill="#2b2250" />
-      <circle cx="15.5" cy="21" r="1.8" fill="#ffcf5c" />
-      <circle cx="24.5" cy="21" r="1.8" fill="#ffcf5c" />
-      <path d="M18 26 Q20 28 22 26" stroke="#ffcf5c" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-    </svg>
-  </div>
-)
+  )
+}
 
 export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const { state, items, startSession, setLoop } = useStore()
@@ -118,7 +108,6 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   // Village : bâtiments en travaux, feuilles
   const working = buildings.filter((b) => b.stage < 3).length
   const leaves = buildings.reduce((n, b) => n + b.leaves, 0)
-  const dirty = dirtiest(buildings)
 
   // Route du JLPT (N5 → N2)
   const route = levels.slice(0, 4)
@@ -128,27 +117,10 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   // Mission du jour
   const mins = Math.max(1, Math.round((due.total * 25) / 60))
   const reviewN = due.review + due.learning
-  const estXp = due.total * 10 + (due.total >= 5 ? XP_SESSION : 0)
-  const streakUp = !st.todayDone && due.total >= goal - dt.n
   const pts = roomPoints(prog)
   const base = roomBase(state.ach, pts)
   const roomN = roomBooks(pts, base)
   const nextR = nextRoomBook(pts, base)
-  const roomMsg =
-    due.total > 0
-      ? <><b>{due.total} cartes</b> t'attendent sur ton bureau. Environ {mins} minute{mins > 1 ? 's' : ''}{nextR ? <>. Encore <b>{nextR.left} point{nextR.left > 1 ? 's' : ''}</b> pour un nouveau livre.</> : '.'}</>
-      : due.deferred > 0
-        ? <>Le quota du jour est atteint, bravo ✨ Tu peux encore faire <b>10 révisions</b>.</>
-        : <>Tout est révisé aujourd'hui ✨ Tu veux découvrir <b>10 nouveaux mots</b> ?{nextR ? <> Encore <b>{nextR.left} point{nextR.left > 1 ? 's' : ''}</b> pour un nouveau livre.</> : null}</>
-  const villageMsg =
-    due.total > 0
-      ? dirty
-        ? <>Les feuilles recouvrent <b className="jp">{dirty.sign}</b> ! Revois tes <b>{due.total} cartes</b> pour les balayer, ça te prendra environ {mins} minute{mins > 1 ? 's' : ''}.</>
-        : <><b>{due.total} cartes</b> t'attendent aujourd'hui. Environ {mins} minute{mins > 1 ? 's' : ''}, et le village grandit.</>
-      : due.deferred > 0
-        ? <>Le quota du jour est atteint et le village est tout propre ✨ Tu peux encore balayer <b>10 révisions</b>.</>
-        : <>Tout est propre aujourd'hui ✨ Tu veux découvrir <b>10 nouveaux mots</b> pour agrandir le village ?</>
-  const msg = roomMode ? roomMsg : villageMsg
 
   return (
     <motion.div className="home2" variants={container} initial="hidden" animate="show">
@@ -222,62 +194,59 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
           </button>
         </motion.div>
 
-        {/* 3 · Mission du jour (À étudier) */}
-        <motion.div variants={item} className="mission">
-          <span className="mission-bg jp-display" aria-hidden="true">任務</span>
-          <div className="row spread" style={{ position: 'relative' }}>
-            <span className="mission-tag">Mission du jour</span>
-            <span className="jp-display" style={{ color: '#ffe39a', fontWeight: 700, fontSize: 15 }}>今日の任務</span>
-          </div>
-          <div className="mission-talk">
-            {roomMode ? <Yuki /> : <Tama />}
+        {/* 3 · Révisions du jour (v1.28 : carte épurée, anneau qui se remplit au fil des cartes du jour) */}
+        <motion.div variants={item} className="rev-card">
+          <div className="rev-top">
+            <RevRing done={dt.n} left={due.total} />
             <div className="grow">
-              <div className="mission-who">{roomMode ? 'Yuki, ton chat' : 'Tama, le chat du village'}</div>
-              <div className="mission-bubble">{msg}</div>
-            </div>
-          </div>
-          {due.total > 0 && (
-            <div className="mission-rewards">
-              <div className="mr gold"><b className="tnum">+{estXp}</b><span>XP</span></div>
-              <div className="mr leaf"><b className="tnum">{reviewN}</b><span>{roomMode ? `révision${reviewN > 1 ? 's' : ''}` : `feuille${reviewN > 1 ? 's' : ''} balayée${reviewN > 1 ? 's' : ''}`}</span></div>
-              {streakUp ? (
-                <div className="mr fire"><b className="tnum">{st.current + 1} j</b><span>de série</span></div>
+              <h2>{due.total > 0 ? 'Révisions du jour' : due.deferred > 0 ? 'Quota du jour atteint' : 'Tout est révisé'}</h2>
+              {due.total > 0 ? (
+                <>
+                  <div className="rev-sub tnum">{due.total} carte{due.total > 1 ? 's' : ''} · environ {mins} min</div>
+                  <div className="rev-mini tnum">
+                    {reviewN > 0 && <>{reviewN} à revoir</>}
+                    {reviewN > 0 && due.fresh > 0 && ' · '}
+                    {due.fresh > 0 && <>{due.fresh} nouveau{due.fresh > 1 ? 'x' : ''} mot{due.fresh > 1 ? 's' : ''}</>}
+                  </div>
+                </>
               ) : (
-                <div className="mr new"><b className="tnum">{due.fresh}</b><span>nouveau{due.fresh > 1 ? 'x' : ''} mot{due.fresh > 1 ? 's' : ''}</span></div>
+                <div className="rev-sub">{due.deferred > 0 ? 'Bravo ✨ Encore un peu ?' : 'Bravo ✨ Tu peux découvrir de nouveaux mots.'}</div>
               )}
             </div>
-          )}
+          </div>
           {due.total > 0 ? (
             <>
-              <motion.button whileTap={{ scale: 0.97 }} className="mission-go" onClick={() => setModeOpen(true)}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg>
-                Accepter la mission
+              <motion.button whileTap={{ scale: 0.97 }} className="rev-go" onClick={() => setModeOpen(true)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg>
+                Commencer
               </motion.button>
-              <div className="mission-more">
-                <motion.button whileTap={{ scale: 0.97 }} onClick={() => startSession({ ...ALL, cap: QUICK }, 0)}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffe08a" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z" /></svg>
-                  2 minutes
-                </motion.button>
-                {due.deferred > 0 && <motion.button whileTap={{ scale: 0.97 }} onClick={() => startSession({ ...ALL, moreReviews: 10 }, 0)}>+10 révisions</motion.button>}
+              <div className="rev-links">
+                <button onClick={() => startSession({ ...ALL, cap: QUICK }, 0)}>2 minutes</button>
+                {due.deferred > 0 && <button onClick={() => startSession({ ...ALL, moreReviews: 10 }, 0)}>+10 révisions</button>}
               </div>
             </>
           ) : (
-            <div className="mission-more">
-              {due.deferred > 0 && <motion.button whileTap={{ scale: 0.97 }} className="solid" onClick={() => startSession({ ...ALL, moreReviews: 10 }, 0)}>Encore 10 révisions</motion.button>}
-              <motion.button whileTap={{ scale: 0.97 }} className={due.deferred > 0 ? '' : 'solid'} onClick={() => startSession(ALL, 10)}>10 nouvelles cartes</motion.button>
-              <motion.button whileTap={{ scale: 0.97 }} onClick={() => setLoop(true)}>🎧 Écoute en boucle</motion.button>
-            </div>
+            <>
+              {due.deferred > 0
+                ? <motion.button whileTap={{ scale: 0.97 }} className="rev-go" onClick={() => startSession({ ...ALL, moreReviews: 10 }, 0)}>Encore 10 révisions</motion.button>
+                : <motion.button whileTap={{ scale: 0.97 }} className="rev-go" onClick={() => startSession(ALL, 10)}>10 nouvelles cartes</motion.button>}
+              <div className="rev-links">
+                {due.deferred > 0 && <button onClick={() => startSession(ALL, 10)}>10 nouvelles cartes</button>}
+                <button onClick={() => setLoop(true)}>Lecture en boucle</button>
+              </div>
+            </>
           )}
         </motion.div>
 
         {modeOpen && (
           <ModeSheet
             count={due.total}
+            mins={mins}
             onClose={() => setModeOpen(false)}
             onPick={(m: StudyMode) => {
               setModeOpen(false)
               if (m === 'loop') setLoop(true)
-              else startSession(ALL, 0, { warm, car: m === 'car' })
+              else startSession(ALL, 0, { warm })
             }}
           />
         )}

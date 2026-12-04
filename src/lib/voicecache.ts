@@ -1,17 +1,21 @@
 // v1.27 — Les voix sur le téléphone, pour écouter sans réseau (montagne, tunnels…).
-// Au démarrage, l'app télécharge en arrière-plan tous les sons enregistrés (Ryūsei + voix française, ~50 Mo,
+// Au démarrage, l'app télécharge en arrière-plan tous les sons enregistrés (voix japonaise + voix française, ~50 Mo,
 // une seule fois) dans le même cache que celui du service worker. Ensuite plus rien ne passe par Internet.
-export const VOICE_CACHE = { ja: 'kioku-voix-ja', fr: 'kioku-voix-fr' } as const
+// v1.28 : nouvelle voix japonaise (Kurono) dans un nouveau dossier « ja2 » et un nouveau cache, pour que les anciens
+// sons de Ryūsei déjà sur le téléphone ne soient plus jamais rejoués ; l'ancien cache est supprimé.
+export const VOICE_CACHE = { ja: 'kioku-voix-ja2', fr: 'kioku-voix-fr' } as const
 export type VoiceLang = keyof typeof VOICE_CACHE
+export const VOICE_DIR: Record<VoiceLang, string> = { ja: 'ja2', fr: 'fr' }
+export const OLD_VOICE_CACHES = ['kioku-voix-ja']
 
 const base = () => (typeof import.meta !== 'undefined' ? import.meta.env.BASE_URL : './')
-export const clipUrl = (lang: VoiceLang, key: string) => `${base()}${lang}/${key}.m4a`
+export const clipUrl = (lang: VoiceLang, key: string) => `${base()}${VOICE_DIR[lang]}/${key}.m4a`
 const absolute = (u: string) => new URL(u, typeof location !== 'undefined' ? location.href : 'http://x/').href
 
 /** Clés des sons enregistrés, par langue (chargées une fois). */
 const lists: Partial<Record<VoiceLang, Promise<Set<string>>>> = {}
 export function recordedKeys(lang: VoiceLang): Promise<Set<string>> {
-  return (lists[lang] ??= fetch(`${base()}${lang}/index.json`)
+  return (lists[lang] ??= fetch(`${base()}${VOICE_DIR[lang]}/index.json`)
     .then((r) => (r.ok ? (r.json() as Promise<string[]>) : []))
     .then((k) => new Set(k))
     .catch(() => {
@@ -70,6 +74,7 @@ export async function downloadVoices(): Promise<VoiceProgress> {
   if (progress.running || typeof caches === 'undefined') return progress
   emit({ running: true })
   try {
+    for (const old of OLD_VOICE_CACHES) await caches.delete(old).catch(() => false) // v1.28 : la place des anciens sons est rendue
     const todo: Array<[VoiceLang, string]> = []
     let have = 0
     for (const lang of ['ja', 'fr'] as VoiceLang[]) {

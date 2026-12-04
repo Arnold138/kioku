@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.28 — Voix de Kurono, vitesse réglable, accueil épuré
+
+- **Nouvelle voix japonaise : 玄野武宏 (Kurono Takehiro)** de VOICEVOX, plus naturelle, lue **posément** (un peu plus lente, virgules mieux marquées). Tous les mots, phrases et blocs ont été réenregistrés, et elle sert **partout** : séances, écoute en boucle, morceaux qu'on touche. Les anciens sons de Ryūsei déjà sur le téléphone sont effacés et remplacés (téléchargement une fois, en arrière-plan, comme avant).
+- **Vitesse de la voix réglable** dans le **＋ de l'écoute en boucle** : un curseur 🐢 → 🐇, de ×0,7 à ×1,3 (normale au milieu). La voix est ralentie ou accélérée **sans devenir grave ou aiguë**. En lâchant le curseur, tu entends un exemple. Le réglage ne vaut que pour l'écoute en boucle.
+- **Écoute coupée** (appel, appli quittée) : au retour, 4 choix : **Reprendre** là où tu étais (avec le temps qui restait), **Recommencer** la même liste depuis le début, **Dur** (on réécoute ce qui est passé) ou **Facile** (d'autres mots).
+- **Le mode voiture est retiré** : il reste **Normal** et **Lecture en boucle** (mains libres, pour la voiture).
+- **Nouveau choix du mode** : deux tuiles façon réglages de l'iPhone, un **livre** pour Normal et une **voiture** pour la lecture en boucle. Le dernier choix reste présélectionné.
+- **Accueil épuré** : la bulle de Yuki et la « Mission du jour » laissent place à une carte **« Révisions du jour »** bleu nuit, avec un **anneau** qui se remplit au fil des cartes du jour, le nombre de cartes, le temps estimé et un bouton **Commencer**. « 2 minutes » et « +10 révisions » restent dessous.
+- Crédit : « VOICEVOX:玄野武宏 » (affiché dans les réglages de l'écoute).
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), mêmes cartes, rien de nouveau dans la sauvegarde (la vitesse et l'écoute coupée restent sur le téléphone, à côté). Copie `kioku:backup:avant-v1.28` à la première ouverture.
+
 ## Nouveautés de la version 1.27 — Les voix marchent sans réseau
 
 - **Écoute sans Internet** (montagne, tunnels) : au lancement, l'app télécharge **une seule fois** toutes les voix (Ryūsei + voix française, environ 50 Mo) sur le téléphone, en arrière-plan. Si le réseau coupe, ça reprend tout seul plus tard. Réglages → Voix japonaise → **« Voix sans réseau »** montre où ça en est.

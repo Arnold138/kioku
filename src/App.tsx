@@ -10,7 +10,6 @@ import { Library } from './components/Library'
 import { Progress } from './components/Progress'
 import { Settings } from './components/Settings'
 import { Study } from './components/Study'
-import { CarMode } from './components/CarMode'
 import { LoopPlayer } from './components/LoopPlayer'
 import { downloadVoices } from './lib/voicecache'
 import { AddCard } from './components/AddCard'
@@ -149,7 +148,7 @@ export default function App() {
         ))}
       </nav>
 
-      <AnimatePresence>{session && (session.car && !session.finished ? <CarMode key="car" /> : <Study key="study" />)}</AnimatePresence>
+      <AnimatePresence>{session && <Study key="study" />}</AnimatePresence>
       {loop && !session && <LoopPlayer />}
       <AddCard open={addOpen} editId={editId} onClose={() => setAddOpen(false)} />
       <Toasts />
