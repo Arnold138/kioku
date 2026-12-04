@@ -1,4 +1,5 @@
-import { cachedClip, fetchClip, recordedKeys, type VoiceLang } from './voicecache'
+import { cachedClip, clipUrl, fetchClip, recordedKeys, type VoiceLang } from './voicecache'
+import { timeStretch } from './stretch'
 // Voix japonaise : synthèse vocale de l'appareil (gratuite, fonctionne hors ligne sur iPhone).
 // Sur iPhone, les voix « améliorées » (Kyoko, Otoya…) se téléchargent dans
 // Réglages → Accessibilité → Contenu énoncé → Voix → Japonais.
@@ -42,18 +43,14 @@ export function configureVoice(opts: { name?: string; rate?: number }) {
 export const speakable = (text: string) => text.replace(/\s+/g, '')
 
 /**
- * Lit un texte japonais à voix haute (on privilégie les kana pour éviter les erreurs de lecture des kanji).
- * Renvoie une promesse résolue à la fin de la lecture (ou tout de suite si la voix n'est pas disponible).
- */
-/**
- * Lit un texte en japonais. v1.25 : d'abord la voix enregistrée (VOICEVOX « 青山龍星 ») pour les mots, phrases et blocs
+ * Lit un texte en japonais. v1.28 : d'abord la voix enregistrée (VOICEVOX « 玄野武宏 ») pour les mots, phrases et blocs
  * de l'app ; sinon (cartes perso, morceaux de phrase) la voix de l'appareil.
  */
 export async function speak(text: string, rate?: number): Promise<void> {
   if (!text) return
   const key = frKey(text)
-  if (await playClip(`${import.meta.env.BASE_URL}ja/${key}.m4a`, rate ? Math.max(0.6, rate + 0.1) : 1)) return
-  // v1.27 : un texte enregistré par Ryūsei mais pas joignable (sans réseau) → jamais la voix féminine de l'iPhone :
+  if (await playClip(clipUrl('ja', key), rate ? Math.max(0.6, rate + 0.1) : 1)) return
+  // v1.27 : un texte enregistré mais pas joignable (sans réseau) → jamais la voix féminine de l'iPhone :
   // une voix d'homme de l'appareil s'il y en a une, sinon rien (le texte reste à l'écran)
   const recorded = (await recordedKeys('ja')).has(key)
   if (!recorded) return synthJa(text, rate)
@@ -147,6 +144,7 @@ function getCtx(): Ctx | null {
 
 const buffers = new Map<string, Promise<AudioBuffer | null>>()
 const langOf = (url: string): VoiceLang => (url.includes('/fr/') || url.startsWith('fr/') ? 'fr' : 'ja')
+const jaUrl = (text: string) => clipUrl('ja', frKey(text))
 /** v1.27 : d'abord le son déjà sur le téléphone ; sinon Internet, mais jamais plus de 3,5 s d'attente. */
 function loadBuffer(c: Ctx, url: string): Promise<AudioBuffer | null> {
   let p = buffers.get(url)
@@ -170,10 +168,39 @@ function decode(c: Ctx, ab: ArrayBuffer): Promise<AudioBuffer | null> {
   })
 }
 
+// v1.28 — Vitesse de la voix (écoute en boucle) : le son est accéléré ou ralenti sans changer sa hauteur.
+let tempo = 1
+/** Règle la vitesse des voix enregistrées (1 = normale). L'écoute en boucle la remet à 1 en se fermant. */
+export function setTempo(s: number) {
+  tempo = s > 0 ? s : 1
+}
+const stretched = new Map<string, Promise<AudioBuffer | null>>()
+function loadAt(c: Ctx, url: string): Promise<AudioBuffer | null> {
+  if (Math.abs(tempo - 1) < 0.01) return loadBuffer(c, url)
+  const k = `${url}|${tempo}`
+  let p = stretched.get(k)
+  if (!p) {
+    const s = tempo
+    p = loadBuffer(c, url).then((b) => {
+      if (!b) return null
+      try {
+        const out = c.createBuffer(b.numberOfChannels, Math.max(1, Math.round(b.length / s)), b.sampleRate)
+        for (let ch = 0; ch < b.numberOfChannels; ch++) out.getChannelData(ch).set(timeStretch(b.getChannelData(ch), b.sampleRate, s).subarray(0, out.length))
+        return out
+      } catch {
+        return b // au pire, la vitesse normale
+      }
+    })
+    stretched.set(k, p)
+    if (stretched.size > 60) stretched.delete(stretched.keys().next().value as string)
+  }
+  return p
+}
+
 /** Prépare le son suivant à l'avance (pas d'attente entre deux cartes). */
 export function prefetchJa(text: string) {
   const c = getCtx()
-  if (c && text) void loadBuffer(c, `${import.meta.env.BASE_URL}ja/${frKey(text)}.m4a`)
+  if (c && text) void loadAt(c, jaUrl(text))
 }
 
 let playGen = 0
@@ -187,7 +214,7 @@ async function playClip(url: string, rate: number): Promise<boolean> {
   if (c) {
     if (c.state !== 'running') await c.resume().catch(() => {})
     if (c.state === 'running') {
-      const buf = await loadBuffer(c, url)
+      const buf = await loadAt(c, url)
       if (my !== playGen) return true // un autre son a pris la place entre-temps
       if (!buf) return false
       return new Promise<boolean>((resolve) => {
@@ -240,7 +267,7 @@ function playElement(url: string, rate: number, my: number): Promise<boolean> {
     el.addEventListener('ended', onEnd)
     el.addEventListener('error', onErr)
     el.src = url
-    el.playbackRate = rate
+    el.playbackRate = rate * tempo
     ;(el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true
     el.play().catch(() => finish(false))
   })

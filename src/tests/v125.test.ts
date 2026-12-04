@@ -4,7 +4,7 @@ import { frKey } from '../lib/tts'
 import words from '../data/words.json'
 import sentences from '../data/sentences.json'
 
-const JA_FILES = new Set(Object.keys(import.meta.glob('../../public/ja/*.m4a')).map((p) => p.split('/').pop()!))
+const JA_FILES = new Set(Object.keys(import.meta.glob('../../public/ja2/*.m4a')).map((p) => p.split('/').pop()!))
 
 describe('v1.25 — phrases lues 2 fois', () => {
   it('phrases et blocs oui, mots non', () => {

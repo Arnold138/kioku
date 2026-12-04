@@ -3,7 +3,7 @@ import { answer, dayNumber, newCard, type CardState, type Rating } from '../lib/
 import { emptyState, mergeStates, sanitize } from '../lib/state'
 import { romajiHidden } from '../lib/aid'
 import { isSayCard } from '../components/SayCard'
-import { DEFAULT_LOOP, buildLoop, carCommand, loadLoopPrefs, saveLoopPrefs, wellKnown } from '../lib/loop'
+import { DEFAULT_LOOP, buildLoop, loadLoopPrefs, saveLoopPrefs, wellKnown } from '../lib/loop'
 import { baseItems } from '../lib/deck'
 import { isNaturalId } from '../lib/natural'
 import words from '../data/words.json'
@@ -92,23 +92,11 @@ describe('v1.21 — écoute en boucle', () => {
     })
     it('valeurs par défaut, puis gardées ; une valeur inconnue est ignorée', () => {
       expect(loadLoopPrefs()).toEqual(DEFAULT_LOOP)
-      saveLoopPrefs({ dur: 15, gap: 4, fmt: 'mix' }) // v1.22 : + format d'écoute
-      expect(loadLoopPrefs()).toEqual({ dur: 15, gap: 4, fmt: 'mix' })
+      saveLoopPrefs({ dur: 15, gap: 4, fmt: 'mix', speed: 1 }) // v1.22 : + format d'écoute
+      expect(loadLoopPrefs()).toEqual({ dur: 15, gap: 4, fmt: 'mix', speed: 1 }) // v1.28 : + vitesse de la voix
       localStorage.setItem('kioku:ecoute', JSON.stringify({ dur: 7, gap: 99 }))
       expect(loadLoopPrefs()).toEqual(DEFAULT_LOOP)
     })
-  })
-})
-
-describe('v1.21 — mode voiture : commandes à la voix', () => {
-  it('comprend bien, facile, encore, difficile, hésitant', () => {
-    expect(carCommand(['bien'])).toBe(4)
-    expect(carCommand(['Facile !'])).toBe(5)
-    expect(carCommand(['encore'])).toBe(1)
-    expect(carCommand(['Difficile'])).toBe(2)
-    expect(carCommand(['hésitant'])).toBe(3)
-    expect(carCommand(['euh', 'bien sûr'])).toBe(4)
-    expect(carCommand(['bonjour la radio'])).toBe(null)
   })
 })
 

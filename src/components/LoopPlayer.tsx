@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { dayNumber } from '../lib/scheduler'
-import { LOOP_DURATIONS, LOOP_FORMATS, LOOP_GAPS, SECOND_READ_AT, buildLoop, readsTwice, thinkTime, loadLoopPrefs, loadPending, loadSeen, markSeen, saveLoopPrefs, savePending, type LoopEntry } from '../lib/loop'
+import { LOOP_DURATIONS, LOOP_FORMATS, LOOP_GAPS, PENDING_LIST_MAX, SECOND_READ_AT, buildLoop, canResume, readsTwice, resumePoint, thinkTime, loadLoopPrefs, loadPending, loadSeen, markSeen, saveLoopPrefs, savePending, type LoopEntry } from '../lib/loop'
+import { SPEED_MAX, SPEED_MIN, clampSpeed, speedLabel } from '../lib/stretch'
 import { toRomaji } from '../lib/romaji'
-import { keepAwake, prefetchJa, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
+import { keepAwake, prefetchJa, setTempo, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
 import { Icon } from './ui'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -24,20 +25,27 @@ export function LoopPlayer() {
   const [draft, setDraft] = useState(prefs)
   const [setup, setSetup] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const [idx, setIdx] = useState(0)
-  const [left, setLeft] = useState(prefs.dur * 60)
+  // v1.28 : une écoute coupée garde sa liste, sa place et son temps → « Reprendre » ou « Recommencer »
+  const [pending0] = useState(loadPending)
+  const at0 = pending0 && canResume(pending0) ? resumePoint(pending0, prefs.dur) : null
+  const [fixed, setFixed] = useState<LoopEntry[] | null>(at0 ? pending0!.list! : null) // la liste de l'écoute en cours, figée
+  const [resumable, setResumable] = useState(!!at0)
+  const [idx, setIdx] = useState(at0?.idx ?? 0)
+  const [left, setLeft] = useState(at0?.left ?? prefs.dur * 60)
   const [cd, setCd] = useState<number | null>(null)
   const [showFr, setShowFr] = useState(false)
   // v1.23 : à la fin, « C'était compliqué ? » → Oui : on réécoute une fois ce qu'on vient d'entendre ; Non : on continue
   // v1.24 : une écoute coupée (appel, appli quittée) est gardée ; au retour on demande « dur ou facile ? »
-  const [pending0] = useState(loadPending)
   const [ask, setAsk] = useState(!!pending0)
   const [again, setAgain] = useState<LoopEntry[] | null>(null)
   const [resumed, setResumed] = useState(!!pending0)
   const heard = useRef<LoopEntry[]>(pending0?.entries ?? []) // ce qui est passé pendant l'écoute en cours, dans l'ordre
   const roundSec = useRef(pending0?.sec ?? 0) // durée écoutée de ce tour
-  const keep = () => savePending({ entries: heard.current, sec: roundSec.current, at: Date.now() })
-  const seq = again ?? list
+  const base = fixed ?? list
+  const pos = useRef({ idx, left })
+  if (!again) pos.current = { idx, left }
+  const keep = () => savePending({ entries: heard.current, sec: roundSec.current, at: Date.now(), list: base.slice(0, PENDING_LIST_MAX), idx: pos.current.idx, left: pos.current.left })
+  const seq = again ?? base
   const cur = seq.length ? seq[idx % seq.length] : null
 
   useEffect(() => {
@@ -46,8 +54,10 @@ export function LoopPlayer() {
     return () => {
       release()
       stopSpeaking()
+      setTempo(1) // la vitesse choisie ne vaut que pour l'écoute
     }
   }, [])
+  useEffect(() => setTempo(prefs.speed), [prefs.speed])
 
   // une carte : japonais → décompte → traduction → la suivante
   // (`replay` relance la même carte quand on touche « précédent » sur la première)
@@ -134,6 +144,7 @@ export function LoopPlayer() {
     const onHide = () => {
       if (document.visibilityState === 'hidden' && playing && heard.current.length) {
         setResumed(true)
+        setResumable(!again)
         endRound()
       }
     }
@@ -147,10 +158,35 @@ export function LoopPlayer() {
     setPlaying(false)
     setAsk(true)
   }
+  /** v1.28 — Reprendre : là où on s'était arrêté, avec le temps qui restait. */
+  const resume = () => {
+    unlockSpeech()
+    if (!fixed) setFixed(list)
+    setResumed(false)
+    setResumable(false)
+    setAsk(false)
+    setPlaying(true)
+  }
+  /** v1.28 — Recommencer : la même liste depuis le début, chrono remis à zéro. */
+  const restart = () => {
+    unlockSpeech()
+    heard.current = []
+    roundSec.current = 0
+    savePending(null)
+    setFixed(base)
+    setResumed(false)
+    setResumable(false)
+    setAgain(null)
+    setIdx(0)
+    setLeft(prefs.dur * 60)
+    setAsk(false)
+    setPlaying(true)
+  }
   /** Dur : on réécoute une fois chaque mot / phrase de l'écoute qu'on vient de finir. */
   const replayHard = () => {
     unlockSpeech()
     setResumed(false)
+    setResumable(false)
     setAgain([...heard.current])
     setIdx(0)
     setAsk(false)
@@ -163,6 +199,8 @@ export function LoopPlayer() {
     roundSec.current = 0
     savePending(null)
     setResumed(false)
+    setResumable(false)
+    setFixed(null)
     setAgain(null)
     setGen((g) => g + 1)
     setIdx(0)
@@ -191,6 +229,8 @@ export function LoopPlayer() {
     roundSec.current = 0
     savePending(null)
     setResumed(false)
+    setResumable(false)
+    setFixed(null)
     setGen((g) => g + 1)
     setAgain(null)
     setAsk(false)
@@ -207,7 +247,7 @@ export function LoopPlayer() {
         <button className="icon-btn" onClick={() => setLoop(false)} aria-label="Fermer">{Icon.close()}</button>
         <span className="lis-t">Écoute en boucle</span>
         <span className="lis-left tnum">{again ? `${Math.min(idx + 1, again.length)} / ${again.length}` : fmt(left)}</span>
-        <button className="lis-plus" onClick={() => { setDraft(prefs); setSetup((o) => !o); setPlaying(false) }} aria-label="Réglages de l'écoute" aria-expanded={setup}>＋</button>
+        <button className="lis-plus" onClick={() => { setDraft(prefs); setTempo(prefs.speed); setSetup((o) => !o); setPlaying(false) }} aria-label="Réglages de l'écoute" aria-expanded={setup}>＋</button>
       </div>
       {setup ? (
         <div className="loop-setup">
@@ -223,18 +263,46 @@ export function LoopPlayer() {
             <span>Temps pour réfléchir<small>avant la traduction</small></span>
             <div className="seg">{LOOP_GAPS.map((g) => <button key={g} aria-pressed={draft.gap === g} onClick={() => setDraft({ ...draft, gap: g })}>{g} s</button>)}</div>
           </div>
+          <div className="opt">
+            <span>Vitesse de la voix<small>{speedLabel(draft.speed)}</small></span>
+            <div className="speed">
+              <span aria-hidden="true">🐢</span>
+              <input
+                type="range" min={SPEED_MIN} max={SPEED_MAX} step={0.05} value={draft.speed}
+                aria-label="Vitesse de la voix" aria-valuetext={speedLabel(draft.speed)}
+                onChange={(e) => setDraft({ ...draft, speed: clampSpeed(Number(e.target.value)) })}
+                onPointerUp={() => { unlockSpeech(); setTempo(draft.speed); const s = base[0] ?? list[0]; if (s) void speak(s.it.kana || s.it.jp) }}
+                style={{ ['--p' as string]: `${((draft.speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN)) * 100}%` }}
+              />
+              <span aria-hidden="true">🐇</span>
+            </div>
+          </div>
           <button className="pill-btn" onClick={start}>C'est parti</button>
-          <p className="loop-credit">Voix : VOICEVOX:青山龍星 · Piper siwis</p>
+          <p className="loop-credit">Voix : VOICEVOX:玄野武宏 · Piper siwis</p>
         </div>
       ) : ask ? (
         <div className="lis-stage loop-ask">
           <div className="eyebrow">{resumed ? 'écoute interrompue' : again ? 'réécoute terminée' : 'écoute terminée'}</div>
           <div className="mean">{again ? 'Et cette fois ?' : `Ton écoute (${Math.max(1, Math.round(roundSec.current / 60))} min)`}</div>
-          <p className="loop-note">{heard.current.length} élément{heard.current.length > 1 ? 's' : ''} entendu{heard.current.length > 1 ? 's' : ''}. C'était plutôt dur ou facile ?</p>
-          <div className="ask-btns">
-            <button className="pill-btn" onClick={replayHard} disabled={!heard.current.length}>Dur, on les réécoute</button>
-            <button className="pill-btn ghost" onClick={goOn}>Facile, on passe à d'autres</button>
-          </div>
+          <p className="loop-note">{heard.current.length} élément{heard.current.length > 1 ? 's' : ''} entendu{heard.current.length > 1 ? 's' : ''}. {resumable ? 'On reprend ?' : 'C\'était plutôt dur ou facile ?'}</p>
+          {resumable ? (
+            <div className="ask-btns">
+              <button className="pill-btn" onClick={resume}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                Reprendre <small className="tnum">· {fmt(left)} restantes</small>
+              </button>
+              <button className="pill-btn ghost" onClick={restart}>Recommencer depuis le début</button>
+              <div className="ask-pair">
+                <button className="pill-btn ghost" onClick={replayHard} disabled={!heard.current.length}>Dur<small>on réécoute</small></button>
+                <button className="pill-btn ghost" onClick={goOn}>Facile<small>d'autres mots</small></button>
+              </div>
+            </div>
+          ) : (
+            <div className="ask-btns">
+              <button className="pill-btn" onClick={replayHard} disabled={!heard.current.length}>Dur, on les réécoute</button>
+              <button className="pill-btn ghost" onClick={goOn}>Facile, on passe à d'autres</button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="lis-stage">

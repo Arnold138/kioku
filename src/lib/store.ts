@@ -38,7 +38,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.27.0'
+export const APP_VERSION = '1.28.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -65,6 +65,7 @@ const LS_BACKUP24 = 'kioku:backup:avant-v1.24'
 const LS_BACKUP25 = 'kioku:backup:avant-v1.25'
 const LS_BACKUP26 = 'kioku:backup:avant-v1.26'
 const LS_BACKUP27 = 'kioku:backup:avant-v1.27'
+const LS_BACKUP28 = 'kioku:backup:avant-v1.28'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -150,9 +151,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP25)) safeSet(LS_BACKUP25, raw)
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP26)) safeSet(LS_BACKUP26, raw)
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP27)) safeSet(LS_BACKUP27, raw)
+  // v1.28 : copie avant la nouvelle voix (Kurono), le retrait du mode voiture et la nouvelle carte « Révisions »
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP28)) safeSet(LS_BACKUP28, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)
@@ -222,8 +225,6 @@ export interface Session {
   warm: string[]
   /** réponses écrites : on tape la traduction française avant de retourner la carte */
   typeTr: boolean
-  /** v1.21 : mode voiture (l'app parle, réponses à la voix ou deux grosses touches) */
-  car?: boolean
   /** Manches : cartes des manches suivantes (la manche en cours est dans `queue`). Ajouté en v1.5. */
   later: string[]
   /** numéro de la manche en cours (à partir de 1) et nombre total de manches */
@@ -275,7 +276,7 @@ interface Store {
   addCustom: (c: { jp: string; kana: string; fr: string; note?: string }) => string
   editCustom: (id: string, c: { jp: string; kana: string; fr: string; note?: string }) => void
   deleteCustom: (id: string) => void
-  startSession: (f?: Filter, extra?: number, opts?: { warm?: number; typeTr?: boolean; car?: boolean }) => void
+  startSession: (f?: Filter, extra?: number, opts?: { warm?: number; typeTr?: boolean }) => void
   /** Pause entre deux manches : passe à la manche suivante. */
   continueRound: () => void
   /** Pause entre deux manches : arrête la séance (les cartes restantes attendent la prochaine séance). */
@@ -617,7 +618,6 @@ export const useStore = create<Store>((set, get) => {
         practice,
         warm,
         typeTr: !!opts?.typeTr,
-        car: !!opts?.car,
         missed: [],
         seen: [],
         combo: 0,

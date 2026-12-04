@@ -3,7 +3,7 @@ import { frKey, speak, speakFr } from '../lib/tts'
 import blocks from '../data/blocks.json'
 import gloss from '../data/gloss.json'
 
-const JA_FILES = new Set(Object.keys(import.meta.glob('../../public/ja/*.m4a')).map((p) => p.split('/').pop()!))
+const JA_FILES = new Set(Object.keys(import.meta.glob('../../public/ja2/*.m4a')).map((p) => p.split('/').pop()!))
 
 describe('v1.26 — Ryūsei partout', () => {
   it('les blocs des phrases, leurs variantes et les mots qu\'on touche ont aussi leur son', () => {
