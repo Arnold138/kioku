@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
-import { countDue, ALL } from '../lib/queue'
+import { countDue, ALL, type StudyKind } from '../lib/queue'
 import { computeProgress, dayTotal, levelFromXp, levelTitle, streaks, totalXp } from '../lib/state'
 import { dayKey, dayNumber } from '../lib/scheduler'
 import { estimateLevel } from '../lib/level'
@@ -80,6 +80,8 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const day = dayKey(dayNumber(now))
   const roomMode = (state.settings.home ?? 'chambre') === 'chambre'
   const due = useMemo(() => countDue(state, items, ALL, now), [state, items]) // eslint-disable-line
+  // v1.29 : de quoi afficher Tout / Mots / Phrases dans le choix du mode
+  const dueBy = useMemo(() => ({ words: countDue(state, items, { ...ALL, kind: 'words' }, now).total, sentences: countDue(state, items, { ...ALL, kind: 'sentences' }, now).total }), [state, items]) // eslint-disable-line
   const prog = useMemo(() => computeProgress(state, items), [state, items])
   const cities = useMemo(() => cityStatuses(state, items), [state, items])
   const city = currentCity(cities)
@@ -240,13 +242,12 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
 
         {modeOpen && (
           <ModeSheet
-            count={due.total}
-            mins={mins}
+            counts={{ all: due.total, ...dueBy }}
             onClose={() => setModeOpen(false)}
-            onPick={(m: StudyMode) => {
+            onPick={(m: StudyMode, kind?: StudyKind) => {
               setModeOpen(false)
               if (m === 'loop') setLoop(true)
-              else startSession(ALL, 0, { warm })
+              else startSession(kind ? { ...ALL, kind } : ALL, 0, { warm })
             }}
           />
         )}

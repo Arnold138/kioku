@@ -114,8 +114,8 @@ describe('v1.28 — nouvelle voix et mode voiture retiré', () => {
     expect(lastMode()).toBe('loop')
   })
 
-  it('version 1.28.0 partout', () => {
-    expect(APP_VERSION).toBe('1.28.0')
-    expect(pkg.version).toBe('1.28.0')
+  it('version au moins 1.28', () => {
+    expect(APP_VERSION).toBe(pkg.version)
+    expect(Number(APP_VERSION.split('.')[1])).toBeGreaterThanOrEqual(28)
   })
 })

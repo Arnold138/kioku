@@ -4,6 +4,14 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.29 — Tout, Mots ou Phrases
+
+- Quand tu touches **Commencer** et que **Normal** est choisi, une petite barre propose **Tout · Mots · Phrases**, avec le nombre de cartes de chacun. **Tout** = ta séance habituelle (mots et phrases mélangés).
+- **Mots** : seulement les mots (à revoir + nouveaux). **Phrases** : seulement les phrases. Les **nouvelles cartes du jour** sont prises dans ce que tu as choisi.
+- Ce que tu n'as pas fait **attend** : après une séance « Phrases », les mots à revoir restent sur l'accueil, à faire après ou demain.
+- Le choix **revient à « Tout »** à chaque fois. La lecture en boucle garde son propre réglage dans le ＋.
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), mêmes cartes, rien de nouveau dans la sauvegarde. Copie `kioku:backup:avant-v1.29` à la première ouverture.
+
 ## Nouveautés de la version 1.28 — Voix de Kurono, vitesse réglable, accueil épuré
 
 - **Nouvelle voix japonaise : 玄野武宏 (Kurono Takehiro)** de VOICEVOX, plus naturelle, lue **posément** (un peu plus lente, virgules mieux marquées). Tous les mots, phrases et blocs ont été réenregistrés, et elle sert **partout** : séances, écoute en boucle, morceaux qu'on touche. Les anciens sons de Ryūsei déjà sur le téléphone sont effacés et remplacés (téléchargement une fois, en arrière-plan, comme avant).

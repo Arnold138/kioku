@@ -24,7 +24,10 @@ export interface Filter {
   cap?: number // nombre max de cartes pour toute la séance (séance de 2 minutes)
   ids?: string[] // ne garder que ces éléments (ex. mots difficiles)
   keys?: string[] // séance d'entraînement sur ces cartes précises (id de carte), dans cet ordre (ex. points faibles)
+  /** v1.29 : séance normale avec seulement les mots ou seulement les phrases (absent = tout) */
+  kind?: StudyKind
 }
+export type StudyKind = 'words' | 'sentences'
 export const ALL: Filter = { deck: 'all', pos: 'all' }
 
 export const POS_GROUPS: Array<{ id: PosGroup; label: string }> = [
@@ -45,6 +48,8 @@ export function posGroup(pos: string): PosGroup {
 export function passes(it: Item, f: Filter): boolean {
   if (f.ids && !f.ids.includes(it.id)) return false
   if (f.deck !== 'all' && it.deck !== f.deck) return false
+  if (f.kind === 'words' && it.kind === 'sentence') return false
+  if (f.kind === 'sentences' && it.kind !== 'sentence') return false
   if (f.theme) {
     if (it.kind !== 'word' || !inTheme(it.id, f.theme)) return false
   }
