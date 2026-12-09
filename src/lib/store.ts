@@ -19,6 +19,7 @@ import {
 import { type CardState, type Rating, answer, answerPractice, dayKey, dayNumber, newCard } from './scheduler'
 import { isNaturalId } from './natural'
 import { type CustomCard, type Item, buildCatalog, parseCardId } from './deck'
+import { addJapaneseTime, undoJapaneseTime, withJapaneseBase } from './jtime'
 import { ALL, type Filter, buildPractice, buildQueue, interleave, pickWarmup, withUnlimitedReviews } from './queue'
 import { ACHIEVEMENTS, TIERS, buildStats, newlyUnlocked, type Achievement } from './achievements'
 import { ALL_CHALLENGES_BONUS, cardComboBonus, challengeProgress, comboKey, comboStepsReached, listenKey, listenReward, rewardStats, type ListenMode, type ListenReward } from './rewards'
@@ -38,7 +39,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.29.0'
+export const APP_VERSION = '1.30.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -67,6 +68,7 @@ const LS_BACKUP26 = 'kioku:backup:avant-v1.26'
 const LS_BACKUP27 = 'kioku:backup:avant-v1.27'
 const LS_BACKUP28 = 'kioku:backup:avant-v1.28'
 const LS_BACKUP29 = 'kioku:backup:avant-v1.29'
+const LS_BACKUP30 = 'kioku:backup:avant-v1.30'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -156,9 +158,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP28)) safeSet(LS_BACKUP28, raw)
   // v1.29 : copie avant le choix Tout / Mots / Phrases
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP29)) safeSet(LS_BACKUP29, raw)
+  // v1.30 : copie avant le temps total de japonais
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP30)) safeSet(LS_BACKUP30, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)
@@ -280,6 +284,9 @@ interface Store {
   editCustom: (id: string, c: { jp: string; kana: string; fr: string; note?: string }) => void
   deleteCustom: (id: string) => void
   startSession: (f?: Filter, extra?: number, opts?: { warm?: number; typeTr?: boolean }) => void
+  /** v1.30 : ajoute une séance de japonais (minutes) au temps total estimé ; et annule la dernière */
+  addJpTime: (min: number) => void
+  undoJpTime: () => void
   /** Pause entre deux manches : passe à la manche suivante. */
   continueRound: () => void
   /** Pause entre deux manches : arrête la séance (les cartes restantes attendent la prochaine séance). */
@@ -521,7 +528,7 @@ export const useStore = create<Store>((set, get) => {
       const st0 = applyCatchUp(loadState(), Date.now()).state
       const cat = buildCatalog(st0.custom)
       // v1.16 : repère des livres de la chambre (points au premier lancement)
-      const st = withUnlimitedReviews(withRoomBase(st0, roomPoints(computeProgress(st0, cat.items))), Date.now())
+      const st = withJapaneseBase(withUnlimitedReviews(withRoomBase(st0, roomPoints(computeProgress(st0, cat.items))), Date.now()))
       set({ state: st, items: cat.items, byId: cat.byId, device: deviceId(), ready: true })
     },
 
@@ -530,11 +537,14 @@ export const useStore = create<Store>((set, get) => {
     applyRemote: (remote) => {
       const merged0 = applyCatchUp(mergeStates(get().state, remote), Date.now()).state
       const cat = buildCatalog(merged0.custom)
-      const merged = withUnlimitedReviews(withRoomBase(merged0, roomPoints(computeProgress(merged0, cat.items))), Date.now())
+      const merged = withJapaneseBase(withUnlimitedReviews(withRoomBase(merged0, roomPoints(computeProgress(merged0, cat.items))), Date.now()))
       set({ state: merged, items: cat.items, byId: cat.byId })
     },
 
     updateSettings: (patch) => commit({ settings: { ...get().state.settings, ...patch, _t: Date.now() } }),
+
+    addJpTime: (min) => commit({ ach: addJapaneseTime(get().state.ach, min, Date.now()) }),
+    undoJpTime: () => commit({ ach: undoJapaneseTime(get().state.ach) }),
 
     /** Astuce personnelle sur une carte déjà vue : voyage avec la carte (même format de sauvegarde). */
     setMemo: (cardKey, text) => {

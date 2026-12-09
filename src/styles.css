@@ -75,6 +75,16 @@ input, textarea, select { font: inherit; color: inherit; }
 .list > * + * { border-top: 1px solid var(--line); }
 .list-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; width: 100%; text-align: left; }
 .list-row.tap:active { background: var(--surface-2); }
+.jt-total { font-size: 17px; font-weight: 800; color: var(--accent); }
+.jt-body { display: flex; flex-direction: column; gap: 12px; padding: 2px 16px 16px; }
+.jt-lines { display: flex; flex-direction: column; gap: 4px; }
+.jt-lines > div { display: flex; align-items: baseline; gap: 8px; }
+.jt-lines p { margin: 0 0 6px; line-height: 1.4; }
+.jt-add { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.jt-add .chip { justify-content: center; padding: 9px 4px; font-size: 14px; color: var(--accent); background: var(--accent-soft); }
+.jt-add .chip:active { transform: scale(0.96); }
+.jt-undo { align-self: flex-start; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.jt-app { margin: 0; line-height: 1.4; }
 
 /* ───────── Tab bar ───────── */
 .tabbar {
