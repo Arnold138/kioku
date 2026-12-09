@@ -98,9 +98,9 @@ describe('v1.29 — compatibilité', () => {
     expect(lastMode()).toBe('loop')
   })
 
-  it('version 1.29.0 partout', () => {
-    expect(APP_VERSION).toBe('1.29.0')
-    expect(pkg.version).toBe('1.29.0')
+  it('version au moins 1.29', () => {
+    expect(APP_VERSION).toBe(pkg.version)
+    expect(Number(APP_VERSION.split('.')[1])).toBeGreaterThanOrEqual(29)
     expect(dayNumber(NOW)).toBeGreaterThan(0)
   })
 })

@@ -4,6 +4,14 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.30 — Temps total de japonais
+
+- Dans **Réglages → Mon japonais**, une ligne **« Temps total de japonais »** : une **estimation** pour te repérer, à part du temps passé dans l'app.
+- **Départ** : du 1er septembre au 9 décembre, 72 jours du lundi au vendredi à 45 min, moins ~10 % de jours sautés → **65 jours × 45 min = 48 h 45**.
+- En touchant la ligne : **+15 min · +30 min · +45 min · +1 h** pour ajouter une séance toi-même, et **« Annuler le dernier ajout »** en cas d'erreur. Les ajouts se synchronisent entre le téléphone et le PC.
+- Pour info, le **temps passé dans Kioku** est affiché dessous, mais **ne s'ajoute pas** (tes séances de 45 min le comprennent déjà).
+- **Sécurité** : même format de sauvegarde (`kioku:v1`) ; le temps est rangé dans l'historique (`ach`, clés `jt:`), comme les écoutes et les défis. Copie `kioku:backup:avant-v1.30` à la première ouverture.
+
 ## Nouveautés de la version 1.29 — Tout, Mots ou Phrases
 
 - Quand tu touches **Commencer** et que **Normal** est choisi, une petite barre propose **Tout · Mots · Phrases**, avec le nombre de cartes de chacun. **Tout** = ta séance habituelle (mots et phrases mélangés).

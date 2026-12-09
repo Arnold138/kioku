@@ -6,6 +6,7 @@ import { fetchRemoteSnapshot, getStoredConfig, hasEnvConfig, listRemoteSnapshots
 import { getLocal, listLocal, saveLocal, type SnapMeta } from '../lib/snapshots'
 import { canSpeak, japaneseVoices, speak } from '../lib/tts'
 import type { Settings as SettingsT } from '../lib/state'
+import { JT_BASE_DAYS, JT_STEPS, appMinutes, fmtHours, japaneseTime } from '../lib/jtime'
 
 /** v1.27 : où en est le téléchargement des voix (écoute sans réseau). */
 function OfflineVoices() {
@@ -22,6 +23,48 @@ function OfflineVoices() {
     >
       {ready ? <span className="chip">✓</span> : <button className="btn" disabled={p.running} onClick={() => void downloadVoices()}>{p.running ? '…' : 'Télécharger'}</button>}
     </Row>
+  )
+}
+
+/**
+ * v1.30 — Temps total estimé à apprendre le japonais (pour se repérer).
+ * Départ estimé depuis le 1er septembre + séances ajoutées à la main. Le temps dans Kioku est montré à part, sans s'additionner.
+ */
+function JapaneseTime() {
+  const state = useStore((s) => s.state)
+  const add = useStore((s) => s.addJpTime)
+  const undo = useStore((s) => s.undoJpTime)
+  const [open, setOpen] = useState(false)
+  const jt = japaneseTime(state.ach)
+  const last = jt.entries[0]
+  const when = (t: number) => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+  return (
+    <div className="list">
+      <button className="list-row tap" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className="grow">
+          <div style={{ fontWeight: 600 }}>Temps total de japonais</div>
+          <div className="muted small">Estimation, pour te repérer</div>
+        </span>
+        <span className="jt-total tnum">{fmtHours(jt.total)}</span>
+        <span className="muted" aria-hidden="true" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s' }}>›</span>
+      </button>
+      {open && (
+        <div className="jt-body">
+          <div className="jt-lines small">
+            <div><span className="grow">Depuis le 1er septembre</span><b className="tnum">{fmtHours(jt.base)}</b></div>
+            <p className="muted">{JT_BASE_DAYS} jours × 45 min : du lundi au vendredi jusqu'au 9 décembre, moins ~10 % de jours sautés.</p>
+            <div><span className="grow">Séances ajoutées</span><b className="tnum">{fmtHours(jt.added)}</b></div>
+          </div>
+          <div className="jt-add">
+            {JT_STEPS.map((m) => <button key={m} className="chip btn-chip" onClick={() => add(m)}>+{m === 60 ? '1 h' : `${m} min`}</button>)}
+          </div>
+          {last && (
+            <button className="jt-undo" onClick={undo}>Annuler le dernier ajout (+{fmtHours(last.min)}, {when(last.t)})</button>
+          )}
+          <p className="muted small jt-app">Pour info, temps passé dans Kioku : <b className="tnum">{fmtHours(appMinutes(state))}</b> (déjà compris dans tes séances, il ne s'ajoute pas).</p>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -332,6 +375,11 @@ export function Settings() {
       <div>
         <div className="section-title">Voix japonaise</div>
         <VoiceSettings s={s} update={updateSettings} />
+      </div>
+
+      <div>
+        <div className="section-title">Mon japonais</div>
+        <JapaneseTime />
       </div>
 
       <div>
