@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.31 — Fin de manche « Tes mots »
+
+- Entre deux manches, l'écran montre maintenant **ce que tu sais**, plus d'emoji ni d'XP :
+  - un grand compteur **« mots et phrases que tu connais »** qui défile jusqu'au nouveau total, avec **« +N dans cette manche »** ;
+  - tes barres **JLPT N5 / N4 / N3** (part des mots de chaque niveau que tu connais), avec **en doré** le morceau gagné pendant la manche ;
+  - **« Kanji qui s'allument »** : les kanji des cartes de la manche. Un kanji **s'allume quand tu connais 2 mots qui le contiennent** ; ceux qui viennent de s'allumer brillent en doré, et l'écran dit s'il ne manque plus qu'un mot (« Encore 1 mot avec 案 »).
+- La liste **« À revoir »** (mots ratés ou difficiles) reste, en plus compact.
+- **« Sans faute ✓ »** ne s'affiche que s'il n'y a vraiment eu ni raté ni « Difficile » (avant, « Aucun raté » s'affichait même avec des « Difficile »).
+- « Connu » = la règle habituelle de l'app : carte retenue (révision à 3 jours ou plus).
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), rien de nouveau dans la sauvegarde (tout est calculé à partir des cartes). Copie `kioku:backup:avant-v1.31` à la première ouverture.
+
 ## Nouveautés de la version 1.30 — Temps total de japonais
 
 - Dans **Réglages → Mon japonais**, une ligne **« Temps total de japonais »** : une **estimation** pour te repérer, à part du temps passé dans l'app.

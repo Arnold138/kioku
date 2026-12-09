@@ -9,6 +9,7 @@ import { countDue } from '../lib/queue'
 import { aidLevel, romajiHidden, type Aid } from '../lib/aid'
 import { SayBack, SayFront, isSayCard } from './SayCard'
 import { Recap } from './Recap'
+import { RoundMemory } from './RoundMemory'
 import { contextFor } from '../lib/context'
 import { blocksFor, useBlocksReady } from '../lib/blocks'
 import { GapCard, type GapResult as BlockResult } from './GapCard'
@@ -431,7 +432,7 @@ export function Study() {
   if (s.pause) {
     const n = s.answered - s.roundFrom.answered
     const f = s.forgot - s.roundFrom.forgot
-    const acc = accuracyPct(n, f, (s.hard ?? 0) - (s.roundFrom.hard ?? 0))
+    const h = (s.hard ?? 0) - (s.roundFrom.hard ?? 0)
     const missedHere = s.missed.slice(s.roundFrom.missed)
     const left = s.later.length
     return (
@@ -441,28 +442,17 @@ export function Study() {
           <div className="study-progress"><motion.i animate={{ width: `${pct * 100}%` }} /></div>
           <button className="icon-btn" onClick={undo} disabled={!s.undo} aria-label="Annuler">{Icon.undo()}</button>
         </div>
-        <div className="summary">
-          <motion.div className="emoji" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }}>{acc >= 80 ? '✅' : '💪'}</motion.div>
-          <h2 style={{ margin: 0, fontSize: 28, letterSpacing: '-0.02em' }}>Manche {s.round}/{s.rounds} terminée</h2>
-          <p className="muted" style={{ margin: 0, maxWidth: 320 }}>
-            {f > 0 ? 'Les cartes ratées sont revenues jusqu\'à ce que tu les saches. Souffle deux secondes.' : 'Aucun raté sur cette manche, bravo !'}
-          </p>
-          <div className="stat-grid">
-            <div className="stat"><b>{n}</b><span>réponses</span></div>
-            <div className="stat"><b>{acc}%</b><span>retenues</span></div>
-            <div className="stat"><b>+{s.xp}</b><span>XP</span></div>
-          </div>
+        <div className="summary rm-summary">
+          <span className="rm-caps tnum">Manche {s.round} sur {s.rounds}</span>
+          <RoundMemory before={s.roundFrom.known} roundKeys={(s.answeredKeys ?? []).slice(s.roundFrom.keys ?? 0)} />
+          {f === 0 && h === 0 && n > 0 && <span className="rm-clean">Sans faute ✓</span>}
           {missedHere.length > 0 && (
-            <div className="nat">
-              <div className="nat-title">🔁 Petit rappel</div>
-              <div className="missed-list" style={{ boxShadow: 'none', padding: '4px 0 0' }}>
-                {missedHere.slice(0, 5).map((k) => {
-                  const it = byId.get(parseCardId(k).itemId)
-                  return it ? (
-                    <div key={k} className="missed-row"><span><b className="jp">{it.jp}</b> <span className="muted">{it.fr}</span></span></div>
-                  ) : null
-                })}
-              </div>
+            <div className="rm-recall">
+              <span className="rm-recall-title">À revoir</span>
+              {missedHere.slice(0, 6).map((k) => {
+                const it = byId.get(parseCardId(k).itemId)
+                return it ? <span key={k} className="rm-chip"><b className="jp">{it.jp}</b> {it.fr.split(/[;,(]/)[0].trim()}</span> : null
+              })}
             </div>
           )}
           <button className="btn block" style={{ marginTop: 10 }} onClick={continueRound}>Continuer · manche {s.round + 1}</button>

@@ -19,6 +19,7 @@ import {
 import { type CardState, type Rating, answer, answerPractice, dayKey, dayNumber, newCard } from './scheduler'
 import { isNaturalId } from './natural'
 import { type CustomCard, type Item, buildCatalog, parseCardId } from './deck'
+import { knownSnap, type KnownSnap } from './roundmem'
 import { addJapaneseTime, undoJapaneseTime, withJapaneseBase } from './jtime'
 import { ALL, type Filter, buildPractice, buildQueue, interleave, pickWarmup, withUnlimitedReviews } from './queue'
 import { ACHIEVEMENTS, TIERS, buildStats, newlyUnlocked, type Achievement } from './achievements'
@@ -39,7 +40,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.30.0'
+export const APP_VERSION = '1.31.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -69,6 +70,7 @@ const LS_BACKUP27 = 'kioku:backup:avant-v1.27'
 const LS_BACKUP28 = 'kioku:backup:avant-v1.28'
 const LS_BACKUP29 = 'kioku:backup:avant-v1.29'
 const LS_BACKUP30 = 'kioku:backup:avant-v1.30'
+const LS_BACKUP31 = 'kioku:backup:avant-v1.31'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -160,9 +162,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP29)) safeSet(LS_BACKUP29, raw)
   // v1.30 : copie avant le temps total de japonais
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP30)) safeSet(LS_BACKUP30, raw)
+  // v1.31 : copie avant le nouveau bilan de manche
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP31)) safeSet(LS_BACKUP31, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)
@@ -240,7 +244,8 @@ export interface Session {
   /** pause entre deux manches : bilan, puis « Continuer » ou « Arrêter » */
   pause: boolean
   /** compteurs au début de la manche en cours (pour le bilan de manche) */
-  roundFrom: { answered: number; forgot: number; missed: number; hard?: number }
+  /** v1.31 : + `keys` (nombre de cartes déjà répondues dans `answeredKeys`) et `known` (mots, niveaux JLPT et kanji connus au début de la manche) */
+  roundFrom: { answered: number; forgot: number; missed: number; hard?: number; keys?: number; known?: KnownSnap }
   /** Combo : bonnes réponses d'affilée (un « Oublié » le remet à zéro, « Difficile » le fige) et meilleur combo de la séance. Ajouté en v1.6. */
   combo: number
   bestCombo: number
@@ -613,7 +618,7 @@ export const useStore = create<Store>((set, get) => {
         round: 1,
         rounds: split.rounds,
         pause: false,
-        roundFrom: { answered: 0, forgot: 0, missed: 0, hard: 0 },
+        roundFrom: { answered: 0, forgot: 0, missed: 0, hard: 0, keys: 0, known: knownSnap(state, items) },
         learn: [],
         current: null,
         revealed: false,
@@ -651,7 +656,7 @@ export const useStore = create<Store>((set, get) => {
         later: s.later.slice(size),
         round: s.round + 1,
         pause: false,
-        roundFrom: { answered: s.answered, forgot: s.forgot, missed: s.missed.length, hard: s.hard ?? 0 },
+        roundFrom: { answered: s.answered, forgot: s.forgot, missed: s.missed.length, hard: s.hard ?? 0, keys: (s.answeredKeys ?? []).length, known: knownSnap(get().state, get().items) },
         undo: null
       }
       set({ session: pickNext(ns, now) })
