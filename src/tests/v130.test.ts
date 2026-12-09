@@ -70,8 +70,8 @@ describe('v1.30 — temps total de japonais', () => {
     expect(fmtHours(65)).toBe('1 h 05')
   })
 
-  it('version 1.30.0 partout', () => {
-    expect(APP_VERSION).toBe('1.30.0')
-    expect(pkg.version).toBe('1.30.0')
+  it('version au moins 1.30', () => {
+    expect(APP_VERSION).toBe(pkg.version)
+    expect(Number(APP_VERSION.split('.')[1])).toBeGreaterThanOrEqual(30)
   })
 })
