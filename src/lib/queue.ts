@@ -155,7 +155,7 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
     }
   }
   // v1.18 : nouvelles cartes : un mot, une phrase, un mot… ; les phrases tournent entre les thèmes
-  fresh.push(...mixFresh(freshWords, rotateThemes(freshSentences), newLeft).map((it) => `${it.id}:r`))
+  fresh.push(...withPriority(freshWords, freshSentences, newLeft).map((it) => `${it.id}:r`))
   // Apprentissage : ce qui est dû d'abord
   learning.sort((a, b) => a[0] - b[0])
   // Quota quotidien de révisions (0 = illimité). Ne concerne ni l'apprentissage en cours, ni les séances libres.
@@ -266,6 +266,23 @@ export function rotateThemes(sentences: Item[]): Item[] {
   const out: Item[] = []
   for (let k = 0; out.length < sentences.length; k++) for (const l of lists) if (l[k]) out.push(l[k])
   return out
+}
+
+/**
+ * v1.32 — Nouvelles cartes du jour : d'abord les phrases prioritaires (N5, puis N4, puis N3, en tournant entre les thèmes),
+ * jusqu'à ce qu'il n'y en ait plus ; ensuite le mélange habituel (un mot, une phrase…).
+ */
+export function withPriority(words: Item[], sentences: Item[], n: number): Item[] {
+  // les mots tirés de tes vidéos (v1.14, ordre < 1) restent en tête, en alternance avec ces phrases
+  const urgent = words.filter((w) => w.order < 1)
+  const otherWords = words.filter((w) => w.order >= 1)
+  const first = sentences.filter((s) => s.prio)
+  const rest = sentences.filter((s) => !s.prio)
+  const levels = [...new Set(first.map((s) => s.prio!))].sort((a, b) => a - b)
+  const ps = levels.flatMap((l) => rotateThemes(first.filter((s) => s.prio === l)))
+  if (!ps.length) return mixFresh(words, rotateThemes(rest), n)
+  const prio = mixFresh(urgent, ps, urgent.length + ps.length)
+  return [...prio.slice(0, n), ...mixFresh(otherWords, rotateThemes(rest), Math.max(0, n - prio.length))]
 }
 
 /** Nouvelles cartes du jour : un mot, une phrase, un mot, une phrase… */

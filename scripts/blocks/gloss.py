@@ -136,9 +136,51 @@ for key, jp in [('s%d' % s['id'], s['jp']) for s in S] + [(v['id'], v['jp']) for
         rows.append([u['s'], u['r'], base, lk if base else '', fr, g])
     out[key] = [r[:max(i for i, x in enumerate(r) if x) + 1] for r in rows]
 json.dump(out, open('src/data/gloss.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+
+# v1.32 : la lecture de chaque mot à toucher doit suivre les kana de la phrase (何 = なに ou なん, 辛い = からい…).
+# Seulement pour les nouvelles phrases (309 et plus) : les anciennes restent telles quelles.
+import functools
+KANA = {('s%d' % s['id']): s['kana'].replace(' ', '') for s in S if s['id'] >= 309}
+def hira(t): return ''.join(chr(ord(c) - 0x60) if 'ァ' <= c <= 'ヶ' else c for c in t)
+SENSE = {('辛い', 'からい'): 'piquant, épicé', ('空いてる', 'すいてる'): 'être peu fréquenté, pas bondé', ('空く', 'すく'): 'se vider, être peu fréquenté', ('他', 'ほか'): 'autre'}
+def realign(key, rows):
+    K = KANA.get(key)
+    if not K or ''.join(r[1] for r in rows) == K: return rows
+    kh = hira(K)
+    @functools.lru_cache(None)
+    def go(i, p):
+        if i == len(rows): return () if p == len(K) else None
+        r = rows[i][1]; surf = rows[i][0]
+        if all('ぁ' <= c <= 'ゖ' or 'ァ' <= c <= 'ヺ' or c == 'ー' for c in surf):
+            L = [len(surf)] if hira(K[p:p + len(surf)]) == hira(surf) else []
+        else:
+            L = sorted(range(1, len(r) + 4), key=lambda n: (abs(n - len(r)), n))
+            if hira(K[p:p + len(r)]) == hira(r): L = [len(r)] + [n for n in L if n != len(r)]
+        for n in L:
+            if p + n > len(K): continue
+            rest = go(i + 1, p + n)
+            if rest is not None: return (K[p:p + n],) + rest
+        return None
+    got = go(0, 0)
+    if got is None: print('lecture non alignée', key); return rows
+    out = []
+    for r, rd in zip(rows, got):
+        r = list(r)
+        if r[1] != rd:
+            if len(r) > 3 and r[3] and r[3] != r[2] and r[1][0] != rd[0]:
+                # forme de base lue autrement (言う : ゆう → いう)
+                r[3] = rd[0] + r[3][1:] if r[3][1:] and rd[1:2] == r[1][1:2] else r[3]
+            r[1] = rd
+            sense = SENSE.get((r[0], rd)) or SENSE.get((r[2] if len(r) > 2 else '', r[3] if len(r) > 3 else ''))
+            if sense:
+                r = r + [''] * (5 - len(r)); r[4] = sense
+        out.append(r)
+    return out
+out = {k: realign(k, v) for k, v in out.items()}
+json.dump(out, open('src/data/gloss.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 audit = {}
 for rows in out.values():
     for r in rows:
         if len(r) > 4 and r[4] and not r[4].startswith(('particule', '«', 'fin de')): audit.setdefault(r[2] or r[0], r[4])
-open('/home/claude/v17b/audit.txt', 'w').write('\n'.join(f'{k}={v}' for k, v in sorted(audit.items())))
+open('/tmp/gloss-audit.txt', 'w').write('\n'.join(f'{k}={v}' for k, v in sorted(audit.items())))
 print(len(out), 'phrases ; sans sens :', len(miss), sorted(miss)[:80])

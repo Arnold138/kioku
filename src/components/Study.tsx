@@ -230,6 +230,17 @@ function NeonWord({ it, noRo }: { it: Item; noRo?: boolean }) {
   )
 }
 
+/** v1.32 : le point clé de la phrase (particule, comparatif…), avec le japonais en gras. */
+function GramNote({ text }: { text: string }) {
+  const parts = text.split(/([぀-ヿ一-鿿々〜（）]+)/)
+  return (
+    <div className="gram-note">
+      <span className="gram-ico" aria-hidden>💡</span>
+      <span>{parts.map((p, i) => (i % 2 ? <b key={i} className="jp">{p}</b> : p))}</span>
+    </div>
+  )
+}
+
 function Back({ it, dir, typed, tr, extras, banner, noRo }: { it: Item; dir: 'r' | 'p'; typed: TypedResult | null; tr: TranslationResult | null; extras: JSX.Element; banner?: BlockResult | null; noRo?: boolean }) {
   if (dir === 'p') {
     return (
@@ -244,6 +255,7 @@ function Back({ it, dir, typed, tr, extras, banner, noRo }: { it: Item; dir: 'r'
         <NeonWord it={it} noRo={noRo} />
         <div className="divider" />
         <div className="hint">{it.fr}</div>
+        {it.gram && <GramNote text={it.gram} />}
         {extras}
       </div>
     )
@@ -263,6 +275,7 @@ function Back({ it, dir, typed, tr, extras, banner, noRo }: { it: Item; dir: 'r'
         </div>
       )}
       <div className={'meaning' + (it.fr.length > 24 ? ' long' : '')}>{it.fr}</div>
+      {it.gram && <GramNote text={it.gram} />}
       {it.note && <span className="chip accent">{it.note}</span>}
       {extras}
     </div>

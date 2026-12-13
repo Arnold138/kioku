@@ -1,0 +1,303 @@
+# v1.32 — 300 phrases naturelles (100 N5, 100 N4, 100 N3), dans le ton des vidéos (Ken, Shun) : on parle comme un Japonais, pas comme un manuel.
+# Format : niveau|thème|japonais|kana (mots séparés par des espaces)|français|point clé (particule, comparatif, citation…)
+# Les numéros sont donnés dans l'ordre à partir de 309 par phrases_v132.py (on ajoute seulement à la fin).
+N5|Dans ma tête|あれ、鍵がない。|あれ かぎ が ない|Tiens, j'ai pas mes clés.|が marque ce qui manque : 鍵が ない.
+N5|Dans ma tête|よし、行こう。|よし いこう|Bon, allez, on y va.|行こう = forme « allons-y », celle qu'on se dit à soi-même.
+N5|Dans ma tête|やばい、もうこんな時間だ。|やばい もう こんな じかん だ|Mince, il est déjà si tard.|もう = déjà ; だ = です en familier.
+N5|Dans ma tête|今日は何を食べようかな。|きょう は なに を たべようかな|Qu'est-ce que je vais manger aujourd'hui…|は = le thème (aujourd'hui) ; を = ce qu'on mange ; かな = « je me demande ».
+N5|Dans ma tête|ちょっと眠いな。|ちょっと ねむいな|J'ai un peu sommeil.|な en fin de phrase = on se parle à soi-même.
+N5|Dans ma tête|あ、雨だ。傘、持ってない。|あ あめ だ かさ もって ない|Ah, il pleut. J'ai pas de parapluie.|À l'oral, を tombe souvent : 傘（を）持ってない.
+N5|Dans ma tête|お腹すいた。|おなか すいた|J'ai faim.|お腹（が）すいた : が tombe à l'oral.
+N5|Dans ma tête|まだ大丈夫。|まだ だいじょうぶ|Ça va, j'ai encore le temps.|まだ = encore (il reste du temps).
+N5|Dans ma tête|あれ？ここ、どこ？|あれ ここ どこ|Hein ? Je suis où, là ?|Sans です ni か : question familière, juste avec l'intonation.
+N5|Dans ma tête|明日は早いから、もう寝よう。|あした は はやい から もう ねよう|Demain je me lève tôt, alors je vais me coucher.|から après la raison = « parce que, donc ».
+N5|Voyage|荷物はこれだけです。|にもつ は これ だけ です|J'ai seulement ce bagage.|だけ = seulement.
+N5|Voyage|このかばんを預けたいです。|この かばん を あずけたい です|Je voudrais enregistrer ce sac.|を + verbe en たい = « je veux faire… ».
+N5|Voyage|スーツケースが出てきません。|スーツケース が でて きません|Ma valise n'arrive pas (sur le tapis).|が = le sujet qui ne sort pas.
+N5|Voyage|出口はどこですか。|でぐち は どこ です か|Où est la sortie ?|は pose le sujet, どこ demande le lieu.
+N5|Voyage|トイレはあっちですよ。|トイレ は あっち です よ|Les toilettes, c'est par là.|よ = on donne une info à l'autre.
+N5|Voyage|窓側の席がいいです。|まどがわ の せき が いい です|Je préfère une place côté hublot.|の relie « côté fenêtre » et « place » ; が いい = c'est ça que je veux.
+N5|Voyage|パスポートを見せてください。|パスポート を みせて ください|Montrez votre passeport, s'il vous plaît.|〜て ください = « veuillez… ».
+N5|Voyage|このバスは空港に行きますか。|この バス は くうこう に いきます か|Ce bus va à l'aéroport ?|に = la destination.
+N5|Voyage|空港まで何分ぐらいですか。|くうこう まで なんぷん ぐらい です か|Il faut combien de minutes jusqu'à l'aéroport ?|まで = jusqu'à ; ぐらい = environ.
+N5|Hôtel|予約しました。名前はアーノルドです。|よやく しました なまえ は アーノルド です|J'ai réservé. Mon nom, c'est Arnold.|は présente le thème : le nom, c'est…
+N5|Hôtel|WiFiはありますか。|ワイファイ は あります か|Il y a le wifi ?|あります = il y a (pour les choses).
+N5|Hôtel|WiFiのパスワードは何ですか。|ワイファイ の パスワード は なん です か|C'est quoi le mot de passe du wifi ?|の = « de » : le mot de passe du wifi.
+N5|Hôtel|朝ご飯は何時までですか。|あさごはん は なんじ まで です か|Le petit-déj, c'est jusqu'à quelle heure ?|まで = jusqu'à.
+N5|Hôtel|部屋に財布を忘れました。|へや に さいふ を わすれました|J'ai oublié mon portefeuille dans la chambre.|に = où il est resté ; を = l'objet oublié.
+N5|Hôtel|荷物をここに置いてもいいですか。|にもつ を ここ に おいて も いい です か|Je peux laisser mes bagages ici ?|を = ce qu'on pose ; に = l'endroit où on le pose.
+N5|Hôtel|タオルがもう一枚ほしいです。|タオル が もう いちまい ほしい です|J'aimerais une serviette de plus.|ほしい prend が : la chose qu'on veut avoir.
+N5|Hôtel|エアコンがつかないんですけど。|エアコン が つかない ん です けど|La clim ne s'allume pas…|けど en fin de phrase = on laisse la phrase ouverte, c'est poli.
+N5|Hôtel|コンビニは近くにありますか。|コンビニ は ちかく に あります か|Il y a un konbini près d'ici ?|に + あります = l'endroit où se trouve une chose.
+N5|Gare|駅はどっちですか。|えき は どっち です か|La gare, c'est de quel côté ?|どっち = quelle direction.
+N5|Gare|この電車は新宿に止まりますか。|この でんしゃ は しんじゅく に とまります か|Ce train s'arrête à Shinjuku ?|に = l'endroit où il s'arrête.
+N5|Gare|ここから歩いて何分ですか。|ここ から あるいて なんぷん です か|C'est à combien de minutes à pied d'ici ?|から = depuis ; 歩いて = à pied.
+N5|Gare|まっすぐ行って、右です。|まっすぐ いって みぎ です|Tout droit, puis à droite.|Forme en て = « et puis ».
+N5|Gare|銀行の前で待っています。|ぎんこう の まえ で まって います|Je t'attends devant la banque.|の まえ = devant ; で = lieu où on attend.
+N5|Gare|切符はどこで買いますか。|きっぷ は どこ で かいます か|Où est-ce qu'on achète les billets ?|で = lieu de l'action (acheter).
+N5|Gare|この席、空いていますか。|この せき あいて います か|Cette place est libre ?|À l'oral, は tombe souvent : この席（は）.
+N5|Gare|一番近い駅はどこですか。|いちばん ちかい えき は どこ です か|Quelle est la gare la plus proche ?|一番 = « le plus ».
+N5|Gare|あの白い建物の隣です。|あの しろい たてもの の となり です|C'est à côté du bâtiment blanc, là-bas.|の となり = à côté de.
+N5|Comparer|東京は大阪より大きいです。|とうきょう は おおさか より おおきい です|Tokyo est plus grand qu'Osaka.|A は B より + adjectif = A est plus … que B.
+N5|Comparer|電車のほうが速いですよ。|でんしゃ の ほう が はやい です よ|Le train est plus rapide, hein.|〜のほうが = « c'est … qui est plus ».
+N5|Comparer|コーヒーと紅茶、どっちが好き？|コーヒー と こうちゃ どっち が すき|Café ou thé, tu préfères lequel ?|A と B、どっちが = « entre A et B, lequel ».
+N5|Comparer|紅茶のほうが好きかな。|こうちゃ の ほう が すきかな|Je préfère plutôt le thé, je crois.|のほうが répond à どっち ; かな adoucit.
+N5|Comparer|今日は昨日より暑いですね。|きょう は きのう より あつい です ね|Il fait plus chaud qu'hier, hein.|より = « que » ; ね = on partage le constat.
+N5|Comparer|日本で一番高い山は富士山です。|にほん で いちばん たかい やま は ふじさん です|La plus haute montagne du Japon, c'est le Fuji.|で + 一番 = « le plus … dans ».
+N5|Comparer|この中でどれが一番安いですか。|この なか で どれ が いちばん やすい です か|Parmi ceux-là, lequel est le moins cher ?|〜の中で = « parmi » ; どれ が = lequel (sujet).
+N5|Comparer|魚より肉のほうが好きです。|さかな より にく の ほう が すき です|Je préfère la viande au poisson.|B より A のほうが = « A plutôt que B ».
+N5|Comparer|バスとタクシー、どっちが安い？|バス と タクシー どっち が やすい|Bus ou taxi, c'est quoi le moins cher ?|どっち が + adjectif.
+N5|Comparer|バスのほうがずっと安いよ。|バス の ほう が ずっと やすい よ|Le bus, c'est bien moins cher.|ずっと = « bien plus ».
+N5|Citer|先生は明日休みだと言いました。|せんせい は あした やすみ だ と いいました|Le prof a dit que demain c'était congé.|と = guillemets : ce qu'on dit ; だ avant と après un nom.
+N5|Citer|「ありがとう」って言いました。|ありがとう って いいました|J'ai dit « merci ».|って = と à l'oral.
+N5|Citer|明日は雨だと思います。|あした は あめ だ と おもいます|Je pense qu'il va pleuvoir demain.|と おもう = « je pense que ».
+N5|Citer|たぶん大丈夫だと思うよ。|たぶん だいじょうぶ だ と おもう よ|Je pense que ça va aller.|だ + と思う après un adjectif en な.
+N5|Citer|ここに「出口」って書いてあります。|ここ に でぐち って かいて あります|Ici, c'est écrit « sortie ».|に = où c'est écrit ; って = la citation.
+N5|Citer|友達がこの店はおいしいと言っていました。|ともだち が この みせ は おいしい と いって いました|Un ami m'a dit que ce resto était bon.|と言っていました = « il disait que ».
+N5|Commander|これを二つください。|これ を ふたつ ください|Deux comme ça, s'il vous plaît.|を + nombre + ください.
+N5|Commander|お水ください。|おみず ください|De l'eau, s'il vous plaît.|À l'oral, を tombe : お水（を）ください.
+N5|Commander|袋はいらないです。|ふくろ は いらない です|Pas besoin de sac.|は = la chose dont on parle.
+N5|Commander|これ、ちょっと大きいですね。|これ ちょっと おおきい です ね|Celui-ci est un peu grand.|ね = on donne son avis en douceur.
+N5|Commander|もう少し小さいのはありますか。|もう すこし ちいさい の は あります か|Vous l'avez un peu plus petit ?|の = « celui » : ちいさいの = un plus petit.
+N5|Commander|これとこれ、何が違いますか。|これ と これ なに が ちがいます か|Quelle est la différence entre ces deux-là ?|と = « et » entre deux choses.
+N5|Commander|ここで食べてもいいですか。|ここ で たべて も いい です か|On peut manger ici ?|で = lieu de l'action.
+N5|Commander|辛いのは大丈夫です。|からい の は だいじょうぶ です|Le piquant, ça me va.|の transforme l'adjectif en « ce qui est piquant ».
+N5|Commander|同じのをください。|おなじ の を ください|La même chose, s'il vous plaît.|の = « la chose », « celui ».
+N5|Commander|あと、ビールを一つ。|あと ビール を ひとつ|Et aussi, une bière.|あと = « et aussi » ; ください est sous-entendu.
+N5|Quotidien|仕事はもう終わった？|しごと は もう おわった|T'as déjà fini le boulot ?|もう + passé = déjà.
+N5|Quotidien|まだ終わってない。|まだ おわってない|Pas encore fini.|まだ + 〜てない = pas encore.
+N5|Quotidien|週末は何をしましたか。|しゅうまつ は なに を しました か|Qu'est-ce que t'as fait ce week-end ?|は = le thème (le week-end) ; を = la chose faite.
+N5|Quotidien|家でゆっくりしました。|いえ で ゆっくり しました|Je me suis reposé à la maison.|で = lieu de l'action.
+N5|Quotidien|友達と映画を見に行きました。|ともだち と えいが を みに いきました|Je suis allé voir un film avec un ami.|と = avec ; 見に行く = aller (pour) voir.
+N5|Quotidien|毎朝、駅まで歩きます。|まいあさ えき まで あるきます|Tous les matins, je marche jusqu'à la gare.|まで = jusqu'à.
+N5|Quotidien|昨日、雨で大変でした。|きのう あめ で たいへん でした|Hier, avec la pluie, c'était galère.|で = la cause (« à cause de »).
+N5|Quotidien|公園で犬と遊びました。|こうえん で いぬ と あそびました|J'ai joué avec le chien au parc.|で = lieu ; と = avec.
+N5|Quotidien|ちょっと待ってね。|ちょっと まって ね|Attends une seconde.|〜て = demande familière (sans ください).
+N5|Quotidien|あそこに猫がいる。|あそこ に ねこ が いる|Il y a un chat, là-bas.|に = le lieu ; いる pour les êtres vivants.
+N5|Quotidien|日曜日は店が閉まっています。|にちようび は みせ が しまって います|Le dimanche, le magasin est fermé.|は = le thème (le dimanche) ; が = le sujet (le magasin).
+N5|Quotidien|この本、もう読みました。|この ほん もう よみました|Ce livre, je l'ai déjà lu.|L'objet est mis en tête, を tombe.
+N5|Quotidien|お店は九時から五時までです。|おみせ は くじ から ごじ まで です|Le magasin est ouvert de 9 h à 17 h.|から〜まで = de… à…
+N5|Quotidien|人が多いですね。|ひと が おおい です ね|Il y a beaucoup de monde.|多い prend が : il y a beaucoup de…
+N5|Rencontre|日本語、上手ですね。|にほんご じょうず です ね|Votre japonais est bon !|は tombe à l'oral : 日本語（は）.
+N5|Rencontre|いえいえ、まだまだです。|いえいえ まだまだ です|Oh non, j'ai encore beaucoup à apprendre.|Réponse modeste typique à un compliment.
+N5|Rencontre|日本は二回目です。|にほん は にかいめ です|C'est ma deuxième fois au Japon.|〜回目 = la N-ième fois.
+N5|Rencontre|猫が好きなんです。|ねこ が すき なん です|C'est que j'adore les chats.|好き prend が ; 〜んです = on explique.
+N5|Rencontre|何時に会う？|なんじ に あう|On se voit à quelle heure ?|に après une heure précise.
+N5|Rencontre|七時に駅の前でどう？|しちじ に えき の まえ で どう|19 h devant la gare, ça te va ?|に = l'heure ; で = le lieu.
+N5|Rencontre|ごめん、ちょっと遅れる。|ごめん ちょっと おくれる|Désolé, je vais être un peu en retard.|Forme du dictionnaire = futur proche, entre amis.
+N5|Rencontre|もう着いたよ。|もう ついた よ|Je suis déjà arrivé.|よ = j'informe l'autre.
+N5|Rencontre|この漢字、なんて読むの？|この かんじ なんて よむ の|Ce kanji, il se lit comment ?|なんて = なんと (comment) à l'oral ; の = question familière.
+N5|Rencontre|また今度ね。|また こんど ね|Une prochaine fois !|ね = on se met d'accord.
+N5|Rencontre|日本語で話しましょう。|にほんご で はなしましょう|Parlons en japonais.|で = en (langue) ; 〜ましょう = on le fait ensemble.
+N5|Rencontre|この道、初めてです。|この みち はじめて です|C'est la première fois que je prends cette route.|L'objet en tête, は tombe à l'oral.
+N5|Rencontre|また来たいです。|また きたい です|J'ai envie de revenir.|〜たい = envie de faire.
+N5|Quotidien|ちょっと寒くない？|ちょっと さむくない|Il fait pas un peu froid ?|Question au négatif = on donne son avis en douceur.
+N5|Gare|改札の前にいるよ。|かいさつ の まえ に いる よ|Je suis devant les portiques.|に + いる = l'endroit où on est (で, c'est pour une action).
+N5|Gare|今どこにいる？|いま どこ に いる|T'es où, là ?|に + いる = où on se trouve.
+N5|Voyage|荷物、重いね。持とうか？|にもつ おもい ね もとう か|Ton sac a l'air lourd. Je le porte ?|持とうか = « je le fais pour toi ? ».
+N5|Gare|駅の中にコンビニがありますよ。|えき の なか に コンビニ が あります よ|Il y a un konbini dans la gare.|に = l'endroit ; が = ce qui s'y trouve.
+N5|Quotidien|家に帰ってから、ご飯を食べます。|いえ に かえって から ごはん を たべます|Je mangerai une fois rentré à la maison.|〜てから = après avoir ; に = où on rentre.
+N5|Hôtel|窓を開けてもいい？|まど を あけて も いい|Je peux ouvrir la fenêtre ?|〜てもいい = demander la permission (familier).
+N5|Quotidien|明日、何する？|あした なに する|Tu fais quoi demain ?|À l'oral, を tombe : 何（を）する.
+N5|Rencontre|私もそう思います。|わたし も そう おもいます|Je pense pareil.|も = moi aussi.
+N5|Hôtel|部屋は何階ですか。|へや は なんがい です か|La chambre est à quel étage ?|何階 = quel étage.
+N4|Dans ma tête|あれ、財布どこに置いたっけ。|あれ さいふ どこ に おいたっけ|Hein, j'ai mis mon portefeuille où, déjà ?|っけ = « déjà ? » quand on essaie de se rappeler ; に = où on pose.
+N4|Dans ma tête|しまった、窓を閉めるのを忘れた。|しまった まど を しめる の を わすれた|Zut, j'ai oublié de fermer la fenêtre.|〜のを忘れる = oublier de faire ; の transforme le verbe en nom.
+N4|Dans ma tête|もうちょっと頑張ろう。|もう ちょっと がんばろう|Allez, encore un petit effort.|〜ろう = forme « allons », pour s'encourager.
+N4|Dans ma tête|今から行っても間に合うかな。|いま から いって も まにあうかな|Si j'y vais maintenant, je serai à l'heure ?|〜ても = « même si » ; かな = je me demande.
+N4|Dans ma tête|やっぱり、こっちにしよう。|やっぱり こっち に しよう|Finalement, je prends celui-ci.|〜にする = choisir.
+N4|Dans ma tête|雨が降りそうだな。|あめ が ふりそう だな|On dirait qu'il va pleuvoir.|〜そう = « ça a l'air de… ».
+N4|Dans ma tête|なんでこんなに眠いんだろう。|なんで こんなに ねむい ん だろう|Pourquoi j'ai autant sommeil…|〜んだろう = « je me demande pourquoi ».
+N4|Dans ma tête|明日はちゃんと早く起きなきゃ。|あした は ちゃんと はやく おきなきゃ|Demain, faut vraiment que je me lève tôt.|〜なきゃ = « il faut que » (familier de なければ).
+N4|Dans ma tête|この言葉、前に聞いたことがある。|この ことば まえ に きいた こと が ある|Ce mot, je l'ai déjà entendu.|〜たことがある = l'avoir déjà fait.
+N4|Dans ma tête|あ、そうだ。牛乳を買わないと。|あ そう だ ぎゅうにゅう を かわない と|Ah oui ! Faut que j'achète du lait.|〜ないと = « il faut que » (la suite est sous-entendue).
+N4|Dans ma tête|思ったより簡単だった。|おもった より かんたん だった|C'était plus facile que je pensais.|思ったより = « que je ne pensais ».
+N4|Dans ma tête|どうしよう、電車が止まってる。|どう しよう でんしゃ が とまってる|Qu'est-ce que je fais, le train est arrêté.|〜てる = 〜ている à l'oral (un état).
+N4|Voyage|この荷物、機内に持ち込めますか。|この にもつ きない に もちこめます か|Je peux prendre ce bagage en cabine ?|に = vers où on l'emporte ; 〜める = pouvoir.
+N4|Voyage|スーツケースが重すぎるみたいです。|スーツケース が おもすぎる みたい です|On dirait que ma valise est trop lourde.|〜すぎる = trop ; みたい = on dirait.
+N4|Voyage|乗り換えは何番線ですか。|のりかえ は なんばんせん です か|La correspondance, c'est quel quai ?|は = le sujet dont on parle (la correspondance).
+N4|Voyage|搭乗口が変わったって。|とうじょうぐち が かわった って|Il paraît que la porte d'embarquement a changé.|って en fin de phrase = « on dit que ».
+N4|Voyage|飛行機が一時間ぐらい遅れるそうです。|ひこうき が いちじかん ぐらい おくれる そう です|Il paraît que l'avion aura une heure de retard.|Verbe + そうです = « j'ai entendu que ».
+N4|Voyage|荷物を預かってもらえませんか。|にもつ を あずかって もらえません か|Vous pourriez me garder mes bagages ?|〜てもらえませんか = demande polie.
+N4|Voyage|窓側と通路側、どちらがよろしいですか。|まどがわ と つうろがわ どちら が よろしい です か|Côté hublot ou côté couloir, vous préférez ?|どちらが = どっちが en poli.
+N4|Hôtel|チェックアウトのあとも荷物を置いておけますか。|チェックアウト の あと も にもつ を おいて おけます か|Je peux laisser mes bagages après le check-out ?|の あと = après ; も = aussi ; 〜ておく = laisser.
+N4|Hôtel|予約している者なんですけど。|よやく して いる もの なん です けど|J'ai une réservation…|者 = « personne » (humble) ; けど = phrase laissée ouverte.
+N4|Hôtel|部屋のWiFiがつながらないんですが。|へや の ワイファイ が つながらない ん です が|Le wifi de la chambre ne marche pas…|が en fin de phrase = « mais… », on attend de l'aide.
+N4|Hôtel|このあたりに、安くておいしい店はありますか。|この あたり に やすくて おいしい みせ は あります か|Il y a un resto pas cher et bon dans le coin ?|〜くて = « et » entre deux adjectifs en い.
+N4|Gare|駅までの行き方を教えてください。|えき まで の いきかた を おしえて ください|Vous pouvez m'expliquer comment aller à la gare ?|まで の : « jusqu'à » qui décrit le nom qui suit.
+N4|Gare|道に迷っちゃいました。|みち に まよっちゃいました|Je me suis perdu.|道に迷う (に) ; 〜ちゃう = c'est arrivé (dommage).
+N4|Gare|このカード、使えますか。|この カード つかえます か|Cette carte, ça passe ?|使える = pouvoir utiliser.
+N4|Gare|切符をなくしてしまったんですが。|きっぷ を なくして しまった ん です が|J'ai perdu mon billet…|〜てしまう = action regrettable.
+N4|Gare|次の電車は何時に来ますか。|つぎ の でんしゃ は なんじ に きます か|Le prochain train arrive à quelle heure ?|に après une heure.
+N4|Gare|この電車、急行ですよね？|この でんしゃ きゅうこう です よね|Ce train, c'est bien un express ?|よね = on vérifie qu'on a bien compris.
+N4|Gare|どこで降りればいいですか。|どこ で おりれば いい です か|Je dois descendre où ?|〜ばいい = « il faut que… » (on demande conseil).
+N4|Gare|この時間は電車が混んでいます。|この じかん は でんしゃ が こんで います|À cette heure-ci, les trains sont bondés.|は = le moment (thème) ; が = le sujet.
+N4|Comparer|思ったより人が少なかったです。|おもった より ひと が すくなかった です|Il y avait moins de monde que je pensais.|より + 少ない = moins que.
+N4|Comparer|日本の夏はフランスより蒸し暑いです。|にほん の なつ は フランス より むしあつい です|L'été au Japon est plus lourd qu'en France.|A は B より + adjectif.
+N4|Comparer|東京ほど人が多い街はないと思う。|とうきょう ほど ひと が おおい まち は ない と おもう|Je crois qu'il n'y a pas de ville aussi peuplée que Tokyo.|〜ほど…ない = aucun… autant que.
+N4|Comparer|去年ほど寒くないね。|きょねん ほど さむくない ね|Il fait pas aussi froid que l'an dernier.|ほど + négatif = pas aussi … que.
+N4|Comparer|新幹線より、飛行機のほうが安いこともある。|しんかんせん より ひこうき の ほう が やすい こと も ある|Parfois, l'avion est moins cher que le shinkansen.|〜より〜のほうが ; こともある = il arrive que.
+N4|Comparer|歩いたほうが早いかもしれない。|あるいた ほう が はやい かも しれない|Ça ira peut-être plus vite à pied.|〜たほうが = « c'est mieux de… ».
+N4|Comparer|早く寝たほうがいいよ。|はやく ねた ほう が いい よ|Tu ferais mieux de te coucher tôt.|〜たほうがいい = un conseil.
+N4|Comparer|前よりずっと聞き取れるようになった。|まえ より ずっと ききとれる よう に なった|Je comprends beaucoup mieux qu'avant à l'oral.|〜ようになった = en arriver à pouvoir.
+N4|Comparer|一番好きな季節は秋です。|いちばん すきな きせつ は あき です|Ma saison préférée, c'est l'automne.|一番 + 好きな = préféré.
+N4|Comparer|このラーメン、昨日の店と同じぐらいおいしい。|この ラーメン きのう の みせ と おなじ ぐらい おいしい|Ces ramen sont aussi bons que ceux d'hier.|と同じぐらい = aussi … que.
+N4|Comparer|姉は私より三つ上です。|あね は わたし より みっつ うえ です|Ma grande sœur a trois ans de plus que moi.|より = par rapport à.
+N4|Comparer|電車とバス、どっちのほうが便利？|でんしゃ と バス どっち の ほう が べんり|Train ou bus, c'est quoi le plus pratique ?|どっちのほうが = lequel des deux est plus…
+N4|Comparer|料理は母のほうが上手です。|りょうり は はは の ほう が じょうず です|Pour la cuisine, c'est ma mère la meilleure.|料理は = côté cuisine ; のほうが = c'est elle qui.
+N4|Comparer|値段はそんなに変わらないですね。|ねだん は そんなに かわらない です ね|Les prix ne sont pas si différents.|そんなに + négatif = pas tant que ça.
+N4|Comparer|カタカナは読めるけど、漢字はまだ苦手です。|カタカナ は よめる けど かんじ は まだ にがて です|Les katakana, je sais les lire, mais les kanji, j'ai encore du mal.|Deux は = on oppose deux choses.
+N4|Comparer|話すのは好きだけど、書くのは大変です。|はなす の は すき だ けど かく の は たいへん です|Parler, j'aime bien, mais écrire, c'est dur.|の は = verbe changé en nom + thème.
+N4|Citer|天気予報で、明日は雪が降るって言ってたよ。|てんきよほう で あした は ゆき が ふる って いってた よ|La météo a dit qu'il allait neiger demain.|で = la source (à la météo) ; って言ってた = disait que.
+N4|Citer|店員さんに、ここで待つように言われました。|てんいんさん に ここ で まつ よう に いわれました|Le vendeur m'a dit d'attendre ici.|〜ように言われる = on m'a dit de… ; に = par qui.
+N4|Citer|友達に「遅い！」って怒られた。|ともだち に おそい って おこられた|Mon pote m'a engueulé : « T'es en retard ! »|に + passif = par qui ; って = la citation.
+N4|Citer|彼は来られないと言っていました。|かれ は こられない と いって いました|Il a dit qu'il ne pourrait pas venir.|と = le contenu de ce qu'il a dit.
+N4|Citer|これ、何て読むか分かる？|これ なんて よむ か わかる|Tu sais comment ça se lit ?|か = question glissée dans la phrase.
+N4|Citer|駅がどこにあるか教えてもらえますか。|えき が どこ に ある か おしえて もらえます か|Vous pouvez me dire où se trouve la gare ?|〜か = question indirecte (« où… »).
+N4|Citer|来るかどうか、まだ分からないって。|くる か どう か まだ わからない って|Il dit qu'il sait pas encore s'il vient.|かどうか = « si… ou non ».
+N4|Citer|この店、テレビで紹介されたらしいよ。|この みせ テレビ で しょうかい された らしい よ|Il paraît que ce resto est passé à la télé.|らしい = « il paraît » ; で = à la télé.
+N4|Citer|彼女、来週日本に帰るんだって。|かのじょ らいしゅう にほん に かえる ん だって|Il paraît qu'elle rentre au Japon la semaine prochaine.|〜んだって = « il paraît que » (oral).
+N4|Citer|「いただきます」って、フランス語で何て言うの？|いただきます って フランスご で なんて いう の|« Itadakimasu », ça se dit comment en français ?|って = « en parlant de… » (thème) ; で = la langue.
+N4|Citer|先生に、もっと話したほうがいいって言われた。|せんせい に もっと はなした ほう が いい って いわれた|Le prof m'a dit que je devrais parler plus.|って言われた = on m'a dit que.
+N4|Quotidien|日本に来てから、毎日自炊しています。|にほん に きて から まいにち じすい して います|Depuis que je suis au Japon, je cuisine tous les jours.|〜てから = depuis que / après.
+N4|Quotidien|疲れたから、今日は家でゆっくりする。|つかれた から きょう は いえ で ゆっくり する|Je suis crevé, alors aujourd'hui je reste tranquille à la maison.|から = parce que.
+N4|Quotidien|雨なのに、人が多いですね。|あめ なのに ひと が おおい です ね|Il pleut, et pourtant il y a du monde.|なのに = alors que (après un nom).
+N4|Quotidien|時間があったら、一緒に行かない？|じかん が あったら いっしょ に いかない|Si t'as le temps, on y va ensemble ?|〜たら = si ; 〜ない？ = une invitation.
+N4|Quotidien|このお店、前から来てみたかったんです。|この おみせ まえ から きて みたかった ん です|Ce resto, ça fait longtemps que je voulais le tester.|〜てみる = essayer ; から = depuis.
+N4|Quotidien|ご飯を食べながら、動画を見ました。|ごはん を たべながら どうが を みました|J'ai regardé une vidéo en mangeant.|〜ながら = en même temps.
+N4|Quotidien|寝る前に、ちょっと日本語を勉強します。|ねる まえ に ちょっと にほんご を べんきょう します|Avant de dormir, j'étudie un peu le japonais.|〜前に = avant de.
+N4|Quotidien|ここ、写真で見たのと全然違う。|ここ しゃしん で みた の と ぜんぜん ちがう|Ici, c'est rien à voir avec les photos.|〜と違う = différent de ; の = « ce que ».
+N4|Quotidien|安いけど、ちょっと遠いんですよね。|やすい けど ちょっと とおい ん です よね|C'est pas cher, mais c'est un peu loin.|けど = mais ; よね = on partage le constat.
+N4|Quotidien|お腹いっぱいで、もう食べられない。|おなか いっぱい で もう たべられない|J'ai le ventre plein, je peux plus rien manger.|で = la cause ; 食べられない = ne pas pouvoir manger.
+N4|Quotidien|日本語が話せるようになりたいです。|にほんご が はなせる よう に なりたい です|Je veux arriver à parler japonais.|Avec un verbe « pouvoir », を devient が.
+N4|Quotidien|猫が膝の上で寝ちゃった。|ねこ が ひざ の うえ で ねちゃった|Le chat s'est endormi sur mes genoux.|の うえ で = sur.
+N4|Quotidien|ちょっと休んでから行こうか。|ちょっと やすんで から いこう か|On se pose un peu et on y va ?|〜てから = après avoir.
+N4|Quotidien|このアプリ、使い方が分かりにくい。|この アプリ つかいかた が わかりにくい|Cette appli, on comprend mal comment s'en servir.|〜にくい = difficile à.
+N4|Quotidien|そのペン、ちょっと貸してくれる？|その ペン ちょっと かして くれる|Tu me prêtes ton stylo deux secondes ?|〜てくれる = faire pour moi.
+N4|Quotidien|友達に駅まで送ってもらいました。|ともだち に えき まで おくって もらいました|Un ami m'a déposé à la gare.|に = la personne qui rend service ; 〜てもらう.
+N4|Quotidien|日本人の友達に料理を教えてあげた。|にほんじん の ともだち に りょうり を おしえて あげた|J'ai appris à cuisiner à un ami japonais.|に = à qui ; 〜てあげる = pour lui.
+N4|Quotidien|雨が止んだら、出かけよう。|あめ が やんだら でかけよう|Quand il arrête de pleuvoir, on sort.|〜たら = quand, si.
+N4|Quotidien|ずっと座ってたから、腰が痛い。|ずっと すわってた から こし が いたい|J'ai été assis tout le temps, j'ai mal au dos.|痛い prend が.
+N4|Quotidien|部屋がきれいになって、気持ちいい。|へや が きれい に なって きもちいい|La chambre est propre, ça fait du bien.|〜になる = devenir.
+N4|Quotidien|雨が降ってきた。|あめ が ふって きた|Il commence à pleuvoir.|〜てくる = ça commence.
+N4|Quotidien|だんだん寒くなってきましたね。|だんだん さむく なって きました ね|Il fait de plus en plus froid.|〜くなる + 〜てくる = ça devient peu à peu.
+N4|Quotidien|何を頼めばいいか分からない。|なに を たのめば いい か わからない|Je sais pas quoi commander.|〜ばいいか = ce qu'il faut faire.
+N4|Quotidien|これ、全部食べられる？|これ ぜんぶ たべられる|Tu peux tout manger ?|食べられる = pouvoir manger.
+N4|Quotidien|私も同じのにします。|わたし も おなじ の に します|Je prends la même chose.|も = moi aussi ; にする = choisir.
+N4|Quotidien|これ、ちょっと甘すぎない？|これ ちょっと あますぎない|C'est pas un peu trop sucré ?|〜すぎる = trop ; question au négatif = on propose son avis.
+N4|Quotidien|駅に着いたら、連絡するね。|えき に ついたら れんらく する ね|Je t'écris quand j'arrive à la gare.|に = le point d'arrivée ; 〜たら = quand.
+N4|Quotidien|傘を持ってきてよかった。|かさ を もって きて よかった|Heureusement que j'ai pris mon parapluie.|〜てよかった = heureusement que.
+N4|Quotidien|鍵をかけたかどうか、覚えてない。|かぎ を かけた か どう か おぼえてない|Je me souviens plus si j'ai fermé à clé.|かどうか = si… ou non.
+N4|Rencontre|すみません、今の、もう一回言ってもらえますか。|すみません いま の もう いっかい いって もらえます か|Pardon, vous pouvez répéter ce que vous venez de dire ?|今の = « ce qui vient d'être dit ».
+N4|Rencontre|どこかで会ったことありますよね？|どこか で あった こと あります よね|On s'est déjà vus quelque part, non ?|〜たことある ; よね = on vérifie.
+N4|Rencontre|来週の土曜日、空いてる？|らいしゅう の どようび あいてる|T'es libre samedi prochain ?|空いてる = être libre (disponible).
+N4|Rencontre|その日はちょっと用事があって…。|その ひ は ちょっと ようじ が あって|Ce jour-là, j'ai un truc de prévu…|〜て + phrase laissée en suspens = refus poli.
+N4|Rencontre|ここのラーメン、並んででも食べたい。|ここ の ラーメン ならんで でも たべたい|Les ramen d'ici, je ferais la queue pour les manger.|〜てでも = même s'il faut.
+N4|Rencontre|何か困ったことがあったら、言ってね。|なにか こまった こと が あったら いって ね|Si t'as le moindre souci, dis-le-moi.|〜たら = si ; ね = gentil.
+N4|Rencontre|日本の生活にもう慣れましたか。|にほん の せいかつ に もう なれました か|Tu t'es habitué à la vie au Japon ?|慣れる prend に.
+N4|Rencontre|少しずつ慣れてきました。|すこし ずつ なれて きました|Je m'y fais petit à petit.|ずつ = petit à petit ; 〜てくる = peu à peu.
+N4|Quotidien|荷物が届くまで、家で待たなきゃいけない。|にもつ が とどく まで いえ で またなきゃ いけない|Faut que j'attende à la maison jusqu'à ce que le colis arrive.|まで = jusqu'à ce que ; で = où on attend.
+N4|Hôtel|部屋に入ったら、まず靴を脱いでください。|へや に はいったら まず くつ を ぬいで ください|En entrant, enlevez d'abord vos chaussures.|入る prend に ; 〜たら = une fois que.
+N4|Voyage|この近くに、両替できるところはありますか。|この ちかく に りょうがえ できる ところ は あります か|Il y a un endroit pour changer de l'argent près d'ici ?|できる + ところ = un endroit où on peut.
+N4|Rencontre|終わったら、こっちから電話するね。|おわったら こっち から でんわ する ね|Quand j'ai fini, je t'appelle.|から = de mon côté (c'est moi qui appelle).
+N4|Gare|雨が降っているので、タクシーで行きましょう。|あめ が ふって いる ので タクシー で いきましょう|Comme il pleut, prenons un taxi.|ので = comme (raison).
+N3|Dans ma tête|あれ、今日って何曜日だっけ。|あれ きょう って なんようび だっけ|Attends, on est quel jour aujourd'hui, déjà ?|って = は à l'oral ; だっけ = « déjà ? ».
+N3|Dans ma tête|せっかく来たのに、閉まってるじゃん。|せっかく きた のに しまってるじゃん|Je suis venu exprès, et c'est fermé.|せっかく〜のに = « pour une fois que… et pourtant » ; じゃん = constat déçu.
+N3|Dans ma tête|わざわざ買いに来たのに、売り切れだった。|わざわざ かい に きた のに うりきれ だった|Je suis venu exprès l'acheter, et c'était épuisé.|のに = alors que (déception).
+N3|Dans ma tête|寝坊したせいで、電車に乗り遅れた。|ねぼう した せい で でんしゃ に のりおくれた|À cause de ma grasse mat', j'ai raté le train.|〜せいで = à cause de (négatif) ; 乗り遅れる prend に.
+N3|Dans ma tête|そろそろ本気で勉強しないとまずいな。|そろそろ ほんき で べんきょう しない と まずいな|Faudrait que je m'y mette sérieusement.|〜ないとまずい = « si je ne… pas, ça craint ».
+N3|Dans ma tête|結局、何もしないで一日が終わっちゃった。|けっきょく なにも しない で いちにち が おわっちゃった|Au final, la journée est passée et j'ai rien fait.|〜ないで = sans faire.
+N3|Dans ma tête|また同じところで間違えた。|また おなじ ところ で まちがえた|Je me suis encore trompé au même endroit.|で = l'endroit où l'erreur a lieu.
+N3|Dans ma tête|こんなに簡単なら、もっと早くやればよかった。|こんなに かんたん なら もっと はやく やれば よかった|Si c'était aussi simple, j'aurais dû le faire plus tôt.|〜ばよかった = regret ; なら = si c'est le cas.
+N3|Dans ma tête|なんか今日は、やる気が出ないなあ。|なんか きょう は やるき が でないなあ|Bizarre, aujourd'hui j'ai zéro motivation.|やる気が出る (が) ; なあ = on se parle à soi-même.
+N3|Dans ma tête|明日から毎朝走ることにしよう。|あした から まいあさ はしる こと に しよう|À partir de demain, je cours tous les matins. C'est décidé.|〜ことにする = décider de.
+N3|Dans ma tête|忘れないように、メモしておこう。|わすれない よう に メモ して おこう|Je le note pour pas oublier.|〜ないように = pour ne pas ; 〜ておく = d'avance.
+N3|Dans ma tête|あの人、どこかで見たことがあるような気がする。|あの ひと どこか で みた こと が ある よう な き が する|J'ai l'impression d'avoir déjà vu cette personne quelque part.|〜ような気がする = avoir l'impression que.
+N3|Dans ma tête|言われてみれば、確かにそうかも。|いわれて みれば たしか に そう かも|Maintenant que tu le dis, c'est vrai, peut-être.|〜てみれば = quand on y pense.
+N3|Dans ma tête|まさか、こんなに混んでるとは思わなかった。|まさか こんなに こんでる と は おもわなかった|J'aurais jamais cru qu'il y aurait autant de monde.|とは思わなかった = « je ne pensais pas que » (surprise).
+N3|Voyage|チェックインの前に、荷物だけ預けることってできますか。|チェックイン の まえ に にもつ だけ あずける こと って できます か|Est-ce que je peux juste déposer mes bagages avant le check-in ?|〜ことってできますか = « est-ce possible de… » ; だけ = seulement.
+N3|Voyage|空港までのバスって、予約しなくても乗れますか。|くうこう まで の バス って よやく しなくて も のれます か|Le bus pour l'aéroport, on peut le prendre sans réserver ?|〜なくても = même sans.
+N3|Voyage|乗り換えの時間が十分しかないんですけど、間に合いますかね。|のりかえ の じかん が じゅっぷん しか ない ん です けど まにあいますかね|J'ai que dix minutes pour la correspondance, ça va le faire ?|しか + négatif = ne… que.
+N3|Voyage|スーツケースが壊れてたんですが、どこに言えばいいですか。|スーツケース が こわれてた ん です が どこ に いえば いい です か|Ma valise est arrivée cassée, je dois m'adresser où ?|どこに言えば = à qui (où) le signaler.
+N3|Voyage|荷物が多いので、タクシーで行くことにしました。|にもつ が おおい ので タクシー で いく こと に しました|J'ai plein de bagages, alors j'ai décidé de prendre un taxi.|ので = comme ; ことにした = j'ai décidé.
+N3|Voyage|地図だと、この辺のはずなんだけどな。|ちず だと この へん の はず なん だ けど な|D'après la carte, ça devrait être par ici…|だと = « d'après » ; はず = normalement.
+N3|Voyage|すみません、この住所に行きたいんですけど、ここから遠いですか。|すみません この じゅうしょ に いきたい ん です けど ここ から とおい です か|Excusez-moi, je voudrais aller à cette adresse, c'est loin d'ici ?|けど = introduction polie avant la question.
+N3|Voyage|終電に間に合わなかったら、どうしよう。|しゅうでん に まにあわなかったら どう しよう|Et si je rate le dernier train…|間に合う prend に ; 〜たら = si.
+N3|Voyage|ここで写真を撮ってはいけないことになっています。|ここ で しゃしん を とって は いけない こと に なって います|Ici, c'est interdit de prendre des photos.|〜ことになっている = c'est la règle.
+N3|Voyage|電車が遅れたせいで、チェックインがぎりぎりになっちゃった。|でんしゃ が おくれた せい で チェックイン が ぎりぎり に なっちゃった|À cause du retard du train, j'ai fait le check-in de justesse.|せいで = à cause de.
+N3|Hôtel|予約した時と、部屋のタイプが違うみたいなんですが。|よやく した とき と へや の タイプ が ちがう みたい なん です が|On dirait que ce n'est pas le type de chambre que j'ai réservé.|〜と違う = différent de ; みたい = on dirait.
+N3|Hôtel|WiFiのパスワードって、どこに書いてありますか。|ワイファイ の パスワード って どこ に かいて あります か|Le mot de passe du wifi, il est écrit où ?|って = は à l'oral ; 〜てある = c'est (écrit).
+N3|Hôtel|部屋のWiFiが弱いので、ロビーで使ってもいいですか。|へや の ワイファイ が よわい ので ロビー で つかって も いい です か|Le wifi est faible dans la chambre, je peux l'utiliser au lobby ?|ので = comme (raison, poli).
+N3|Hôtel|この辺で、夜遅くまでやってる店ってありますか。|この へん で よる おそく まで やってる みせ って あります か|Il y a des magasins ouverts tard le soir dans le coin ?|まで = jusqu'à ; やってる = être ouvert.
+N3|Hôtel|大浴場は何時まで使えますか。|だいよくじょう は なんじ まで つかえます か|Le grand bain, on peut y aller jusqu'à quelle heure ?|まで = jusqu'à.
+N3|Hôtel|朝食付きのプランにしておけばよかった。|ちょうしょくつき の プラン に して おけば よかった|J'aurais dû prendre la formule avec petit-déj.|〜付き = avec ; 〜ばよかった = regret.
+N3|Hôtel|このホテル、駅から近いわりに安いね。|この ホテル えき から ちかい わり に やすい ね|Cet hôtel est pas cher, vu qu'il est près de la gare.|〜わりに = « pour un… » (mieux que ce qu'on attendait).
+N3|Comparer|東京に比べると、大阪の人はよく話しかけてくる。|とうきょう に くらべる と おおさか の ひと は よく はなしかけて くる|Comparé à Tokyo, à Osaka les gens t'adressent souvent la parole.|〜に比べると = comparé à.
+N3|Comparer|写真で見るより、実物のほうがずっときれいだね。|しゃしん で みる より じつぶつ の ほう が ずっと きれい だ ね|C'est bien plus beau en vrai qu'en photo.|〜より〜のほうが.
+N3|Comparer|値段のわりに、量が多くて満足です。|ねだん の わり に りょう が おおくて まんぞく です|Pour le prix, il y a beaucoup, je suis content.|〜のわりに = par rapport à.
+N3|Comparer|年を取るほど、時間が経つのが早く感じる。|とし を とる ほど じかん が たつ の が はやく かんじる|Plus on vieillit, plus le temps passe vite.|〜ほど = plus… plus.
+N3|Comparer|日本語は勉強すればするほど、難しく感じます。|にほんご は べんきょう すれば する ほど むずかしく かんじます|Plus j'étudie le japonais, plus je le trouve difficile.|〜ば〜ほど = plus… plus.
+N3|Comparer|去年と比べて、だいぶ聞き取れるようになりました。|きょねん と くらべて だいぶ ききとれる よう に なりました|Par rapport à l'an dernier, je comprends beaucoup mieux à l'oral.|〜と比べて = par rapport à.
+N3|Comparer|思ってたほど高くなかった。|おもってた ほど たかく なかった|C'était pas aussi cher que je pensais.|ほど + négatif = pas aussi … que.
+N3|Comparer|あの店のほうが、ここよりずっと雰囲気がいいよ。|あの みせ の ほう が ここ より ずっと ふんいき が いい よ|L'autre resto a une bien meilleure ambiance qu'ici.|のほうが + より ; 雰囲気がいい (が).
+N3|Comparer|どちらかと言えば、夏より冬のほうが好きです。|どちら か と いえば なつ より ふゆ の ほう が すき です|Si je dois choisir, je préfère l'hiver à l'été.|どちらかと言えば = « plutôt ».
+N3|Comparer|一人で行くくらいなら、行かないほうがまし。|ひとり で いく くらい なら いかない ほう が まし|Plutôt ne pas y aller que d'y aller seul.|〜くらいなら〜ほうがまし = plutôt… que.
+N3|Comparer|この中だと、どれが一番人気ですか。|この なか だと どれ が いちばん にんき です か|Parmi ceux-là, lequel marche le mieux ?|〜だと = parmi, dans ce cas.
+N3|Comparer|兄は僕と違って、すごく真面目なんです。|あに は ぼく と ちがって すごく まじめ なん です|Mon frère, contrairement à moi, est très sérieux.|〜と違って = contrairement à.
+N3|Comparer|前に住んでたところほど便利じゃないけど、静かでいい。|まえ に すんでた ところ ほど べんり じゃない けど しずか で いい|C'est moins pratique que là où j'habitais avant, mais c'est calme, c'est bien.|ほど〜じゃない = pas aussi … que.
+N3|Comparer|この店のラーメンは、他の店とは比べものにならない。|この みせ の ラーメン は ほか の みせ と は くらべもの に ならない|Les ramen d'ici, aucune comparaison avec les autres.|比べものにならない = sans comparaison.
+N3|Comparer|このあたりは昔に比べて、ずいぶん変わったね。|この あたり は むかし に くらべて ずいぶん かわった ね|Le quartier a bien changé par rapport à avant.|〜に比べて = par rapport à.
+N3|Comparer|人に聞くより、自分で調べたほうが早い。|ひと に きく より じぶん で しらべた ほう が はやい|Chercher soi-même, ça va plus vite que demander.|に = à qui on demande ; で = par soi-même.
+N3|Comparer|この本、読めば読むほどおもしろくなる。|この ほん よめば よむ ほど おもしろく なる|Ce livre, plus je le lis, plus il devient intéressant.|〜ば〜ほど = plus… plus.
+N3|Citer|ニュースによると、明日は台風が来るらしい。|ニュース に よる と あした は たいふう が くる らしい|D'après les infos, un typhon arrive demain.|〜によると = d'après ; らしい = il paraît.
+N3|Citer|店員さんの話だと、この時間は空いてるらしいです。|てんいんさん の はなし だと この じかん は すいてる らしい です|D'après le vendeur, c'est calme à cette heure-ci.|〜の話だと = d'après ce que dit…
+N3|Citer|田中さん、会社辞めるんだって。|たなかさん かいしゃ やめる ん だって|Il paraît que Tanaka quitte sa boîte.|〜んだって = il paraît que.
+N3|Citer|「すぐ戻る」って言ってたのに、全然戻ってこない。|すぐ もどる って いってた のに ぜんぜん もどって こない|Il a dit « je reviens tout de suite », et il revient pas.|って言ってたのに = alors qu'il a dit.
+N3|Citer|母に、ちゃんとご飯食べてるかって聞かれた。|はは に ちゃんと ごはん たべてる か って きかれた|Ma mère m'a demandé si je mangeais bien.|〜かって聞かれた = on m'a demandé si.
+N3|Citer|彼は、そんなことは言ってないって言い張ってる。|かれ は そんな こと は いってない って いいはってる|Il soutient qu'il a jamais dit ça.|って = le contenu de ce qu'il affirme.
+N3|Citer|この漢字は「たのしい」と読むんですよね？|この かんじ は たのしい と よむ ん です よね|Ce kanji se lit « tanoshii », c'est ça ?|と = la lecture citée ; よね = on vérifie.
+N3|Citer|何て書いてあるのか、全然読めない。|なんて かいて ある の か ぜんぜん よめない|J'arrive pas du tout à lire ce qui est écrit.|のか = question indirecte.
+N3|Citer|天気予報では、午後から晴れるって言ってたけど。|てんきよほう で は ごご から はれる って いってた けど|La météo disait que ça se dégagerait l'après-midi, mais bon.|では = « à la météo, elle » (contraste) ; けど = un doute.
+N3|Citer|友達が、このアニメは絶対見たほうがいいって。|ともだち が この アニメ は ぜったい みた ほう が いい って|Mon pote dit que cet anime, faut absolument le voir.|って en fin = « il dit que ».
+N3|Citer|「お疲れさま」は、仕事のあとによく使う言葉です。|おつかれさま は しごと の あと に よく つかう ことば です|« Otsukaresama », c'est ce qu'on dit souvent après le travail.|Verbe + nom = « le mot qu'on utilise ».
+N3|Citer|部長が、明日の会議は中止になったとおっしゃっていました。|ぶちょう が あした の かいぎ は ちゅうし に なった と おっしゃって いました|Le chef a dit que la réunion de demain était annulée.|おっしゃる = 言う en respectueux.
+N3|Citer|それって、どういう意味ですか。|それ って どう いう いみ です か|Ça veut dire quoi, ça ?|って = は à l'oral ; どういう = quel genre de.
+N3|Citer|「やばい」って、いい意味でも悪い意味でも使うんだよ。|やばい って いい いみ で も わるい いみ で も つかう ん だ よ|« Yabai », on l'utilise en bien comme en mal.|〜でも〜でも = aussi bien… que.
+N3|Citer|その話、誰から聞いたの？|その はなし だれ から きいた の|Cette histoire, qui te l'a racontée ?|から = de la part de.
+N3|Quotidien|せっかくだから、もう少しゆっくりしていこうよ。|せっかく だ から もう すこし ゆっくり して いこう よ|Tant qu'on y est, restons encore un peu.|せっかくだから = tant qu'on y est.
+N3|Quotidien|明日は早いし、今日はこの辺にしておこう。|あした は はやい し きょう は この へん に して おこう|Demain je me lève tôt, on va s'arrêter là pour aujourd'hui.|し = « et puis » (une raison) ; この辺にする = s'arrêter là.
+N3|Quotidien|寒いし、お腹もすいたし、早く帰りたい。|さむい し おなか も すいた し はやく かえりたい|Il fait froid, j'ai faim, je veux vite rentrer.|〜し〜し = on empile les raisons.
+N3|Quotidien|日本に来たばかりの頃は、何も分からなかった。|にほん に きた ばかり の ころ は なにも わからなかった|Quand je venais d'arriver au Japon, je comprenais rien.|〜たばかり = venir de.
+N3|Quotidien|買ったばかりなのに、もう壊れちゃった。|かった ばかり なのに もう こわれちゃった|Je viens de l'acheter, et c'est déjà cassé.|ばかり + なのに = alors que je viens de…
+N3|Quotidien|最近、仕事ばかりで全然遊んでない。|さいきん しごと ばかり で ぜんぜん あそんでない|En ce moment, c'est que du boulot, je sors plus du tout.|nom + ばかり = rien que.
+N3|Quotidien|遅れるなら、連絡してくれればよかったのに。|おくれる なら れんらく して くれれば よかった のに|Si t'allais être en retard, t'aurais pu prévenir.|〜てくれればよかったのに = un reproche.
+N3|Quotidien|彼が来ないわけがない。約束したんだから。|かれ が こない わけ が ない やくそく した ん だ から|Impossible qu'il vienne pas. Il a promis.|わけがない = c'est impossible que.
+N3|Quotidien|そんなに高いなら、誰も買わないわけだよ。|そんなに たかい なら だれも かわない わけ だ よ|Si c'est aussi cher, normal que personne n'achète.|わけだ = c'est logique.
+N3|Quotidien|もう出発したはずなのに、まだ連絡がない。|もう しゅっぱつ した はず なのに まだ れんらく が ない|Il devrait être parti, mais toujours pas de nouvelles.|はず = normalement.
+N3|Quotidien|薬を飲んだのに、なかなか熱が下がらない。|くすり を のんだ のに なかなか ねつ が さがらない|J'ai pris un médicament, mais la fièvre ne baisse pas.|なかなか + négatif = n'arrive pas à.
+N3|Quotidien|毎日少しずつでも続けることが大事だと思う。|まいにち すこし ずつ でも つづける こと が だいじ だ と おもう|Je pense que l'important, c'est de continuer chaque jour, même un peu.|こと = change le verbe en nom ; でも = même.
+N3|Quotidien|日本語で夢を見るようになった。|にほんご で ゆめ を みる よう に なった|J'ai commencé à rêver en japonais.|ようになった = en arriver à.
+N3|Quotidien|毎日日本語を聞くようにしています。|まいにち にほんご を きく よう に して います|Je fais en sorte d'écouter du japonais chaque jour.|ようにしている = faire en sorte de.
+N3|Quotidien|字幕なしでアニメが見られるようになりたい。|じまく なし で アニメ が みられる よう に なりたい|Je veux arriver à regarder des animés sans sous-titres.|なしで = sans ; 見られる → が.
+N3|Quotidien|ついでに、コンビニで飲み物も買ってきて。|ついで に コンビニ で のみもの も かって きて|Au passage, prends aussi à boire au konbini.|ついでに = au passage ; 〜てきて = va… et reviens.
+N3|Quotidien|散歩のついでに、郵便局に寄ってきた。|さんぽ の ついで に ゆうびんきょく に よって きた|En me baladant, je suis passé à la poste.|〜のついでに ; 寄る prend に.
+N3|Quotidien|雨が降ったら、試合は中止になるかもしれません。|あめ が ふったら しあい は ちゅうし に なる かも しれません|S'il pleut, le match sera peut-être annulé.|〜になる = devenir.
+N3|Quotidien|部屋を片付けたら、なくした鍵が出てきた。|へや を かたづけたら なくした かぎ が でて きた|En rangeant la chambre, j'ai retrouvé la clé que j'avais perdue.|〜たら = en faisant… (découverte).
+N3|Quotidien|駅に着いたら、もう電車が出ちゃってた。|えき に ついたら もう でんしゃ が でちゃってた|Quand je suis arrivé à la gare, le train était déjà parti.|〜たら = quand (découverte).
+N3|Quotidien|疲れてる時こそ、ちゃんと寝たほうがいい。|つかれてる とき こそ ちゃんと ねた ほう が いい|C'est justement quand on est fatigué qu'il faut bien dormir.|こそ = justement.
+N3|Quotidien|うちの猫は、呼んでも全然来ない。|うち の ねこ は よんで も ぜんぜん こない|Mon chat, même quand je l'appelle, il vient pas.|〜ても = même si.
+N3|Quotidien|言いたいことは分かるけど、ちょっと言い方がきついよ。|いいたい こと は わかる けど ちょっと いいかた が きつい よ|Je comprends ce que tu veux dire, mais ta façon de le dire est un peu dure.|〜方 = la façon de.
+N3|Quotidien|時間があるうちに、宿題を終わらせておこう。|じかん が ある うち に しゅくだい を おわらせて おこう|Je vais finir mes devoirs tant que j'ai le temps.|〜うちに = tant que.
+N3|Quotidien|暗くならないうちに、帰ったほうがいいよ。|くらく ならない うち に かえった ほう が いい よ|Tu devrais rentrer avant qu'il fasse nuit.|〜ないうちに = avant que.
+N3|Quotidien|気がついたら、もう夜中の二時だった。|き が ついたら もう よなか の にじ だった|Quand je m'en suis rendu compte, il était déjà 2 h du matin.|気がつく (が).
+N3|Quotidien|雨のおかげで、ちょっと涼しくなった。|あめ の おかげ で ちょっと すずしく なった|Grâce à la pluie, il fait un peu plus frais.|〜のおかげで = grâce à (positif), ≠ せいで.
+N3|Quotidien|先生のおかげで、試験に受かりました。|せんせい の おかげ で しけん に うかりました|Grâce au prof, j'ai eu l'examen.|受かる prend に.
+N3|Quotidien|迷ったら、とりあえず駅に戻ればいい。|まよったら とりあえず えき に もどれば いい|Si tu te perds, reviens à la gare, c'est tout.|〜ばいい = il suffit de.
+N3|Quotidien|子供の頃は、よくこの公園で遊んだものだ。|こども の ころ は よく この こうえん で あそんだ もの だ|Petit, je jouais souvent dans ce parc.|〜たものだ = souvenir d'une habitude passée.
+N3|Quotidien|今度こそ、ちゃんと計画を立ててから行こう。|こんど こそ ちゃんと けいかく を たてて から いこう|Cette fois, on fait un vrai plan avant d'y aller.|こそ = « cette fois, pour de bon ».
+N3|Opinions|正直に言うと、あまり興味がないんです。|しょうじき に いう と あまり きょうみ が ない ん です|Pour être honnête, ça m'intéresse pas trop.|興味がある (が) ; 〜と = « pour… ».
+N3|Opinions|別に怒ってるわけじゃないよ。|べつ に おこってる わけ じゃない よ|C'est pas que je suis fâché, hein.|わけじゃない = ce n'est pas que.
+N3|Opinions|嫌いってわけじゃないけど、あんまり食べない。|きらい って わけ じゃない けど あんまり たべない|C'est pas que je déteste, mais j'en mange pas beaucoup.|ってわけじゃない = ce n'est pas que.
+N3|Opinions|日本人みたいに自然に話せたらいいなあ。|にほんじん みたい に しぜん に はなせたら いいなあ|Ce serait bien de parler aussi naturellement qu'un Japonais.|みたいに = comme ; 〜たらいいな = un souhait.
+N3|Opinions|これは、日本に住んでいる人しか知らない店だよ。|これ は にほん に すんで いる ひと しか しらない みせ だ よ|C'est un resto que seuls les gens qui vivent au Japon connaissent.|しか〜ない = seuls… ; tout ce qui précède 店 le décrit.
+N3|Opinions|また日本に来られるように、もっと頑張ります。|また にほん に こられる よう に もっと がんばります|Je vais bosser encore plus pour pouvoir revenir au Japon.|〜ように = pour que (avec « pouvoir »).
