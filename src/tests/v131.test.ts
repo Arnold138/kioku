@@ -63,8 +63,7 @@ describe('v1.31 — fin de manche « Tes mots »', () => {
     expect(knownSnap(back, baseItems).total).toBe(1)
   })
 
-  it('version 1.31.0 partout', () => {
-    expect(APP_VERSION).toBe('1.31.0')
-    expect(pkg.version).toBe('1.31.0')
+  it('même version partout (1.31 ou plus)', () => {
+    expect(pkg.version).toBe(APP_VERSION)
   })
 })

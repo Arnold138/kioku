@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.32 — 300 phrases naturelles, focus particules
+
+- **300 nouvelles phrases** : **100 en N5, 100 en N4, 100 en N3**, écrites comme un Japonais parle vraiment (le ton des vidéos de Ken et Shun), pas comme un manuel.
+- Les thèmes : **« Dans ma tête »** (ce qu'on se dit tout seul : « あれ、鍵がない », « 何曜日だっけ »), **Voyage** (bagages, cabine, correspondances, porte d'embarquement), **Hôtel** (check-in, **wifi** et mot de passe, consigne), **Gare** et directions, **Comparer** (より, のほうが, 一番, ほど〜ない, に比べて, 〜ば〜ほど), **Citer** (と言う, って, らしい, そうです, によると, んだって), la vie de tous les jours et les rencontres.
+- **Le point clé au verso** : sous la traduction, une ligne 💡 explique la particule ou la tournure de la phrase (ex. « **より** = « que » : A は B より… »), avec le japonais **en couleur**.
+- **Pièges sur les particules** dans les phrases à trous : quand le bloc caché contient une particule (駅で, 鍵がない), l'app propose le même bloc avec une autre particule (駅に, 駅を). Il faut vraiment choisir la bonne. Les échanges qui seraient souvent justes aussi (は ↔ が, に ↔ へ…) ne sont jamais proposés. Ça marche aussi pour les anciennes phrases.
+- **En priorité** : les nouvelles phrases passent avant les nouveaux mots du jour, **N5 d'abord, puis N4, puis N3** (en tournant entre les thèmes). Une fois toutes vues, le mélange habituel mot / phrase revient. Le choix **Mots** au départ d'une séance les laisse de côté.
+- Toucher un mot d'une nouvelle phrase montre aussi son sens et sa forme de base ; les lectures suivent les kana de la phrase (何 = なに ou なん, 辛い = からい…).
+- Voix : traductions françaises enregistrées (Piper), japonais avec la voix de Kurono.
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), rien de nouveau dans la sauvegarde (les phrases sont dans l'app ; les anciennes gardent leur numéro). Copie `kioku:backup:avant-v1.32` à la première ouverture.
+
 ## Nouveautés de la version 1.31 — Fin de manche « Tes mots »
 
 - Entre deux manches, l'écran montre maintenant **ce que tu sais**, plus d'emoji ni d'XP :

@@ -97,7 +97,8 @@ describe('v1.19 — séances : seulement les mots (dans les deux sens) et les ph
   })
 
   it('les nouvelles phrases commencent par les plus courtes de la vie quotidienne', () => {
-    const q = buildQueue({ ...emptyState(), settings: { ...DEFAULT_SETTINGS, newPerDay: 8 } }, baseItems, ALL, NOW)
+    // v1.32 : hors phrases prioritaires (elles passent d'abord, testé dans v132)
+    const q = buildQueue({ ...emptyState(), settings: { ...DEFAULT_SETTINGS, newPerDay: 8 } }, baseItems.filter((i) => !i.prio), ALL, NOW)
     const s = q.fresh.map((k) => baseItems.find((it) => `${it.id}:r` === k)!).filter((it) => it.kind === 'sentence')
     expect(s[0].jp).toBe('二人です。')
     s.forEach((it) => { expect(it.jp.length).toBeLessThanOrEqual(10) })

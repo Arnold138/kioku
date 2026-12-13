@@ -1199,3 +1199,8 @@ a { color: var(--accent); }
 .rm-recall-title { width: 100%; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #8d8bb0; }
 .rm-chip { padding: 6px 11px; border-radius: 999px; background: #ff8a8a12; border: 1px solid #ff8a8a33; font-size: 13px; color: #c9a3b5; }
 .rm-chip b { font-size: 15px; color: #f1efff; margin-right: 4px; }
+
+/* v1.32 : point clé d'une phrase (particule, comparatif, citation…) */
+.gram-note { display: flex; gap: 8px; align-items: flex-start; margin: 10px auto 8px; max-width: 34ch; padding: 9px 12px; border-radius: 14px; background: var(--accent-soft); color: var(--text); font-size: 14px; line-height: 1.45; text-align: left; }
+.gram-note .gram-ico { font-size: 14px; line-height: 1.45; }
+.gram-note b.jp { color: var(--accent); font-weight: 700; }

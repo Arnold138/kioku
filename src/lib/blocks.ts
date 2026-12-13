@@ -205,6 +205,38 @@ export function blockPool(exceptId: string, n = 400): Block[] {
   return out
 }
 
+
+// v1.32 : pièges sur les particules. Si le bloc caché contient une particule détachée (駅で, 鍵がない), on propose
+// le même bloc avec une autre particule (駅に, 駅を) : il faut vraiment choisir la bonne. On évite les échanges
+// qui seraient souvent justes aussi (は ↔ が, は ↔ も, に ↔ へ pour une destination, より ↔ ほど).
+const SWAP: Record<string, string[]> = {
+  は: ['を', 'に', 'で'], が: ['を', 'に'], を: ['が', 'に', 'で'], に: ['で', 'を', 'が'], で: ['に', 'を', 'から'],
+  へ: ['で', 'を'], と: ['に', 'で', 'を'], も: ['を', 'に'], の: ['が', 'に', 'を'],
+  から: ['まで', 'で', 'に'], まで: ['から', 'に', 'で'], より: ['から', 'まで'], ほど: ['まで', 'から']
+}
+const TAIL = /[、。！？!?，．]*$/
+const KANA_ONLY = /^[ぁ-ゖー]*$/
+
+/** Le même bloc avec d'autres particules : la dernière particule détachée de sa lecture (« えき で », « かぎ が ない »). */
+export function particleSwaps(b: Block): Block[] {
+  const tail = b.jp.match(TAIL)?.[0] ?? ''
+  const jp = b.jp.slice(0, b.jp.length - tail.length)
+  const toks = (b.sp ?? '').trim().split(/\s+/)
+  if (toks.length < 2 || toks.join('') !== b.kana) return []
+  for (let i = toks.length - 1; i >= 1; i--) {
+    const p = toks[i]
+    if (!SWAP[p]) continue
+    const after = toks.slice(i + 1).join('')
+    if (!KANA_ONLY.test(after) || !jp.endsWith(p + after) || jp.length <= p.length + after.length) return []
+    const stem = jp.slice(0, jp.length - p.length - after.length)
+    return SWAP[p].map((q) => {
+      const t = [...toks.slice(0, i), q, ...toks.slice(i + 1)]
+      return { jp: stem + q + after + tail, kana: t.join(''), sp: t.join(' ') }
+    })
+  }
+  return []
+}
+
 export interface GapPuzzle {
   /** places des blocs cachés (dans l'ordre de la phrase) */
   gaps: number[]
@@ -241,7 +273,19 @@ export function gapPuzzle(sb: SentenceBlocks, seed: number, pool: Block[], rnd =
     decoys.push({ jp: v.jp, kana: v.kana, ...(v.sp ? { sp: v.sp } : {}), key: 'xv', ok: false })
     taken.add(bare(v.jp))
   }
-  const want = count + 1
+  // v1.32 : d'abord les pièges sur la particule de chaque bloc caché (2 pour un trou, 1 par trou s'il y en a deux)
+  const per = count === 1 ? 2 : 1
+  for (const i of gaps) {
+    const swaps = shuffled(particleSwaps(sb.blocks[i]), rnd)
+    let added = 0
+    for (const sw of swaps) {
+      if (added >= per || taken.has(bare(sw.jp))) continue
+      taken.add(bare(sw.jp))
+      decoys.push({ ...sw, key: `xp${decoys.length}`, ok: false })
+      added++
+    }
+  }
+  const want = Math.max(count + 1, decoys.length)
   const others = pool.filter((b) => !taken.has(bare(b.jp)) && bare(b.jp).length >= 2)
   for (let t = 0; decoys.length < want && others.length && t < 40; t++) {
     const b = others[Math.floor(rnd() * others.length)]

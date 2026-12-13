@@ -21,6 +21,10 @@ export interface Item {
   order: number
   note?: string
   alt?: string[]
+  /** v1.32 : le point clé de la phrase (particule, comparatif, citation…), affiché au verso */
+  gram?: string
+  /** v1.32 : phrases ajoutées en priorité dans les nouvelles cartes (1 = N5, 2 = N4, 3 = N3) */
+  prio?: number
 }
 
 export interface CustomCard {
@@ -66,15 +70,22 @@ export const deckInfo = (id: string): DeckInfo | undefined => DECKS.find((d) => 
 export const isOptIn = (deckId: string): boolean => !!deckInfo(deckId)?.optIn
 
 interface RawWord { id: number; jp: string; kana: string; fr: string; pos: string; lvl: string; o: number; alt?: string[] }
-interface RawSentence { id: number; jp: string; kana: string; fr: string; lvl: string; theme: string }
+interface RawSentence { id: number; jp: string; kana: string; fr: string; lvl: string; theme: string; g?: string }
 interface RawVideo { id: string; jp: string; kana: string; fr: string }
+
+/** v1.32 : les phrases à partir du n° 309 passent avant les nouveaux mots (N5, puis N4, puis N3). */
+export const FIRST_V132 = 309
+const PRIO: Record<string, number> = { N5: 1, N4: 2, N3: 3 }
 
 // Les phrases sont réparties parmi les mots (N5 avec N5, N4 avec N4) pour varier les séances.
 const SENT_RANGE: Record<string, [number, number]> = { N5: [0, 677], N4: [677, 638] }
 const sentByLvl: Record<string, number> = {}
-;(sentencesJson as RawSentence[]).forEach((s) => (sentByLvl[s.lvl] = (sentByLvl[s.lvl] ?? 0) + 1))
+;(sentencesJson as RawSentence[]).forEach((s) => { if (s.id < FIRST_V132) sentByLvl[s.lvl] = (sentByLvl[s.lvl] ?? 0) + 1 })
 const sentSeen: Record<string, number> = {}
+let v132Seen = 0
 const sentenceOrder = (s: RawSentence): number => {
+  // v1.32 : les nouvelles phrases ont leur propre plage (les anciennes gardent leur place)
+  if (s.id >= FIRST_V132) return 5000 + (PRIO[s.lvl] ?? 3) * 1000 + v132Seen++
   const [base, size] = SENT_RANGE[s.lvl] ?? [1315, 685]
   const k = (sentSeen[s.lvl] = (sentSeen[s.lvl] ?? -1) + 1)
   return base + ((k + 0.5) / sentByLvl[s.lvl]) * size
@@ -105,7 +116,9 @@ const BASE_ITEMS: Item[] = [
     lvl: s.lvl as Level,
     deck: 'phrases',
     order: sentenceOrder(s),
-    note: s.theme
+    note: s.theme,
+    ...(s.g ? { gram: s.g } : {}),
+    ...(s.id >= FIRST_V132 ? { prio: PRIO[s.lvl] ?? 3 } : {})
   }))
 ]
 
