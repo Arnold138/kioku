@@ -303,7 +303,21 @@ export function Settings() {
       <div>
         <div className="section-title" style={{ marginTop: 0 }}>Objectifs</div>
         <div className="list">
-          <Row title="Nouvelles cartes / jour" sub="Mots et phrases découverts chaque jour"><Stepper value={s.newPerDay} min={0} max={60} step={5} onChange={(v) => updateSettings({ newPerDay: v })} /></Row>
+          <Row title="Nouvelles cartes / jour" sub="Mots et phrases découverts chaque jour"><Stepper value={s.newPerDay} min={0} max={100} step={5} onChange={(v) => updateSettings({ newPerDay: v })} /></Row>
+          <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+            <div>
+              <div style={{ fontWeight: 600 }}>Nouvelles cartes dans la séance</div>
+              <div className="muted small">Mélangées aux révisions dès le début</div>
+            </div>
+            <Segmented value={String(s.newEvery ?? 3)} onChange={(v) => updateSettings({ newEvery: Number(v) })} options={[['2', '1 sur 2'], ['3', '1 sur 3'], ['5', '1 sur 5']]} />
+          </div>
+          <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+            <div>
+              <div style={{ fontWeight: 600 }}>Nouvelles phrases par manche</div>
+              <div className="muted small">Le reste des nouvelles cartes, ce sont des mots</div>
+            </div>
+            <Segmented value={String(s.newSentPerRound ?? 2)} onChange={(v) => updateSettings({ newSentPerRound: Number(v) })} options={[['1', '1'], ['2', '2']]} />
+          </div>
           <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
             <div>
               <div style={{ fontWeight: 600 }}>Révisions max / jour</div>

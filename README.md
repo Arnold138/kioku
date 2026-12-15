@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.33 — Des nouvelles cartes à chaque séance, vocabulaire N3 complet
+
+- **Le problème** : avec beaucoup de cartes en retard (plus de 300), l'app ne glissait qu'**une nouvelle carte toutes les 14 révisions**. Résultat : 3 ou 4 nouvelles par jour, et les nouvelles phrases n'arrivaient presque jamais.
+- **Une nouvelle carte sur 3**, dès le début de la séance : 2 révisions, 1 nouvelle, 2 révisions, 1 nouvelle… Réglable dans **Réglages → Objectifs → Nouvelles cartes dans la séance** (1 sur 2, 1 sur 3, 1 sur 5).
+- **Nouvelles phrases par manche** : **1 ou 2** (2 par défaut), le reste des nouvelles cartes, ce sont des mots. Les phrases prioritaires de la 1.32 (N5, puis N4, puis N3) passent toujours en premier.
+- **30 nouvelles cartes par jour** au lieu de 15 (réglable jusqu'à 100). Changé une seule fois : si tu remets une autre valeur, elle reste.
+- **Vocabulaire N3 complet** : **1 292 mots N3** en plus (liste JLPT ouverte, traduite en français), avec la voix de Kurono et la traduction lue. Ils arrivent **après tes mots N4**, les plus courants d'abord. Ton N5 et ton N4 étaient déjà complets.
+- L'accueil affiche maintenant « nouvelles cartes (mots + phrases) » au lieu de « nouveaux mots ».
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), deux réglages optionnels en plus, les anciens mots gardent leur numéro. Copie `kioku:backup:avant-v1.33` à la première ouverture.
+
 ## Nouveautés de la version 1.32 — 300 phrases naturelles, focus particules
 
 - **300 nouvelles phrases** : **100 en N5, 100 en N4, 100 en N3**, écrites comme un Japonais parle vraiment (le ton des vidéos de Ken et Shun), pas comme un manuel.

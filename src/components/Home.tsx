@@ -208,7 +208,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
                   <div className="rev-mini tnum">
                     {reviewN > 0 && <>{reviewN} à revoir</>}
                     {reviewN > 0 && due.fresh > 0 && ' · '}
-                    {due.fresh > 0 && <>{due.fresh} nouveau{due.fresh > 1 ? 'x' : ''} mot{due.fresh > 1 ? 's' : ''}</>}
+                    {due.fresh > 0 && <>{due.fresh} nouvelle{due.fresh > 1 ? 's' : ''} carte{due.fresh > 1 ? 's' : ''} (mots + phrases)</>}
                   </div>
                 </>
               ) : (
