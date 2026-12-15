@@ -13,6 +13,7 @@ import { RoundMemory } from './RoundMemory'
 import { contextFor } from '../lib/context'
 import { blocksFor, useBlocksReady } from '../lib/blocks'
 import { GapCard, type GapResult as BlockResult } from './GapCard'
+import { OrderCard, WriteCard } from './ExoCards'
 import { TapSentence } from './TapSentence'
 import { ALL } from '../lib/queue'
 import { LEECH_AT } from '../lib/insights'
@@ -347,7 +348,9 @@ export function Study() {
   const blockOn = useRef(false)
   blockOn.current = !!sb
   // v1.21 : 1 phrase sur 3 (déjà vue) se dit de mémoire au lieu des trous
-  const sayOn = !!sb && !!item && isSayCard(item.id, state.cards[cardKey ?? '']?.r ?? 0)
+  // v1.34 : en mode Exercice, pas de carte « Dis-la de mémoire » (c'est l'exercice choisi qui compte)
+  const exo = s?.filter.exo
+  const sayOn = !exo && !!sb && !!item && isSayCard(item.id, state.cards[cardKey ?? '']?.r ?? 0)
   const sayRef = useRef(false)
   sayRef.current = sayOn
   const noRo = romajiHidden(cardKey ? state.cards[cardKey] : undefined)
@@ -584,7 +587,7 @@ export function Study() {
   const stageLabel = s.practice ? 'Entraînement' : isNew ? 'Nouvelle' : card!.s === 'review' ? 'Révision' : 'En cours'
   const posName = item.kind === 'word' ? POS_LABEL[item.pos] ?? item.pos : 'Phrase'
   const eyebrow = sayOn ? 'Dis-la de mémoire'
-    : sb ? (s.revealed ? `Phrase · ${item.lvl}` : 'Phrase à trous')
+    : sb ? (s.revealed ? `Phrase · ${item.lvl}` : exo === 'order' ? 'Exercice · Blocs' : exo === 'write' ? 'Exercice · Écrire' : exo ? 'Exercice · Trous' : 'Phrase à trous')
     : s.revealed ? `${posName} · ${item.lvl}`
     : parsed!.dir === 'p' ? `Dis-le en japonais${item.kind === 'word' ? ' · ' + posName : ''}`
     : `${item.kind === 'sentence' ? 'Phrase' : 'Mot'} · ${stageLabel}`
@@ -657,7 +660,10 @@ export function Study() {
               </>
             ) : sb ? (
               <>
-                {!s.revealed ? <GapCard key={cardKey} it={item} sb={sb} noRo={noRo} seed={(state.cards[cardKey!]?.r ?? 0) + hashId(item.id)} onDone={(r) => { setBlockRes(r); reveal() }} /> : <div className="face front" />}
+                {s.revealed ? <div className="face front" />
+                  : exo === 'order' ? <OrderCard key={cardKey} it={item} sb={sb} noRo={noRo} seed={(state.cards[cardKey!]?.r ?? 0) + hashId(item.id)} onDone={(r) => { setBlockRes(r); reveal() }} />
+                  : exo === 'write' ? <WriteCard key={cardKey} it={item} onDone={(r) => { setBlockRes(r); reveal() }} />
+                  : <GapCard key={cardKey} it={item} sb={sb} noRo={noRo} seed={(state.cards[cardKey!]?.r ?? 0) + hashId(item.id)} onDone={(r) => { setBlockRes(r); reveal() }} />}
                 <Back it={item} dir="r" typed={null} tr={null} banner={blockRes} noRo={noRo} extras={<Extras it={item} cardKey={`${item.id}:r`} ctx={ctx} lapses={lapses} />} />
               </>
             ) : (

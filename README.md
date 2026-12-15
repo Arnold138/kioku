@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.34 — Mode Exercice : construire des phrases justes
+
+- Au départ d'une séance, une **3ᵉ tuile : Exercice** (crayon orange), à côté de Normal et En boucle.
+- Tu choisis l'exercice à chaque fois, du plus simple au plus dur :
+  - **Trous** : 1 ou 2 blocs manquants, avec des pièges sur les particules.
+  - **Blocs** : toute la phrase est en morceaux mélangés (plus 1 ou 2 pièges de particule), tu les remets **dans l'ordre**.
+  - **Écrire** : tu écris toute la phrase, en **kana, kanji ou rōmaji**. « wa » ou « ha » pour は, « e » ou « he » pour へ. **Une petite faute de frappe passe**, mais **jamais une mauvaise particule** : l'app te dit laquelle (« vérifie la particule に »). Deux essais, et un **Indice** (le début de la phrase) si besoin.
+- **Points en plus** : Blocs ×1,5, Écrire ×2.
+- **Ça compte dans tes révisions** : une phrase réussie avance dans son planning, comme en mode Normal (Écrire du premier coup = Facile, petite faute = Bien, au 2ᵉ essai = Difficile).
+- **Les phrases du voyage d'abord** (hôtel, gare, chemin, restaurant, courses), puis celles **pour parler avec les gens**, puis le reste. Tes phrases du jour, plus **10 nouvelles phrases** à chaque fois.
+- **100 nouvelles phrases** : 70 pour le voyage (check-in, wifi, consigne, onsen, quai, correspondance, taxi, commander, allergie, payer séparément, détaxe…) et 30 pour discuter (d'où tu viens, depuis quand tu apprends, ton travail, échanger LINE, te faire corriger…). Avec le point clé 💡, la voix de Kurono et la traduction lue.
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), rien de nouveau dans la sauvegarde. Copie `kioku:backup:avant-v1.34` à la première ouverture.
+
 ## Nouveautés de la version 1.33 — Des nouvelles cartes à chaque séance, vocabulaire N3 complet
 
 - **Le problème** : avec beaucoup de cartes en retard (plus de 300), l'app ne glissait qu'**une nouvelle carte toutes les 14 révisions**. Résultat : 3 ou 4 nouvelles par jour, et les nouvelles phrases n'arrivaient presque jamais.

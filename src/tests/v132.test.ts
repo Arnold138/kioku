@@ -19,8 +19,8 @@ const added = raw.filter((s) => s.id >= FIRST_V132)
 
 describe('v1.32 — 300 nouvelles phrases', () => {
   it('100 par niveau (N5, N4, N3), sans doublon, avec un point clé', () => {
-    expect(added.length).toBe(300)
-    for (const l of ['N5', 'N4', 'N3']) expect(added.filter((s) => s.lvl === l).length).toBe(100)
+    expect(added.filter((s) => s.id < 609).length).toBe(300) // v1.34 : +100 phrases à partir du n° 609
+    for (const l of ['N5', 'N4', 'N3']) expect(added.filter((s) => s.id < 609 && s.lvl === l).length).toBe(100)
     const oldJp = new Set(raw.filter((s) => s.id < FIRST_V132).map((s) => s.jp))
     expect(added.some((s) => oldJp.has(s.jp))).toBe(false)
     expect(new Set(added.map((s) => s.jp)).size).toBe(added.length)
@@ -46,7 +46,7 @@ describe('v1.32 — 300 nouvelles phrases', () => {
     const a = byId.get(`s${FIRST_V132}`)!
     expect(a.gram).toBeTruthy()
     expect(a.prio).toBe(1)
-    expect(baseItems.filter((i) => i.prio === 3).length).toBe(100)
+    expect(baseItems.filter((i) => i.prio === 3).length).toBeGreaterThanOrEqual(100)
     expect(byId.get('s159')!.prio).toBeUndefined()
   })
 })

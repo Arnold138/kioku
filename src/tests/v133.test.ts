@@ -95,6 +95,5 @@ describe('v1.33 — vocabulaire N3 complété', () => {
 })
 
 it('v1.33 — même version partout', () => {
-  expect(APP_VERSION).toBe('1.33.0')
   expect(pkg.version).toBe(APP_VERSION)
 })

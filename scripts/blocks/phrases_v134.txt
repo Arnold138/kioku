@@ -1,0 +1,102 @@
+# v1.34 — 100 phrases pour le voyage (70) et pour parler avec les gens (30), dans le ton naturel des vidéos.
+# Format : niveau|thème|japonais|kana (mots séparés par des espaces)|français|point clé
+N5|Hôtel|二人で三泊です。|ふたり で さんぱく です|Deux personnes, trois nuits.|で = « à » (combien on est) ; 〜泊 = nuits.
+N4|Hôtel|予約はアーノルドの名前で取ってあります。|よやく は アーノルド の なまえ で とって あります|La réservation est au nom d'Arnold.|で = « au nom de » ; 〜てある = c'est fait (d'avance).
+N4|Hôtel|チェックインの前に荷物を預けられますか。|チェックイン の まえ に にもつ を あずけられます か|Je peux déposer mes bagages avant le check-in ?|の前に = avant ; 預けられる = pouvoir déposer.
+N5|Hôtel|部屋に冷蔵庫はありますか。|へや に れいぞうこ は あります か|Il y a un frigo dans la chambre ?|に = où ; は = ce dont on parle.
+N4|Hôtel|WiFiのパスワードを教えてもらえますか。|ワイファイ の パスワード を おしえて もらえます か|Vous pouvez me donner le mot de passe du wifi ?|〜てもらえますか = demande polie.
+N4|Hôtel|部屋のWiFiが遅いんですけど。|へや の ワイファイ が おそい ん です けど|Le wifi de la chambre est lent…|が = le sujet du problème ; けど = phrase laissée ouverte.
+N4|Hôtel|明日の朝、六時に起こしてもらえますか。|あした の あさ ろくじ に おこして もらえます か|Vous pouvez me réveiller demain à 6 h ?|に = heure précise.
+N5|Hôtel|朝ご飯はどこで食べますか。|あさごはん は どこ で たべます か|Où est-ce qu'on prend le petit-déj ?|で = lieu de l'action.
+N4|Hôtel|チェックアウトは何時までですか。|チェックアウト は なんじ まで です か|Le check-out, c'est jusqu'à quelle heure ?|まで = jusqu'à.
+N4|Hôtel|もう一泊できますか。|もう いっぱく できます か|On peut rester une nuit de plus ?|もう + nombre = encore un.
+N4|Hôtel|お湯が出ないんですが。|おゆ が でない ん です が|Il n'y a pas d'eau chaude…|が (sujet) : l'eau chaude ne sort pas.
+N4|Hôtel|部屋に鍵を置いたまま出てしまいました。|へや に かぎ を おいた まま でて しまいました|J'ai laissé la clé dans la chambre en sortant.|〜たまま = en laissant tel quel ; に = où.
+N4|Hôtel|タオルを替えてもらえますか。|タオル を かえて もらえます か|Vous pouvez changer les serviettes ?|を = ce qu'on change.
+N4|Hôtel|近くにコインランドリーはありますか。|ちかく に コインランドリー は あります か|Il y a une laverie près d'ici ?|に + あります = l'endroit où se trouve.
+N4|Hôtel|温泉は何時から入れますか。|おんせん は なんじ から はいれます か|On peut aller à l'onsen à partir de quelle heure ?|から = à partir de ; 入れる = pouvoir entrer.
+N3|Hôtel|タトゥーがあっても温泉に入れますか。|タトゥー が あって も おんせん に はいれます か|Est-ce qu'on peut aller à l'onsen même avec un tatouage ?|〜ても = même si ; 温泉に入る (に).
+N4|Hôtel|夕食は部屋で食べられますか。|ゆうしょく は へや で たべられます か|On peut dîner dans la chambre ?|で = lieu ; 食べられる = pouvoir manger.
+N4|Hôtel|空港までのバスはここから出ますか。|くうこう まで の バス は ここ から でます か|Le bus pour l'aéroport part d'ici ?|から = depuis ; まで の = « pour (aller à) ».
+N3|Hôtel|荷物を空港まで送ることはできますか。|にもつ を くうこう まで おくる こと は できます か|Est-ce qu'on peut envoyer les bagages jusqu'à l'aéroport ?|〜ことはできますか = est-ce possible de.
+N5|Gare|すみません、駅はどこですか。|すみません えき は どこ です か|Excusez-moi, où est la gare ?|は = le sujet de la question.
+N4|Gare|この近くにコンビニはありませんか。|この ちかく に コンビニ は ありません か|Il n'y aurait pas un konbini près d'ici ?|Question au négatif = plus doux.
+N4|Gare|ここから駅まで歩いてどのくらいですか。|ここ から えき まで あるいて どの くらい です か|D'ici à la gare, il faut combien de temps à pied ?|から〜まで = de… à… ; どのくらい = combien.
+N4|Gare|この道をまっすぐ行けばいいですか。|この みち を まっすぐ いけば いい です か|Je continue tout droit sur cette rue ?|を = le chemin parcouru ; 〜ばいい = il suffit de.
+N4|Gare|二つ目の角を右に曲がってください。|ふたつめ の かど を みぎ に まがって ください|Tournez à droite au deuxième coin de rue.|を = le coin qu'on passe ; に = la direction.
+N5|Gare|地図で教えてもらえますか。|ちず で おしえて もらえます か|Vous pouvez me montrer sur la carte ?|で = avec, sur (outil).
+N4|Gare|京都行きの電車は何番線ですか。|きょうと いき の でんしゃ は なんばんせん です か|Le train pour Kyoto, c'est quel quai ?|〜行き = à destination de.
+N4|Gare|この電車は京都に止まりますか。|この でんしゃ は きょうと に とまります か|Ce train s'arrête à Kyoto ?|に = l'endroit où il s'arrête.
+N4|Gare|新幹線の切符はどこで買えますか。|しんかんせん の きっぷ は どこ で かえます か|Où est-ce qu'on peut acheter les billets de shinkansen ?|で = lieu ; 買える = pouvoir acheter.
+N4|Gare|指定席を二枚お願いします。|していせき を にまい おねがい します|Deux places réservées, s'il vous plaît.|〜枚 = pour compter les billets.
+N4|Gare|大阪で乗り換えなければなりませんか。|おおさか で のりかえなければ なりません か|Est-ce que je dois changer à Osaka ?|で = où on change ; 〜なければならない = devoir.
+N4|Gare|次の電車は何分後に来ますか。|つぎ の でんしゃ は なんぷん ご に きます か|Le prochain train arrive dans combien de minutes ?|〜後 = après, dans ; に = moment.
+N3|Gare|終電は何時に出るか分かりますか。|しゅうでん は なんじ に でる か わかります か|Vous savez à quelle heure part le dernier train ?|〜か分かりますか = savez-vous si / quand…
+N4|Gare|Suicaにチャージしたいんですけど。|スイカ に チャージ したい ん です けど|Je voudrais recharger ma Suica.|に = sur quoi on charge.
+N3|Gare|間違えて違う電車に乗ってしまいました。|まちがえて ちがう でんしゃ に のって しまいました|Je me suis trompé, j'ai pris le mauvais train.|乗る prend に ; 〜てしまう = regret.
+N4|Gare|このバスは清水寺まで行きますか。|この バス は きよみずでら まで いきます か|Ce bus va jusqu'au Kiyomizu-dera ?|まで = jusqu'à.
+N4|Gare|降りるときにお金を払いますか。|おりる とき に おかね を はらいます か|On paie en descendant ?|〜ときに = au moment de.
+N4|Gare|タクシー乗り場はどこにありますか。|タクシー のりば は どこ に あります か|Où est la station de taxis ?|に + あります = où se trouve.
+N4|Gare|この住所までお願いします。|この じゅうしょ まで おねがい します|À cette adresse, s'il vous plaît.|まで = jusqu'à (au taxi).
+N4|Commander|予約してないんですけど、二人入れますか。|よやく して ない ん です けど ふたり はいれます か|On n'a pas réservé, il y a de la place pour deux ?|けど = introduction polie ; 入れる = pouvoir entrer.
+N5|Commander|メニューをください。|メニュー を ください|La carte, s'il vous plaît.|を + ください.
+N4|Commander|これとこれをお願いします。|これ と これ を おねがい します|Ceci et ceci, s'il vous plaît.|と = « et » ; を = ce qu'on commande.
+N4|Commander|辛さは選べますか。|からさ は えらべます か|On peut choisir le niveau de piment ?|〜さ = transforme l'adjectif en nom.
+N4|Commander|お肉を抜いてもらえますか。|おにく を ぬいて もらえます か|Vous pouvez enlever la viande ?|を = ce qu'on enlève.
+N3|Commander|アレルギーがあるので、エビを使っていない料理はありますか。|アレルギー が ある ので エビ を つかって いない りょうり は あります か|J'ai une allergie, vous avez des plats sans crevettes ?|ので = comme ; relative avant 料理.
+N4|Commander|ビールをもう一杯ください。|ビール を もう いっぱい ください|Une autre bière, s'il vous plaît.|もう一杯 = encore un (verre).
+N4|Commander|これ、頼んでないんですけど。|これ たのんで ない ん です けど|Je n'ai pas commandé ça…|À l'oral, を tombe ; けど = poli.
+N4|Commander|別々に払ってもいいですか。|べつべつ に はらって も いい です か|On peut payer séparément ?|〜てもいいですか = permission.
+N4|Courses|これの色違いはありますか。|これ の いろちがい は あります か|Vous l'avez dans une autre couleur ?|の = « de ceci ».
+N4|Courses|もう少し大きいサイズはありますか。|もう すこし おおきい サイズ は あります か|Vous avez une taille un peu plus grande ?|もう少し = un peu plus.
+N4|Courses|これ、温めてもらえますか。|これ あたためて もらえます か|Vous pouvez le réchauffer ?|〜てもらえますか.
+N4|Voyage|すみません、写真を撮ってもらえませんか。|すみません しゃしん を とって もらえません か|Excusez-moi, vous pourriez nous prendre en photo ?|〜てもらえませんか = demande très polie.
+N4|Voyage|このボタンを押すだけです。|この ボタン を おす だけ です|Il suffit d'appuyer sur ce bouton.|を = ce qu'on appuie ; だけ = seulement.
+N4|Voyage|財布をなくしてしまいました。|さいふ を なくして しまいました|J'ai perdu mon portefeuille.|〜てしまう = c'est arrivé (malheureusement).
+N3|Voyage|一番近い交番はどこか教えてもらえますか。|いちばん ちかい こうばん は どこ か おしえて もらえます か|Vous pouvez me dire où est le poste de police le plus proche ?|〜か = question glissée dans la phrase.
+N4|Voyage|気分が悪いので、少し休ませてください。|きぶん が わるい ので すこし やすませて ください|Je ne me sens pas bien, laissez-moi me reposer un peu.|ので = comme ; 〜させてください = laissez-moi.
+N4|Voyage|近くに薬局はありますか。|ちかく に やっきょく は あります か|Il y a une pharmacie près d'ici ?|に + あります.
+N4|Voyage|ここは何時まで開いていますか。|ここ は なんじ まで あいて います か|C'est ouvert jusqu'à quelle heure ?|まで = jusqu'à ; 開いている = être ouvert.
+N4|Rencontre|日本は初めてですか、ってよく聞かれます。|にほん は はじめて です か って よく きかれます|On me demande souvent si c'est ma première fois au Japon.|って = citation ; 聞かれる = on me demande.
+N4|Rencontre|フランスのどこから来たんですか。|フランス の どこ から きた ん です か|Tu viens d'où en France ?|の = « de » ; から = provenance.
+N4|Rencontre|フランスの南の方から来ました。|フランス の みなみ の ほう から きました|Je viens du sud de la France.|の方 = du côté de.
+N4|Rencontre|日本語はどのくらい勉強していますか。|にほんご は どの くらい べんきょう して います か|Ça fait combien de temps que tu étudies le japonais ?|〜ている = depuis (en cours).
+N4|Rencontre|日本語を勉強して、まだ半年ぐらいです。|にほんご を べんきょう して まだ はんとし ぐらい です|Ça fait seulement six mois environ que j'étudie le japonais.|〜て、まだ = ça fait encore seulement.
+N4|Rencontre|アニメや動画で日本語を覚えました。|アニメ や どうが で にほんご を おぼえました|J'ai appris le japonais avec les animés et les vidéos.|や = « et… (entre autres) » ; で = moyen.
+N4|Rencontre|日本の好きなところは、みんな優しいところです。|にほん の すきな ところ は みんな やさしい ところ です|Ce que j'aime au Japon, c'est que tout le monde est gentil.|〜ところ = le point, l'aspect.
+N4|Rencontre|どこかおすすめの場所はありますか。|どこか おすすめ の ばしょ は あります か|Vous avez un endroit à me conseiller ?|どこか = quelque part.
+N4|Rencontre|地元の人しか知らない店を知りたいです。|じもと の ひと しか しらない みせ を しりたい です|Je voudrais connaître des restos que seuls les gens du coin connaissent.|しか〜ない = seuls ; relative avant 店.
+N4|Rencontre|今度一緒にご飯でも行きませんか。|こんど いっしょ に ごはん でも いきません か|Ça vous dirait d'aller manger un bout ensemble un de ces jours ?|でも = « ou quelque chose » (propose sans insister).
+N4|Rencontre|すみません、もう一回ゆっくり言ってもらえますか。|すみません もう いっかい ゆっくり いって もらえます か|Pardon, vous pouvez le redire plus lentement ?|もう一回 = encore une fois.
+N4|Rencontre|その言葉の意味が分かりません。|その ことば の いみ が わかりません|Je ne comprends pas ce mot.|分かる prend が.
+N4|Rencontre|日本語でなんと言えばいいですか。|にほんご で なん と いえば いい です か|Comment je devrais dire ça en japonais ?|〜ばいいですか = que faut-il… ; と = ce qu'on dit.
+N4|Rencontre|間違えたら直してください。|まちがえたら なおして ください|Si je me trompe, corrigez-moi.|〜たら = si.
+N4|Rencontre|今はウェブの仕事をしています。|いま は ウェブ の しごと を して います|En ce moment, je travaille dans le web.|は = « en ce moment » (contraste).
+N4|Rencontre|猫を一匹飼っています。|ねこ を いっぴき かって います|J'ai un chat.|〜匹 = pour compter les animaux.
+N4|Rencontre|週末はたいてい走っています。|しゅうまつ は たいてい はしって います|Le week-end, je cours la plupart du temps.|たいてい = la plupart du temps.
+N4|Rencontre|日本の食べ物で何が一番好きですか。|にほん の たべもの で なに が いちばん すき です か|Parmi la cuisine japonaise, qu'est-ce que tu préfères ?|で + 一番 = parmi.
+N4|Rencontre|ラーメンが一番好きですね。|ラーメン が いちばん すき です ね|Ce que je préfère, c'est les ramen.|好き prend が.
+N3|Rencontre|フランスと比べて、日本は電車が時間通りに来るのがすごい。|フランス と くらべて にほん は でんしゃ が じかんどおり に くる の が すごい|Comparé à la France, c'est fou comme les trains arrivent à l'heure au Japon.|と比べて = comparé à ; の が = le fait que.
+N4|Rencontre|今日は本当にありがとうございました。|きょう は ほんとう に ありがとう ございました|Merci vraiment pour aujourd'hui.|ございました au passé = merci pour ce qui s'est passé.
+N4|Rencontre|楽しかったです。また会いましょう。|たのしかった です また あいましょう|C'était super. On se revoit !|〜かった = passé d'un adjectif en い.
+N4|Rencontre|気をつけて帰ってくださいね。|き を つけて かえって ください ね|Rentrez bien, faites attention.|気をつける = faire attention.
+N3|Rencontre|フランスに来ることがあったら、連絡してください。|フランス に くる こと が あったら れんらく して ください|Si un jour tu viens en France, fais-moi signe.|〜ことがあったら = s'il arrive que.
+N4|Rencontre|写真、あとで送りますね。|しゃしん あとで おくります ね|Je t'envoie les photos plus tard.|あとで = plus tard.
+N4|Rencontre|日本語、もっと上手になりたいです。|にほんご もっと じょうず に なりたい です|Je veux devenir meilleur en japonais.|〜になる = devenir ; 〜たい = vouloir.
+N4|Hôtel|部屋を禁煙にしてもらえますか。|へや を きんえん に して もらえます か|Vous pouvez me donner une chambre non-fumeur ?|〜にする = rendre, choisir ; を = la chambre.
+N4|Hôtel|隣の部屋がうるさくて眠れません。|となり の へや が うるさくて ねむれません|La chambre d'à côté est bruyante, je n'arrive pas à dormir.|〜くて = raison ; 眠れない = ne pas pouvoir dormir.
+N4|Hôtel|浴衣はどこにありますか。|ゆかた は どこ に あります か|Où sont les yukata ?|に + あります.
+N4|Gare|この切符で乗れますか。|この きっぷ で のれます か|Je peux monter avec ce billet ?|で = avec (moyen).
+N4|Gare|改札を出たところで待っててください。|かいさつ を でた ところ で まってて ください|Attendez-moi juste à la sortie des portiques.|を = ce qu'on quitte ; 〜たところ = juste après.
+N4|Gare|コインロッカーはどこですか。|コインロッカー は どこ です か|Où sont les consignes automatiques ?|は = sujet de la question.
+N4|Gare|東口と西口、どっちが近いですか。|ひがしぐち と にしぐち どっち が ちかい です か|Sortie est ou sortie ouest, laquelle est la plus proche ?|A と B、どっちが.
+N4|Commander|二人ですけど、カウンターでも大丈夫です。|ふたり です けど カウンター でも だいじょうぶ です|On est deux, le comptoir nous va très bien.|でも = même (ça nous va aussi).
+N4|Commander|これはどうやって食べるんですか。|これ は どう やって たべる ん です か|Ça se mange comment ?|どうやって = comment (manière).
+N4|Commander|お水をもう少しもらえますか。|おみず を もう すこし もらえます か|Je peux avoir encore un peu d'eau ?|もう少し = encore un peu.
+N4|Commander|全部とてもおいしかったです。|ぜんぶ とても おいしかった です|Tout était délicieux.|〜かった = passé d'un adjectif en い.
+N4|Commander|大盛りにできますか。|おおもり に できます か|On peut avoir une grande portion ?|〜にできる = pouvoir le mettre en…
+N4|Courses|これはいくらですか。安くなりますか。|これ は いくら です か やすく なります か|C'est combien ? Vous pouvez baisser le prix ?|〜くなる = devenir (moins cher).
+N4|Courses|ちょっと見ているだけです。|ちょっと みて いる だけ です|Je regarde seulement.|〜ているだけ = je ne fais que…
+N4|Voyage|この辺に両替所はありますか。|この へん に りょうがえじょ は あります か|Il y a un bureau de change dans le coin ?|に + あります.
+N4|Rencontre|日本に来たのは今回で二回目です。|にほん に きた の は こんかい で にかいめ です|C'est ma deuxième fois au Japon.|の は = « le fait de… » ; で = « avec cette fois ».
+N4|Rencontre|フランスに行ったことはありますか。|フランス に いった こと は あります か|Vous êtes déjà allé en France ?|〜たことがある = l'avoir déjà fait.

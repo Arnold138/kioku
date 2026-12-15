@@ -1,3 +1,4 @@
+import { exoOrder } from './exercise'
 import { isOptIn, type Item } from './deck'
 import type { AppState } from './state'
 import { dayTotal } from './state'
@@ -26,8 +27,11 @@ export interface Filter {
   keys?: string[] // séance d'entraînement sur ces cartes précises (id de carte), dans cet ordre (ex. points faibles)
   /** v1.29 : séance normale avec seulement les mots ou seulement les phrases (absent = tout) */
   kind?: StudyKind
+  /** v1.34 : mode Exercice (phrases seulement) : trous, blocs à remettre dans l'ordre, ou écrire */
+  exo?: ExoKind
 }
 export type StudyKind = 'words' | 'sentences'
+export type ExoKind = 'gap' | 'order' | 'write'
 export const ALL: Filter = { deck: 'all', pos: 'all' }
 
 export const POS_GROUPS: Array<{ id: PosGroup; label: string }> = [
@@ -411,4 +415,14 @@ export function withUnlimitedReviews(state: AppState, now: number): AppState {
   if (state.ach[UNLIMITED_KEY]) return state
   const settings = state.settings.reviewsPerDay > 0 ? { ...state.settings, reviewsPerDay: 0, _t: Math.max(now, state.settings._t + 1) } : state.settings
   return { ...state, settings, ach: { ...state.ach, [UNLIMITED_KEY]: 1 } }
+}
+
+/** v1.34 — File du mode Exercice : les phrases dues et des nouvelles phrases (10 de plus que la limite du jour),
+ * les phrases du voyage d'abord, puis celles pour parler avec les gens, puis le reste. */
+export const EXO_EXTRA_NEW = 10
+export function exerciseQueue(state: AppState, items: Item[], now: number, exo: ExoKind = 'gap'): string[] {
+  const q = buildQueue(state, items, { ...ALL, kind: 'sentences', exo }, now, EXO_EXTRA_NEW)
+  const byId = new Map(items.map((i) => [i.id, i]))
+  const keys = [...q.learning, ...q.review, ...q.fresh].filter((k) => byId.get(k.slice(0, k.lastIndexOf(':')))?.kind === 'sentence')
+  return exoOrder(keys, (id) => byId.get(id), (k) => !state.cards[k] || state.cards[k].s === 'new')
 }
