@@ -121,7 +121,7 @@ describe('xp, série, file du jour', () => {
     const s = emptyState()
     const { items } = buildCatalog({})
     const q = buildQueue(s, items, ALL, Date.now())
-    expect(q.fresh.length).toBe(15)
+    expect(q.fresh.length).toBe(30) // v1.33 : 30 nouvelles cartes par jour par défaut (15 avant)
     expect(q.review.length).toBe(0)
     expect(q.fresh.every((id) => id.endsWith(':r'))).toBe(true)
   })

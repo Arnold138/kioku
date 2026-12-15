@@ -155,7 +155,10 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
     }
   }
   // v1.18 : nouvelles cartes : un mot, une phrase, un mot… ; les phrases tournent entre les thèmes
-  fresh.push(...withPriority(freshWords, freshSentences, newLeft).map((it) => `${it.id}:r`))
+  // v1.33 : par manche, `newSentPerRound` phrases nouvelles et des mots pour compléter (une nouvelle carte sur `newEvery`)
+  const every = Math.max(2, state.settings.newEvery ?? 3)
+  const perRound = Math.max(1, Math.round((state.settings.chunk || 10) / every))
+  fresh.push(...withPriority(freshWords, freshSentences, newLeft, state.settings.newSentPerRound ?? 2, perRound).map((it) => `${it.id}:r`))
   // Apprentissage : ce qui est dû d'abord
   learning.sort((a, b) => a[0] - b[0])
   // Quota quotidien de révisions (0 = illimité). Ne concerne ni l'apprentissage en cours, ni les séances libres.
@@ -269,20 +272,40 @@ export function rotateThemes(sentences: Item[]): Item[] {
 }
 
 /**
- * v1.32 — Nouvelles cartes du jour : d'abord les phrases prioritaires (N5, puis N4, puis N3, en tournant entre les thèmes),
- * jusqu'à ce qu'il n'y en ait plus ; ensuite le mélange habituel (un mot, une phrase…).
+ * v1.32 / v1.33 — Nouvelles cartes du jour.
+ * Les phrases : d'abord les phrases prioritaires (N5, puis N4, puis N3, en tournant entre les thèmes), puis les autres.
+ * Les mots : d'abord ceux tirés de tes vidéos (v1.14, ordre < 1), puis l'ordre habituel.
+ * Mélange par paquets d'une manche : des mots puis `perGroup` phrases, jusqu'à `group` cartes, et on recommence.
+ * Sans réglage (anciens appels) : un mot, une phrase, un mot… comme avant.
  */
-export function withPriority(words: Item[], sentences: Item[], n: number): Item[] {
-  // les mots tirés de tes vidéos (v1.14, ordre < 1) restent en tête, en alternance avec ces phrases
-  const urgent = words.filter((w) => w.order < 1)
-  const otherWords = words.filter((w) => w.order >= 1)
+export function withPriority(words: Item[], sentences: Item[], n: number, perGroup?: number, group?: number): Item[] {
   const first = sentences.filter((s) => s.prio)
   const rest = sentences.filter((s) => !s.prio)
   const levels = [...new Set(first.map((s) => s.prio!))].sort((a, b) => a - b)
   const ps = levels.flatMap((l) => rotateThemes(first.filter((s) => s.prio === l)))
-  if (!ps.length) return mixFresh(words, rotateThemes(rest), n)
-  const prio = mixFresh(urgent, ps, urgent.length + ps.length)
-  return [...prio.slice(0, n), ...mixFresh(otherWords, rotateThemes(rest), Math.max(0, n - prio.length))]
+  if (perGroup == null || group == null) {
+    // v1.32 : phrases prioritaires d'abord (en alternance avec les mots des vidéos), puis un mot, une phrase…
+    const urgent = words.filter((w) => w.order < 1)
+    const otherWords = words.filter((w) => w.order >= 1)
+    if (!ps.length) return mixFresh(words, rotateThemes(rest), n)
+    const prio = mixFresh(urgent, ps, urgent.length + ps.length)
+    return [...prio.slice(0, n), ...mixFresh(otherWords, rotateThemes(rest), Math.max(0, n - prio.length))]
+  }
+  const S = [...ps, ...rotateThemes(rest)]
+  const W = [...words.filter((w) => w.order < 1), ...words.filter((w) => w.order >= 1)]
+  const g = Math.max(1, group)
+  const k = Math.max(0, Math.min(g, perGroup))
+  const out: Item[] = []
+  let si = 0
+  let wi = 0
+  while (out.length < n && (si < S.length || wi < W.length)) {
+    for (let j = 0; j < g && out.length < n; j++) {
+      const wantSentence = j >= g - k // les mots d'abord, puis les phrases de la manche
+      if (wantSentence ? si < S.length : wi >= W.length) { if (si < S.length) out.push(S[si++]) }
+      else if (wi < W.length) out.push(W[wi++])
+    }
+  }
+  return out
 }
 
 /** Nouvelles cartes du jour : un mot, une phrase, un mot, une phrase… */
@@ -345,17 +368,17 @@ export function pickWarmup(state: AppState, items: Item[], n: number, now: numbe
   return [...due.map((d) => d[1]), ...fresh].slice(0, n)
 }
 
-/** Mélange : révisions d'abord, nouvelles cartes glissées régulièrement. */
-export function interleave(q: QueueBuild): string[] {
+/** Mélange : v1.33 — une nouvelle carte toutes les `every` cartes (3 = 2 révisions, 1 nouvelle), dès le début. */
+export function interleave(q: QueueBuild, every = 3): string[] {
   const out: string[] = [...q.learning]
   const news = [...q.fresh, ...q.freshProd, ...q.freshNat, ...(q.freshCloze ?? []), ...(q.freshForm ?? [])]
   const rev = [...q.review]
   if (!rev.length) return [...out, ...news]
-  const every = Math.max(2, Math.floor(rev.length / (news.length + 1)) + 1)
+  const step = Math.max(1, Math.round(every) - 1)
   let ni = 0
   rev.forEach((id, i) => {
     out.push(id)
-    if ((i + 1) % every === 0 && ni < news.length) out.push(news[ni++])
+    if ((i + 1) % step === 0 && ni < news.length) out.push(news[ni++])
   })
   while (ni < news.length) out.push(news[ni++])
   return out
@@ -373,6 +396,14 @@ export function countDue(state: AppState, items: Item[], f: Filter, now: number,
 }
 
 /** Repère de la mise à jour v1.18 dans `ach` : la limite de révisions par jour a été retirée une fois (choix d'Arnold). */
+/** v1.33 : 30 nouvelles cartes par jour au lieu de 15 (une seule fois ; on peut changer dans Réglages). */
+export const MORE_NEW_KEY = 'm:nouvelles33'
+export function withMoreNew(state: AppState, now: number): AppState {
+  if (state.ach[MORE_NEW_KEY]) return state
+  const settings = state.settings.newPerDay < 30 ? { ...state.settings, newPerDay: 30, _t: Math.max(now, state.settings._t + 1) } : state.settings
+  return { ...state, settings, ach: { ...state.ach, [MORE_NEW_KEY]: 1 } }
+}
+
 export const UNLIMITED_KEY = 'm:revisions18'
 
 /** v1.18 : toutes les révisions dues chaque jour (limite retirée une seule fois ; on peut la remettre dans Réglages). */

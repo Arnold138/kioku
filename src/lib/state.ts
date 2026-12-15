@@ -18,6 +18,10 @@ export interface Settings {
   typing: boolean
   /** Maximum de révisions (cartes déjà apprises) proposées par jour ; 0 = illimité. Ajouté en v1.3 — absent des anciennes sauvegardes. */
   reviewsPerDay: number
+  /** v1.33 : une carte nouvelle toutes les N cartes de la séance (3 = 2 révisions, 1 nouvelle) */
+  newEvery?: number
+  /** v1.33 : nouvelles phrases par manche (1 ou 2), le reste des nouvelles cartes = des mots */
+  newSentPerRound?: number
   /** Retire peu à peu l'aide à la lecture (rōmaji, puis kana) sur les cartes solides. Ajouté en v1.3. */
   fade: boolean
   /** Gestes : glisser la carte à droite = Bien, à gauche = Oublié. Ajouté en v1.3. */
@@ -73,7 +77,7 @@ export interface AppState {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  newPerDay: 15,
+  newPerDay: 30,
   prodPerDay: 8,
   goal: 20,
   reading: 'always',
@@ -97,6 +101,8 @@ export const DEFAULT_SETTINGS: Settings = {
   home: 'chambre',
   weather: 'auto',
   sentenceBlocks: true,
+  newEvery: 3,
+  newSentPerRound: 2,
   _t: 0
 }
 

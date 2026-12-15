@@ -113,7 +113,7 @@ describe('v1.32 — pièges sur les particules', () => {
 
 describe('v1.32 — compatibilité', () => {
   it('version identique partout', () => {
-    expect(APP_VERSION).toBe('1.32.0')
+    expect(pkg.version).toBe(APP_VERSION)
     expect(pkg.version).toBe(APP_VERSION)
   })
   it('une ancienne sauvegarde garde ses cartes et la synchro garde la carte la plus récente', () => {

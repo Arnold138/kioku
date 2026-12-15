@@ -78,8 +78,9 @@ describe('v1.18 — une carte ne revient qu\'une fois par jour', () => {
 
 describe('v1.18 — variété', () => {
   it('nouvelles cartes : un mot, une phrase, un mot… et les phrases tournent entre les thèmes', () => {
+    // v1.33 : réglé ici sur 1 phrase par paquet de 2 (un mot, une phrase) ; le réglage par défaut est testé dans v133
     // v1.32 : les phrases prioritaires passent d'abord (testé dans v132) ; ici, le mélange habituel qui vient après
-    const q = buildQueue({ ...emptyState(), settings: { ...DEFAULT_SETTINGS, newPerDay: 12 } }, baseItems.filter((i) => !i.prio), ALL, NOW)
+    const q = buildQueue({ ...emptyState(), settings: { ...DEFAULT_SETTINGS, newPerDay: 12, newEvery: 5, newSentPerRound: 1 } }, baseItems.filter((i) => !i.prio), ALL, NOW)
     const kinds = q.fresh.map((k) => itemOf(k).kind)
     expect(kinds.slice(0, 6)).toEqual(['word', 'sentence', 'word', 'sentence', 'word', 'sentence'])
     const themes = q.fresh.map(itemOf).filter((it) => it.kind === 'sentence').map((it) => it.note)

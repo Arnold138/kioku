@@ -1,0 +1,242 @@
+けち|けち|na|radin ; avarice
+欠陥|けっかん|n|défaut (de fabrication)
+決心|けっしん|n|décision, résolution
+欠席|けっせき|n|absence (ne pas assister)
+欠点|けってん|n|défaut, point faible
+煙|けむり|n|fumée
+蹴る|ける|v|donner un coup de pied
+券|けん|n|ticket, billet
+県|けん|n|préfecture (département)
+言語|げんご|n|langue, langage
+見当|けんとう|n|estimation, idée (見当がつかない : aucune idée)
+碁|ご|n|jeu de go
+恋|こい|n|amour (romantique)
+濃い|こい|i|foncé, épais, fort (goût)
+恋人|こいびと|n|petit(e) ami(e), amoureux
+幸運|こううん|n|chance
+硬貨|こうか|n|pièce de monnaie
+高価|こうか|na|cher, de grande valeur
+豪華|ごうか|na|somptueux, luxueux
+光景|こうけい|n|scène, spectacle
+交際|こうさい|n|fréquentation ; sortir avec quelqu'un
+校舎|こうしゃ|n|bâtiment scolaire
+後者|こうしゃ|n|ce dernier (le second)
+公正|こうせい|na|juste, équitable
+高速|こうそく|n|grande vitesse ; autoroute (高速道路)
+後輩|こうはい|n|cadet, junior (au travail, à l'école)
+幸福|こうふく|n|bonheur
+公平|こうへい|na|impartial, équitable
+考慮|こうりょ|n|prise en compte
+越える|こえる|v|franchir, passer (une montagne)
+超える|こえる|v|dépasser (un seuil)
+コーチ|コーチ|n|entraîneur
+コード|コード|n|câble ; code ; accord (musique)
+氷|こおり|n|glace (eau gelée)
+凍る|こおる|v|geler
+ゴール|ゴール|n|but ; ligne d'arrivée
+誤解|ごかい|n|malentendu
+語学|ごがく|n|étude des langues
+故郷|こきょう|n|ville natale, pays natal
+極|ごく|adv|extrêmement, très
+国語|こくご|n|langue nationale ; japonais (matière)
+黒板|こくばん|n|tableau noir
+克服|こくふく|n|surmonter
+穀物|こくもつ|n|céréales
+胡椒|こしょう|n|poivre
+越す|こす|v|passer (un cap), dépasser ; déménager
+骨折|こっせつ|n|fracture
+小包|こづつみ|n|colis
+異なる|ことなる|v|différer, être différent
+諺|ことわざ|n|proverbe
+断る|ことわる|v|refuser
+粉|こな|n|poudre, farine
+好み|このみ|n|goût, préférence
+好む|このむ|v|aimer, préférer
+こぼす|こぼす|v|renverser (un liquide)
+こぼれる|こぼれる|v|se renverser, déborder
+ごみ|ごみ|n|déchets, poubelle
+小麦|こむぎ|n|blé
+ごめんなさい|ごめんなさい|ex|pardon, désolé
+小屋|こや|n|cabane
+これら|これら|pron|ceux-ci, ces choses
+殺す|ころす|v|tuer
+転ぶ|ころぶ|v|tomber (par terre)
+混雑|こんざつ|n|foule, encombrement
+こんなに|こんなに|adv|à ce point, autant
+こんにちは|こんにちは|ex|bonjour
+婚約|こんやく|n|fiançailles
+サービス|サービス|n|service ; offert (gratuit)
+際|さい|n|lors de, au moment de
+最中|さいちゅう|n|en plein milieu de
+才能|さいのう|n|talent
+幸い|さいわい|adv|heureusement
+サイン|サイン|n|signature, autographe
+境|さかい|n|frontière, limite
+逆らう|さからう|v|s'opposer, désobéir
+盛り|さかり|n|apogée, pleine saison ; portion
+裂く|さく|v|déchirer
+作物|さくもつ|n|récoltes, cultures
+叫ぶ|さけぶ|v|crier
+避ける|さける|v|éviter
+支える|ささえる|v|soutenir
+刺さる|ささる|v|se planter (épine, écharde)
+刺す|さす|v|piquer, poignarder
+指す|さす|v|montrer du doigt, désigner
+差す|さす|v|ouvrir (un parapluie) ; (lumière) entrer
+座席|ざせき|n|siège, place
+誘う|さそう|v|inviter, proposer (de faire ensemble)
+札|さつ|n|billet (de banque)
+ざっと|ざっと|adv|en gros, rapidement
+さっぱり|さっぱり|adv|rafraîchi ; léger (goût) ; pas du tout (avec négation)
+さて|さて|conj|bon, alors (pour changer de sujet)
+砂漠|さばく|n|désert
+ママ|ママ|n|maman
+豆|まめ|n|haricot, pois, fève
+守る|まもる|v|protéger ; respecter (une règle)
+迷う|まよう|v|hésiter ; se perdre
+丸|まる|n|rond, cercle
+まるで|まるで|adv|comme si, exactement comme
+万一|まんいち|adv|au cas où, par malheur
+実|み|n|fruit, graine
+見送り|みおくり|n|raccompagner (à la gare…)
+味方|みかた|n|allié, de son côté
+ミス|ミス|n|erreur, faute
+満ちる|みちる|v|être plein, se remplir
+認める|みとめる|v|reconnaître, admettre
+見舞い|みまい|n|visite à un malade
+土産|みやげ|n|souvenir (cadeau rapporté)
+妙|みょう|na|étrange
+診る|みる|v|examiner (un patient)
+ミルク|ミルク|n|lait
+無|む|n|rien, néant
+向かい|むかい|n|en face
+迎え|むかえ|n|venir chercher, accueil
+向く|むく|v|se tourner vers ; convenir à
+剥く|むく|v|éplucher
+向ける|むける|v|tourner vers, diriger
+無視|むし|n|ignorer
+虫歯|むしば|n|carie
+むしろ|むしろ|adv|plutôt
+蒸す|むす|v|cuire à la vapeur ; faire lourd
+結ぶ|むすぶ|v|nouer, attacher ; relier
+無駄|むだ|na|inutile, gaspillage
+夢中|むちゅう|na|absorbé, à fond dans, accro
+芽|め|n|bourgeon, pousse
+名刺|めいし|n|carte de visite
+名詞|めいし|n|nom (grammaire)
+命じる|めいじる|v|ordonner
+迷惑|めいわく|na|dérangement, gêne
+目上|めうえ|n|supérieur, aîné (en statut)
+飯|めし|n|repas, riz (familier)
+滅多に|めったに|adv|rarement (avec négation)
+面|めん|n|surface, aspect, côté
+綿|めん|n|coton
+面接|めんせつ|n|entretien (d'embauche)
+面倒|めんどう|na|pénible, embêtant ; s'occuper de (面倒を見る)
+メンバー|メンバー|n|membre
+申し込む|もうしこむ|v|s'inscrire, faire une demande
+申し訳|もうしわけ|n|excuse (申し訳ありません : je suis désolé)
+毛布|もうふ|n|couverture
+燃える|もえる|v|brûler
+もしかすると|もしかすると|adv|peut-être que
+もしも|もしも|adv|si jamais
+持ち上げる|もちあげる|v|soulever
+用いる|もちいる|v|utiliser, employer
+もったいない|もったいない|i|quel gâchis ; c'est trop pour moi
+戻す|もどす|v|remettre, rendre
+基づく|もとづく|v|être basé sur
+求める|もとめる|v|demander, rechercher
+物音|ものおと|n|bruit
+物事|ものごと|n|les choses
+燃やす|もやす|v|brûler (qqch)
+文句|もんく|n|plainte, réclamation
+やがて|やがて|adv|bientôt, finalement
+約|やく|adv|environ
+訳す|やくす|v|traduire
+家賃|やちん|n|loyer
+厄介|やっかい|na|embêtant, compliqué
+宿|やど|n|auberge, logement
+雇う|やとう|v|embaucher
+屋根|やね|n|toit
+破る|やぶる|v|déchirer ; enfreindre ; battre
+破れる|やぶれる|v|se déchirer
+やや|やや|adv|un peu, légèrement
+勇気|ゆうき|n|courage
+友情|ゆうじょう|n|amitié
+有能|ゆうのう|na|compétent
+ユーモア|ユーモア|n|humour
+床|ゆか|n|sol, plancher
+愉快|ゆかい|na|amusant, joyeux
+譲る|ゆずる|v|céder, laisser (sa place)
+茹でる|ゆでる|v|faire bouillir, cuire à l'eau
+酔う|よう|v|être ivre ; avoir le mal des transports
+容器|ようき|n|récipient
+陽気|ようき|na|joyeux, enjoué
+用心|ようじん|n|prudence, faire attention
+要するに|ようするに|adv|bref, en somme
+要点|ようてん|n|point essentiel
+ヨーロッパ|ヨーロッパ|n|Europe
+予期|よき|n|prévision, s'attendre à
+横切る|よこぎる|v|traverser
+汚す|よごす|v|salir
+寄せる|よせる|v|rapprocher ; (vagues) déferler
+ヨット|ヨット|n|voilier
+世の中|よのなか|n|le monde, la société
+余分|よぶん|na|en trop, supplémentaire
+予報|よほう|n|prévisions
+読み|よみ|n|lecture
+嫁|よめ|n|épouse, belle-fille
+因る|よる|v|dépendre de, être dû à (〜による)
+よろしく|よろしく|ex|enchanté ; je compte sur toi
+ライター|ライター|n|briquet
+楽|らく|na|facile, confortable
+ラケット|ラケット|n|raquette
+利口|りこう|na|intelligent, malin
+離婚|りこん|n|divorce
+率|りつ|n|taux
+流行|りゅうこう|n|mode, tendance ; épidémie
+量|りょう|n|quantité
+寮|りょう|n|résidence, foyer (étudiants)
+礼儀|れいぎ|n|politesse, savoir-vivre
+列|れつ|n|file, rangée
+レベル|レベル|n|niveau
+連想|れんそう|n|association d'idées
+ロケット|ロケット|n|fusée
+論じる|ろんじる|v|discuter, débattre
+ワイン|ワイン|n|vin
+わがまま|わがまま|na|capricieux, égoïste
+別れ|わかれ|n|séparation, adieux
+分かれる|わかれる|v|se séparer, se diviser
+脇|わき|n|côté ; aisselle
+湧く|わく|v|jaillir ; (sentiment) naître
+わざと|わざと|adv|exprès
+僅か|わずか|na|à peine, seulement un peu
+割る|わる|v|casser ; diviser
+悪口|わるくち|n|médisance, dire du mal
+椀|わん|n|bol (à soupe)
+当たり|あたり|n|gagnant, réussite
+アップ|アップ|n|hausse
+宛てる|あてる|v|adresser (une lettre)
+アンケート|アンケート|n|questionnaire, sondage
+医院|いいん|n|cabinet médical
+意地|いじ|n|entêtement, amour-propre
+傷める|いためる|v|abîmer, blesser
+炒める|いためる|v|faire sauter (à la poêle)
+一帯|いったい|n|toute la zone
+異動|いどう|n|mutation (au travail)
+衣料|いりょう|n|habillement
+渦|うず|n|tourbillon
+埋まる|うまる|v|être enterré ; être rempli
+産む|うむ|v|accoucher, donner naissance
+縁|えん|n|lien, destin
+負う|おう|v|porter ; assumer
+教え|おしえ|n|enseignement
+驚き|おどろき|n|surprise
+織る|おる|v|tisser
+欠く|かく|v|manquer de
+格|かく|n|rang, statut
+学歴|がくれき|n|parcours scolaire, diplômes
+駆ける|かける|v|courir
+賭ける|かける|v|parier
+片付け|かたづけ|n|rangement
+借り|かり|n|emprunt, dette
