@@ -1,4 +1,4 @@
-# v1.32 — Ajoute les phrases de phrases_v132.txt à la fin de src/data/sentences.json (numéros 309 et plus, jamais changés).
+# v1.32 / v1.34 — Ajoute les phrases d'un fichier (phrases_v132.txt par défaut, ou celui donné en argument) à la fin de src/data/sentences.json.
 # À lancer depuis la racine, avant blocks.py / build.py / gloss.py. Relancer ne crée pas de doublons.
 import json
 P = 'src/data/sentences.json'
@@ -6,7 +6,9 @@ S = json.load(open(P))
 have = {s['jp'] for s in S}
 nid = max(s['id'] for s in S) + 1
 n = 0
-for line in open('scripts/blocks/phrases_v132.txt'):
+import sys
+SRC = sys.argv[1] if len(sys.argv) > 1 else 'scripts/blocks/phrases_v132.txt'
+for line in open(SRC):
     if not line.strip() or line.startswith('#'): continue
     lvl, theme, jp, kana, fr, g = line.rstrip('\n').split('|')
     if jp in have: continue

@@ -1204,3 +1204,22 @@ a { color: var(--accent); }
 .gram-note { display: flex; gap: 8px; align-items: flex-start; margin: 10px auto 8px; max-width: 34ch; padding: 9px 12px; border-radius: 14px; background: var(--accent-soft); color: var(--text); font-size: 14px; line-height: 1.45; text-align: left; }
 .gram-note .gram-ico { font-size: 14px; line-height: 1.45; }
 .gram-note b.jp { color: var(--accent); font-weight: 700; }
+/* v1.34 : mode Exercice (3 tuiles, crayon orange, cartes Blocs et Écrire) */
+.mode-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mode-tile { padding: 14px 11px; border-radius: 20px; }
+.mode-tile b { margin-top: 12px; font-size: 15.5px; }
+.mode-tile > span:not(.mode-ic) { font-size: 12px; }
+.mode-ic { width: 42px; height: 42px; }
+.mode-ic.orange { background: linear-gradient(180deg, #ffaa3b, #ff7a0a); box-shadow: 0 4px 12px rgba(255, 138, 10, 0.35); }
+.mode-check { top: 12px; right: 10px; }
+.mode-note { margin: -8px 4px 0; font-size: 13px; line-height: 1.4; color: rgba(235, 235, 245, 0.55); }
+.exo-tag { align-self: center; font-size: 11.5px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #ff9f40; }
+.exo-line { min-height: 54px; }
+.exo-hint { font-size: 14px; color: var(--muted); }
+.exo-hint b { color: var(--accent); font-size: 17px; }
+.exo-input { width: 100%; box-sizing: border-box; resize: none; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: #ffffff0a; color: var(--text); font-family: 'Hiragino Sans', 'Noto Sans JP', system-ui, sans-serif; font-size: 19px; line-height: 1.4; outline: none; }
+.exo-input:focus { border-color: #ff9f40; box-shadow: 0 0 0 3px #ff9f4033; }
+.exo-msg { font-size: 14px; font-weight: 600; color: #ffb340; }
+.exo-actions { display: flex; gap: 10px; justify-content: center; align-items: center; }
+.exo-check { padding: 11px 26px; border-radius: 999px; background: #ff8a0a; color: #fff; font-weight: 700; font-size: 15.5px; }
+.exo-check:disabled { opacity: 0.4; }

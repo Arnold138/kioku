@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
-import { countDue, ALL, type StudyKind } from '../lib/queue'
+import { countDue, ALL, exerciseQueue, type ExoKind, type StudyKind } from '../lib/queue'
 import { computeProgress, dayTotal, levelFromXp, levelTitle, streaks, totalXp } from '../lib/state'
 import { dayKey, dayNumber } from '../lib/scheduler'
 import { estimateLevel } from '../lib/level'
@@ -81,6 +81,8 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const roomMode = (state.settings.home ?? 'chambre') === 'chambre'
   const due = useMemo(() => countDue(state, items, ALL, now), [state, items]) // eslint-disable-line
   // v1.29 : de quoi afficher Tout / Mots / Phrases dans le choix du mode
+  // v1.34 : nombre de phrases pour le mode Exercice
+  const exoCount = useMemo(() => exerciseQueue(state, items, now).length, [state, items]) // eslint-disable-line
   const dueBy = useMemo(() => ({ words: countDue(state, items, { ...ALL, kind: 'words' }, now).total, sentences: countDue(state, items, { ...ALL, kind: 'sentences' }, now).total }), [state, items]) // eslint-disable-line
   const prog = useMemo(() => computeProgress(state, items), [state, items])
   const cities = useMemo(() => cityStatuses(state, items), [state, items])
@@ -242,11 +244,12 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
 
         {modeOpen && (
           <ModeSheet
-            counts={{ all: due.total, ...dueBy }}
+            counts={{ all: due.total, ...dueBy, exo: exoCount }}
             onClose={() => setModeOpen(false)}
-            onPick={(m: StudyMode, kind?: StudyKind) => {
+            onPick={(m: StudyMode, kind?: StudyKind, exo?: ExoKind) => {
               setModeOpen(false)
               if (m === 'loop') setLoop(true)
+              else if (m === 'exo') startSession({ ...ALL, kind: 'sentences', exo: exo ?? 'gap' }, 0)
               else startSession(kind ? { ...ALL, kind } : ALL, 0, { warm })
             }}
           />
