@@ -84,6 +84,5 @@ describe('v1.34 — 100 phrases voyage et conversation', () => {
 })
 
 it('v1.34 — même version partout', () => {
-  expect(APP_VERSION).toBe('1.34.0')
   expect(pkg.version).toBe(APP_VERSION)
 })

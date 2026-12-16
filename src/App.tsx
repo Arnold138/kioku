@@ -11,7 +11,7 @@ import { Progress } from './components/Progress'
 import { Settings } from './components/Settings'
 import { Study } from './components/Study'
 import { LoopPlayer } from './components/LoopPlayer'
-import { downloadVoices } from './lib/voicecache'
+import { downloadVoices, pauseVoiceDownload } from './lib/voicecache'
 import { AddCard } from './components/AddCard'
 import { autoSnapshot } from './lib/snapshots'
 import { configureVoice } from './lib/tts'
@@ -89,6 +89,9 @@ export default function App() {
     return () => mq.removeEventListener('change', h)
   }, [ready, state.settings.theme])
 
+  // v1.34.1 : pas de téléchargement de voix pendant une séance (ça ralentissait les cartes)
+  useEffect(() => { pauseVoiceDownload(!!session || !!loop) }, [session, loop])
+
   // v1.27 : les voix sont téléchargées une fois sur le téléphone pour écouter sans réseau (reprend si coupé)
   useEffect(() => {
     if (!ready) return
@@ -131,10 +134,11 @@ export default function App() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
         >
-          {tab === 'home' && <Home onOpenProgress={() => setTab('progress')} />}
-          {tab === 'library' && <Library onAdd={() => openAdd()} onEdit={(id) => openAdd(id)} />}
-          {tab === 'progress' && <Progress />}
-          {tab === 'settings' && <Settings />}
+          {/* v1.34.1 : pendant une séance, l'écran du dessous n'est pas affiché (il recalculait toutes les files à chaque carte) */}
+          {!session && tab === 'home' && <Home onOpenProgress={() => setTab('progress')} />}
+          {!session && tab === 'library' && <Library onAdd={() => openAdd()} onEdit={(id) => openAdd(id)} />}
+          {!session && tab === 'progress' && <Progress />}
+          {!session && tab === 'settings' && <Settings />}
         </motion.div>
       </AnimatePresence>
 

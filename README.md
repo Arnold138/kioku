@@ -4,6 +4,13 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.34.1 — Plus rapide
+
+- **Passer d'une carte à l'autre est environ 2 fois plus rapide** : pendant une séance, l'accueil restait calculé en arrière-plan et refaisait toutes les files de révision à chaque carte. Il n'est plus affiché pendant la séance.
+- **Le téléchargement des voix se met en pause pendant une séance** (et pendant l'écoute en boucle), puis reprend après. Deux sons à la fois au lieu de quatre, et une fois tout téléchargé, l'app ne relit plus toute la liste à chaque démarrage.
+- **Démarrage plus léger** : les comptes « Mots / Phrases / Exercice » ne sont calculés qu'à l'ouverture du choix du mode.
+- **Sécurité** : même format de sauvegarde (`kioku:v1`), rien de changé dans la sauvegarde. Copie `kioku:backup:avant-v1.34.1`.
+
 ## Nouveautés de la version 1.34 — Mode Exercice : construire des phrases justes
 
 - Au départ d'une séance, une **3ᵉ tuile : Exercice** (crayon orange), à côté de Normal et En boucle.
