@@ -82,8 +82,9 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const due = useMemo(() => countDue(state, items, ALL, now), [state, items]) // eslint-disable-line
   // v1.29 : de quoi afficher Tout / Mots / Phrases dans le choix du mode
   // v1.34 : nombre de phrases pour le mode Exercice
-  const exoCount = useMemo(() => exerciseQueue(state, items, now).length, [state, items]) // eslint-disable-line
-  const dueBy = useMemo(() => ({ words: countDue(state, items, { ...ALL, kind: 'words' }, now).total, sentences: countDue(state, items, { ...ALL, kind: 'sentences' }, now).total }), [state, items]) // eslint-disable-line
+  // v1.34.1 : ces comptes ne servent qu'au choix du mode : calculés seulement quand on l'ouvre (démarrage plus rapide)
+  const exoCount = useMemo(() => (modeOpen ? exerciseQueue(state, items, now).length : 0), [state, items, modeOpen]) // eslint-disable-line
+  const dueBy = useMemo(() => (modeOpen ? { words: countDue(state, items, { ...ALL, kind: 'words' }, now).total, sentences: countDue(state, items, { ...ALL, kind: 'sentences' }, now).total } : { words: 0, sentences: 0 }), [state, items, modeOpen]) // eslint-disable-line
   const prog = useMemo(() => computeProgress(state, items), [state, items])
   const cities = useMemo(() => cityStatuses(state, items), [state, items])
   const city = currentCity(cities)
