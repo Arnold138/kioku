@@ -119,6 +119,7 @@ describe('xp, série, file du jour', () => {
   })
   it('file : respecte la limite de nouvelles cartes et l\'ordre par fréquence', () => {
     const s = emptyState()
+    s.settings.newAuto = false // v1.35 : limite fixe pour ce test
     const { items } = buildCatalog({})
     const q = buildQueue(s, items, ALL, Date.now())
     expect(q.fresh.length).toBe(30) // v1.33 : 30 nouvelles cartes par jour par défaut (15 avant)

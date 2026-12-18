@@ -1,7 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
-import { countDue, ALL, exerciseQueue, type ExoKind, type StudyKind } from '../lib/queue'
+import { countDue, ALL, exerciseQueue, type ExoKind, type StudyKind, type Filter } from '../lib/queue'
+
+const REVIEW: Filter = { ...ALL, scope: 'review' }
+const NEW: Filter = { ...ALL, scope: 'new' }
 import { computeProgress, dayTotal, levelFromXp, levelTitle, streaks, totalXp } from '../lib/state'
 import { dayKey, dayNumber } from '../lib/scheduler'
 import { estimateLevel } from '../lib/level'
@@ -79,12 +82,14 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const now = Date.now()
   const day = dayKey(dayNumber(now))
   const roomMode = (state.settings.home ?? 'chambre') === 'chambre'
-  const due = useMemo(() => countDue(state, items, ALL, now), [state, items]) // eslint-disable-line
+  // v1.35 : deux compteurs séparés : ce qui est déjà appris (révisions) et ce qui est jamais vu (nouveaux mots)
+  const due = useMemo(() => countDue(state, items, REVIEW, now), [state, items]) // eslint-disable-line
+  const fresh = useMemo(() => countDue(state, items, NEW, now).fresh, [state, items]) // eslint-disable-line
   // v1.29 : de quoi afficher Tout / Mots / Phrases dans le choix du mode
   // v1.34 : nombre de phrases pour le mode Exercice
   // v1.34.1 : ces comptes ne servent qu'au choix du mode : calculés seulement quand on l'ouvre (démarrage plus rapide)
   const exoCount = useMemo(() => (modeOpen ? exerciseQueue(state, items, now).length : 0), [state, items, modeOpen]) // eslint-disable-line
-  const dueBy = useMemo(() => (modeOpen ? { words: countDue(state, items, { ...ALL, kind: 'words' }, now).total, sentences: countDue(state, items, { ...ALL, kind: 'sentences' }, now).total } : { words: 0, sentences: 0 }), [state, items, modeOpen]) // eslint-disable-line
+  const dueBy = useMemo(() => (modeOpen ? { words: countDue(state, items, { ...REVIEW, kind: 'words' }, now).total, sentences: countDue(state, items, { ...REVIEW, kind: 'sentences' }, now).total } : { words: 0, sentences: 0 }), [state, items, modeOpen]) // eslint-disable-line
   const prog = useMemo(() => computeProgress(state, items), [state, items])
   const cities = useMemo(() => cityStatuses(state, items), [state, items])
   const city = currentCity(cities)
@@ -121,7 +126,6 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
 
   // Mission du jour
   const mins = Math.max(1, Math.round((due.total * 25) / 60))
-  const reviewN = due.review + due.learning
   const pts = roomPoints(prog)
   const base = roomBase(state.ach, pts)
   const roomN = roomBooks(pts, base)
@@ -199,47 +203,41 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
           </button>
         </motion.div>
 
-        {/* 3 · Révisions du jour (v1.28 : carte épurée, anneau qui se remplit au fil des cartes du jour) */}
+        {/* 3 · Révisions du jour (v1.35 : révisions à gauche, nouveaux mots à droite) */}
         <motion.div variants={item} className="rev-card">
-          <div className="rev-top">
-            <RevRing done={dt.n} left={due.total} />
-            <div className="grow">
-              <h2>{due.total > 0 ? 'Révisions du jour' : due.deferred > 0 ? 'Quota du jour atteint' : 'Tout est révisé'}</h2>
-              {due.total > 0 ? (
-                <>
-                  <div className="rev-sub tnum">{due.total} carte{due.total > 1 ? 's' : ''} · environ {mins} min</div>
-                  <div className="rev-mini tnum">
-                    {reviewN > 0 && <>{reviewN} à revoir</>}
-                    {reviewN > 0 && due.fresh > 0 && ' · '}
-                    {due.fresh > 0 && <>{due.fresh} nouvelle{due.fresh > 1 ? 's' : ''} carte{due.fresh > 1 ? 's' : ''} (mots + phrases)</>}
+          <div className="rev-split">
+            <div className="rev-col">
+              <div className="rev-top">
+                <RevRing done={dt.rv ?? 0} left={due.total} />
+                <div className="grow">
+                  <h2>Révisions du jour</h2>
+                  <div className="rev-sub tnum">
+                    {due.total > 0 ? <>{due.total} à revoir · ~{mins} min</> : due.deferred > 0 ? 'Quota atteint' : 'Révisions finies ✓'}
                   </div>
-                </>
-              ) : (
-                <div className="rev-sub">{due.deferred > 0 ? 'Bravo ✨ Encore un peu ?' : 'Bravo ✨ Tu peux découvrir de nouveaux mots.'}</div>
-              )}
+                </div>
+              </div>
+              {due.total > 0
+                ? <motion.button whileTap={{ scale: 0.97 }} className="rev-go" onClick={() => setModeOpen(true)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg>
+                    Réviser
+                  </motion.button>
+                : due.deferred > 0
+                  ? <motion.button whileTap={{ scale: 0.97 }} className="rev-go rev-go-soft" onClick={() => startSession({ ...REVIEW, moreReviews: 10 }, 0)}>+10 révisions</motion.button>
+                  : <motion.button whileTap={{ scale: 0.97 }} className="rev-go rev-go-soft" onClick={() => setLoop(true)}>Lecture en boucle</motion.button>}
+            </div>
+            <div className={due.total > 0 ? 'rev-new' : 'rev-new rev-new-hot'}>
+              <div className="rev-new-n tnum">{fresh}</div>
+              <div className="rev-new-t">Nouveaux mots</div>
+              <motion.button whileTap={{ scale: 0.97 }} className="rev-go" disabled={fresh === 0} onClick={() => startSession(NEW, 0)}>
+                {fresh > 0 ? 'Apprendre' : 'Fini pour aujourd\'hui'}
+              </motion.button>
             </div>
           </div>
-          {due.total > 0 ? (
-            <>
-              <motion.button whileTap={{ scale: 0.97 }} className="rev-go" onClick={() => setModeOpen(true)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg>
-                Commencer
-              </motion.button>
-              <div className="rev-links">
-                <button onClick={() => startSession({ ...ALL, cap: QUICK }, 0)}>2 minutes</button>
-                {due.deferred > 0 && <button onClick={() => startSession({ ...ALL, moreReviews: 10 }, 0)}>+10 révisions</button>}
-              </div>
-            </>
-          ) : (
-            <>
-              {due.deferred > 0
-                ? <motion.button whileTap={{ scale: 0.97 }} className="rev-go" onClick={() => startSession({ ...ALL, moreReviews: 10 }, 0)}>Encore 10 révisions</motion.button>
-                : <motion.button whileTap={{ scale: 0.97 }} className="rev-go" onClick={() => startSession(ALL, 10)}>10 nouvelles cartes</motion.button>}
-              <div className="rev-links">
-                {due.deferred > 0 && <button onClick={() => startSession(ALL, 10)}>10 nouvelles cartes</button>}
-                <button onClick={() => setLoop(true)}>Lecture en boucle</button>
-              </div>
-            </>
+          {due.total > 0 && (
+            <div className="rev-links">
+              <button onClick={() => startSession({ ...REVIEW, cap: QUICK }, 0)}>2 minutes</button>
+              {due.deferred > 0 && <button onClick={() => startSession({ ...REVIEW, moreReviews: 10 }, 0)}>+10 révisions</button>}
+            </div>
           )}
         </motion.div>
 
@@ -251,7 +249,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
               setModeOpen(false)
               if (m === 'loop') setLoop(true)
               else if (m === 'exo') startSession({ ...ALL, kind: 'sentences', exo: exo ?? 'gap' }, 0)
-              else startSession(kind ? { ...ALL, kind } : ALL, 0, { warm })
+              else startSession(kind ? { ...REVIEW, kind } : REVIEW, 0, { warm })
             }}
           />
         )}

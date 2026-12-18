@@ -1223,3 +1223,20 @@ a { color: var(--accent); }
 .exo-actions { display: flex; gap: 10px; justify-content: center; align-items: center; }
 .exo-check { padding: 11px 26px; border-radius: 999px; background: #ff8a0a; color: #fff; font-weight: 700; font-size: 15.5px; }
 .exo-check:disabled { opacity: 0.4; }
+
+/* v1.35 : Révisions du jour à gauche, Nouveaux mots à droite */
+.rev-split { display: grid; grid-template-columns: 1fr 118px; gap: 12px; align-items: stretch; }
+.rev-col { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-width: 0; }
+.rev-split .rev-top { gap: 12px; }
+.rev-split .rev-ring { width: 60px; height: 60px; flex: none; }
+.rev-split h2 { font-size: 20px; }
+.rev-split .rev-go { height: 48px; font-size: 16px; }
+.rev-go-soft { background: rgba(77, 155, 255, 0.16); color: #cfe2ff; box-shadow: none; }
+.rev-new { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; padding: 12px 10px 10px; border-radius: 22px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); text-align: center; }
+.rev-new-hot { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.45); box-shadow: 0 0 24px rgba(52, 211, 153, 0.25); }
+.rev-new-n { font-size: 30px; font-weight: 800; line-height: 1; }
+.rev-new-t { font-size: 13px; font-weight: 600; opacity: 0.85; }
+.rev-new .rev-go { font-size: 14px; height: 40px; padding: 0 8px; }
+.rev-new-hot .rev-go { background: #34d399; box-shadow: 0 0 22px rgba(52, 211, 153, 0.45); }
+.rev-new .rev-go:disabled { background: rgba(255, 255, 255, 0.1); color: rgba(241, 239, 255, 0.6); box-shadow: none; font-size: 12px; }
+.rev-split .rev-sub { font-size: 14px; white-space: nowrap; }

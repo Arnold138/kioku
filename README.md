@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.35 — Révisions et nouveaux mots séparés
+
+- Sur l'accueil, **« Révisions du jour » à gauche** : seulement les mots et phrases **déjà appris** qu'il faut revoir.
+- **« Nouveaux mots » à droite** : un bouton à part pour **apprendre des mots jamais vus**, par **lots de 5**.
+- Les révisions commencent par **les mots pas vus depuis le plus longtemps** : ce sont ceux que tu risques le plus d'oublier.
+- **Gros retard** (plus de 150 cartes) : il est **étalé sur plusieurs jours**, les plus oubliées d'abord. « +10 révisions » reste possible.
+- **Nouveaux mots par jour en Auto** : 10 au départ, **moitié moins** si les révisions s'accumulent (plus de 120) ou si tu réussis moins de 80 % sur 7 jours, **+5** quand tout va bien (plus de 90 % et moins de 60 révisions). Toujours entre 3 et 20. On peut repasser en **Fixe** dans Réglages.
+- Quand les révisions sont finies, l'accueil affiche **« Révisions finies ✓ »** et le bouton Nouveaux mots s'allume en vert.
+
+**Sécurité** : format de sauvegarde inchangé, un seul réglage optionnel ajouté ; copie automatique `kioku:backup:avant-v1.35`.
+
 ## Nouveautés de la version 1.34.1 — Plus rapide
 
 - **Passer d'une carte à l'autre est environ 2 fois plus rapide** : pendant une séance, l'accueil restait calculé en arrière-plan et refaisait toutes les files de révision à chaque carte. Il n'est plus affiché pendant la séance.

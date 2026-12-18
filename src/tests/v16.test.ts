@@ -34,7 +34,7 @@ describe('séance en manches dans le store (v1.5)', () => {
   beforeEach(() => {
     useStore.getState().init()
     const st = emptyState()
-    st.settings = { ...st.settings, reviewsPerDay: 0, newPerDay: 0, naturalPerDay: 0, production: false, clozePerDay: 0, formsPerDay: 0 }
+    st.settings = { ...st.settings, reviewsPerDay: 0, newPerDay: 0, newAuto: false, naturalPerDay: 0, production: false, clozePerDay: 0, formsPerDay: 0 }
     baseItems.filter((i) => i.kind === 'word').slice(0, 30).forEach((w) => (st.cards[`${w.id}:r`] = due()))
     useStore.setState({ state: st })
   })
@@ -99,7 +99,7 @@ describe('séance en manches dans le store (v1.5)', () => {
 describe('astuce (v1.5)', () => {
   it('une astuce ajoutée sur une carte jamais vue est gardée, la carte reste nouvelle', () => {
     useStore.getState().init()
-    useStore.setState({ state: emptyState() })
+    useStore.setState({ state: { ...emptyState(), settings: { ...emptyState().settings, newAuto: false } } })
     const w = baseItems.find((i) => i.kind === 'word')!
     useStore.getState().setMemo(`${w.id}:r`, 'table → on mange à table')
     const c = useStore.getState().state.cards[`${w.id}:r`]

@@ -13,7 +13,7 @@ const itemOf = (k: string) => byId.get(k.slice(0, k.lastIndexOf(':')))!
 
 /** Une sauvegarde avec beaucoup de cartes en retard, comme celle d'Arnold (318 à revoir). */
 function heavy(): AppState {
-  const s: AppState = { ...emptyState(), settings: { ...DEFAULT_SETTINGS, reviewsPerDay: 0 } }
+  const s: AppState = { ...emptyState(), settings: { ...DEFAULT_SETTINGS, reviewsPerDay: 0, newAuto: false } }
   const t = NOW - 10 * 86_400_000
   const old = baseItems.filter((i) => i.kind === 'word').slice(0, 300)
   for (const it of old) s.cards[`${it.id}:r`] = { ...newCard(t), s: 'review', i: 4, d: dayNumber(NOW) - 2, r: 2, t }
@@ -29,7 +29,7 @@ describe('v1.33 — une nouvelle carte sur 3, dès le début de la séance', () 
   it('avec 300 révisions en retard, la première manche contient déjà des nouvelles cartes', () => {
     const s = heavy()
     const q = buildQueue(s, baseItems, ALL, NOW)
-    expect(q.review.length).toBeGreaterThan(250)
+    expect(q.review.length).toBe(150) // v1.35 : un gros retard est étalé (150 par jour)
     expect(q.fresh.length).toBe(30)
     const seq = interleave(q, s.settings.newEvery)
     const first10 = seq.slice(0, 10)

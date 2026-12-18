@@ -13,7 +13,8 @@ const NATURAL_ON = false as boolean
 
 export type PosGroup = 'all' | 'verbs' | 'adjs' | 'nouns' | 'others'
 /** normal = révisions dues + nouvelles (planning habituel) · new = nouvelles seulement · practice = entraînement libre sans toucher au planning */
-export type Scope = 'normal' | 'new' | 'practice'
+/** v1.35 : review = seulement les cartes déjà apprises (« Révisions du jour ») */
+export type Scope = 'normal' | 'new' | 'practice' | 'review'
 export interface Filter {
   deck: string // 'all' ou id de deck
   pos: PosGroup
@@ -89,7 +90,8 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
   const scope = f.scope ?? 'normal'
   const cap = f.limit != null ? f.limit + extraNew : 1_000_000
   // séance libre : on choisit soi-même combien de nouvelles cartes ; sinon limites du jour
-  const newLeft = f.free ? cap : Math.max(0, state.settings.newPerDay + extraNew - dt.nw)
+  // v1.35 : la limite du jour s'adapte (Auto) ; elle est calculée après la boucle, quand on connaît les révisions dues
+  let newLeft = 0
   const prodLeft = !state.settings.production ? 0 : f.free ? cap : Math.max(0, state.settings.prodPerDay + Math.floor(extraNew / 2) - dt.np)
 
   const learning: Array<[number, string]> = []
@@ -137,6 +139,8 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
         continue
       }
     } else if (seenToday) continue
+    // v1.35 : « Révisions du jour » = seulement ce qui est déjà appris
+    if (scope === 'review') continue
     if (!r || r.s === 'new') {
       // les decks « à la demande » (phrases des vidéos) n'alimentent pas les nouvelles cartes du jour
       if (!(f.deck === 'all' && isOptIn(it.deck))) (it.kind === 'sentence' ? freshSentences : freshWords).push(it)
@@ -160,8 +164,9 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
   }
   // v1.18 : nouvelles cartes : un mot, une phrase, un mot… ; les phrases tournent entre les thèmes
   // v1.33 : par manche, `newSentPerRound` phrases nouvelles et des mots pour compléter (une nouvelle carte sur `newEvery`)
+  newLeft = f.free ? cap : Math.max(0, newLimit(state, review.length, now) + extraNew - dt.nw)
   const every = Math.max(2, state.settings.newEvery ?? 3)
-  const perRound = Math.max(1, Math.round((state.settings.chunk || 10) / every))
+  const perRound = scope === 'new' ? NEW_ROUND : Math.max(1, Math.round((state.settings.chunk || 10) / every))
   fresh.push(...withPriority(freshWords, freshSentences, newLeft, state.settings.newSentPerRound ?? 2, perRound).map((it) => `${it.id}:r`))
   // Apprentissage : ce qui est dû d'abord
   learning.sort((a, b) => a[0] - b[0])
@@ -169,8 +174,10 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
   // v1.18 : priorité aux cartes les plus à risque d'être oubliées (souvent des mots appris il y a longtemps).
   let kept = review
   const quota = state.settings.reviewsPerDay
-  if (!f.free && scope !== 'practice' && quota > 0) {
-    const left = Math.max(0, quota - (dt.rv ?? 0)) + (f.moreReviews ?? 0)
+  // v1.35 : sans limite choisie, un gros retard (plus de BIG_BACKLOG cartes) est étalé sur plusieurs jours
+  const limit = quota > 0 ? quota : review.length > BIG_BACKLOG ? BIG_BACKLOG : 0
+  if (!f.free && scope !== 'practice' && limit > 0) {
+    const left = Math.max(0, limit - (dt.rv ?? 0)) + (f.moreReviews ?? 0)
     if (review.length > left) {
       kept = [...review].sort((a, b) => overdue(b[2], today) - overdue(a[2], today) || a[0] - b[0]).slice(0, left)
     }
@@ -193,8 +200,10 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
   const learningKeys = learning.map((x) => x[1]).filter(clozeFree)
   kept = kept.filter((x) => clozeFree(x[1]))
   const freshClozeKept = freshCloze.filter(clozeFree)
-  // révisions mélangées : jamais deux cartes du même thème à la suite quand on peut l'éviter
-  const reviewKeys = spread(kept.map((x) => x[1]), (k) => groupOf(byIdLocal.get(k.slice(0, k.lastIndexOf(':')))), today)
+  // v1.35 : les cartes les plus à risque d'être oubliées d'abord (pas vues depuis longtemps),
+  // en évitant deux cartes du même thème à la suite quand on peut
+  kept = [...kept].sort((a, b) => overdue(b[2], today) - overdue(a[2], today) || a[0] - b[0])
+  const reviewKeys = spreadOrdered(kept.map((x) => x[1]), (k) => groupOf(byIdLocal.get(k.slice(0, k.lastIndexOf(':')))))
   // Phrases naturelles (vidéos) : quelques-unes par jour, choisies parmi ce que tu sais déjà lire
   let freshNat: string[] = []
   const natLeft = Math.max(0, (state.settings.naturalPerDay ?? 0) - (dt.nv ?? 0))
@@ -218,6 +227,54 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
 /** Retard relatif d'une révision : 1 = due aujourd'hui pile, 2 = deux fois son intervalle… (plus c'est grand, plus le risque d'oubli est grand). */
 export function overdue(c: CardState, today: number): number {
   return (today - c.d + c.i) / Math.max(1, c.i)
+}
+
+/** v1.35 — Réglages de l'adaptation automatique des nouveaux mots */
+export const NEW_BASE = 10
+export const NEW_MIN = 3
+export const NEW_MAX = 20
+export const NEW_ROUND = 5
+export const BIG_BACKLOG = 150
+
+/** Taux de réussite des 7 derniers jours (null s'il y a trop peu de réponses pour juger). */
+export function successRate(state: AppState, now: number): number | null {
+  const today = dayNumber(now)
+  let n = 0
+  let ok = 0
+  for (let d = today - 6; d <= today; d++) {
+    const t = dayTotal(state, dayKey(d))
+    n += t.n
+    ok += t.ok
+  }
+  return n >= 20 ? ok / n : null
+}
+
+/** v1.35 — Nombre de nouvelles cartes par jour.
+ * Fixe : le réglage « Nouvelles cartes / jour ». Auto (par défaut) : 10 par jour, divisé par 2 si les révisions
+ * s'accumulent (plus de 120) ou si tu oublies beaucoup (moins de 80 % sur 7 jours), +5 quand tout va bien
+ * (plus de 90 % et moins de 60 révisions), toujours entre 3 et 20. */
+export function newLimit(state: AppState, dueReviews: number, now: number): number {
+  if (state.settings.newAuto === false) return state.settings.newPerDay
+  const rate = successRate(state, now)
+  let n = NEW_BASE
+  if (dueReviews > 120 || (rate != null && rate < 0.8)) n = Math.floor(n / 2)
+  else if (rate != null && rate > 0.9 && dueReviews < 60) n += 5
+  return Math.max(NEW_MIN, Math.min(NEW_MAX, n))
+}
+
+/** Garde l'ordre (les plus urgentes d'abord) en évitant deux cartes du même groupe à la suite. */
+export function spreadOrdered<T>(xs: T[], group: (x: T) => string): T[] {
+  const pool = [...xs]
+  const out: T[] = []
+  let last = ''
+  while (pool.length) {
+    let i = pool.slice(0, 4).findIndex((x) => group(x) !== last)
+    if (i < 0) i = 0
+    const [x] = pool.splice(i, 1)
+    last = group(x)
+    out.push(x)
+  }
+  return out
 }
 
 /** Groupe d'une carte pour varier : thème de la phrase, vidéo, ou nature du mot. */

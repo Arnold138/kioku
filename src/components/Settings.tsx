@@ -303,14 +303,14 @@ export function Settings() {
       <div>
         <div className="section-title" style={{ marginTop: 0 }}>Objectifs</div>
         <div className="list">
-          <Row title="Nouvelles cartes / jour" sub="Mots et phrases découverts chaque jour"><Stepper value={s.newPerDay} min={0} max={100} step={5} onChange={(v) => updateSettings({ newPerDay: v })} /></Row>
           <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
             <div>
-              <div style={{ fontWeight: 600 }}>Nouvelles cartes dans la séance</div>
-              <div className="muted small">Mélangées aux révisions dès le début</div>
+              <div style={{ fontWeight: 600 }}>Nouveaux mots / jour</div>
+              <div className="muted small">{s.newAuto === false ? 'Toujours le même nombre chaque jour' : 'Auto : entre 3 et 20 selon tes révisions en attente et ta réussite des 7 derniers jours'}</div>
             </div>
-            <Segmented value={String(s.newEvery ?? 3)} onChange={(v) => updateSettings({ newEvery: Number(v) })} options={[['2', '1 sur 2'], ['3', '1 sur 3'], ['5', '1 sur 5']]} />
+            <Segmented value={s.newAuto === false ? 'fixe' : 'auto'} onChange={(v) => updateSettings({ newAuto: v === 'auto' })} options={[['auto', 'Auto (recommandé)'], ['fixe', 'Fixe']]} />
           </div>
+          {s.newAuto === false && <Row title="Nombre fixe" sub="Mots et phrases découverts chaque jour"><Stepper value={s.newPerDay} min={0} max={100} step={5} onChange={(v) => updateSettings({ newPerDay: v })} /></Row>}
           <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
             <div>
               <div style={{ fontWeight: 600 }}>Nouvelles phrases par manche</div>
