@@ -124,6 +124,7 @@ describe('saisie au clavier', () => {
 describe('file de cartes : filtres libres', () => {
   const { items } = buildCatalog({})
   const st = emptyState()
+  st.settings.newAuto = false // v1.35 : limite fixe pour ce test
   it('thème : uniquement des mots du thème', () => {
     const q = buildQueue(st, items, { ...ALL, theme: 'meteo', free: true, limit: 500 }, NOW)
     expect(q.fresh.length).toBeGreaterThan(30)

@@ -114,7 +114,7 @@ export default function App() {
     if (ready) configureVoice({ name: state.settings.voiceName, rate: state.settings.voiceRate })
   }, [ready, state.settings.voiceName, state.settings.voiceRate])
 
-  const dueTotal = useMemo(() => countDue(state, items, ALL, Date.now()).total, [state, items])
+  const dueTotal = useMemo(() => countDue(state, items, { ...ALL, scope: 'review' }, Date.now()).total, [state, items])
 
   if (!ready) return <div className="app" />
 

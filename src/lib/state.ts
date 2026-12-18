@@ -22,6 +22,8 @@ export interface Settings {
   newEvery?: number
   /** v1.33 : nouvelles phrases par manche (1 ou 2), le reste des nouvelles cartes = des mots */
   newSentPerRound?: number
+  /** v1.35 : nouvelles cartes par jour adaptées automatiquement (absent = Auto) ; false = valeur fixe `newPerDay` */
+  newAuto?: boolean
   /** Retire peu à peu l'aide à la lecture (rōmaji, puis kana) sur les cartes solides. Ajouté en v1.3. */
   fade: boolean
   /** Gestes : glisser la carte à droite = Bien, à gauche = Oublié. Ajouté en v1.3. */
@@ -103,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sentenceBlocks: true,
   newEvery: 3,
   newSentPerRound: 2,
+  newAuto: true,
   _t: 0
 }
 

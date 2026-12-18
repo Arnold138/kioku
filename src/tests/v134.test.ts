@@ -50,7 +50,7 @@ describe('v1.34 — écrire la phrase', () => {
 })
 
 describe('v1.34 — file du mode Exercice', () => {
-  const st = () => ({ ...emptyState(), settings: { ...DEFAULT_SETTINGS } })
+  const st = () => ({ ...emptyState(), settings: { ...DEFAULT_SETTINGS, newAuto: false } })
   it('seulement des phrases, le voyage d’abord puis la conversation', () => {
     const q = exerciseQueue(st(), baseItems, NOW)
     expect(q.length).toBeGreaterThanOrEqual(30)
