@@ -1,4 +1,4 @@
-// Kioku 会話 (v1.36) — fonction Supabase « kaiwa ».
+// Kioku 会話 (v1.37) — fonction Supabase « kaiwa ».
 // Elle garde la clé Gemini côté serveur, compte les minutes du mois (plafond) et parle à Gemini à la place de l'app.
 // Secrets à créer dans Supabase (Edge Functions → Secrets) : GEMINI_API_KEY (obligatoire).
 // Optionnels : KAIWA_CAP_MIN (plafond mensuel, 300 par défaut), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
@@ -44,27 +44,47 @@ async function listModels(): Promise<GModel[]> {
 }
 
 const short = (n: string) => n.replace(/^models\//, '')
-function pick(list: GModel[], method: string, prefs: Array<string | RegExp>, avoid: RegExp[] = []): string | null {
-  const ok = list.filter((m) => (m.supportedGenerationMethods ?? []).includes(method) && !avoid.some((a) => a.test(m.name)))
-  for (const p of prefs) {
-    const hit = ok.find((m) => (typeof p === 'string' ? short(m.name) === p : p.test(short(m.name))))
-    if (hit) return short(hit.name)
+// v1.36.2 : Google retire des modèles (ex. gemini-2.5-flash-lite → 404 « no longer available to new users »)
+// tout en les laissant dans la liste. On classe donc du plus récent au plus ancien, et un modèle qui répond 404
+// est écarté pour la suite : on passe tout seul au suivant.
+const dead = new Set<string>()
+const versionOf = (n: string) => Number(/gemini-(\d+(?:\.\d+)?)/.exec(n)?.[1] ?? 0)
+const isPreview = (n: string) => /preview|exp|\d{2}-\d{2}$/.test(n)
+function rank(list: GModel[], method: string, want: RegExp, avoid: RegExp[] = []): string[] {
+  return list
+    .filter((m) => (m.supportedGenerationMethods ?? []).includes(method))
+    .map((m) => short(m.name))
+    .filter((n) => want.test(n) && !avoid.some((a) => a.test(n)) && !dead.has(n))
+    .sort((x, y) => versionOf(y) - versionOf(x) || Number(isPreview(x)) - Number(isPreview(y)) || Number(/lite-tts/.test(x)) - Number(/lite-tts/.test(y)) || x.length - y.length || x.localeCompare(y))
+}
+
+type Kind = 'live' | 'text' | 'tts'
+async function candidates(kind: Kind): Promise<string[]> {
+  const forced = Deno.env.get(kind === 'live' ? 'GEMINI_LIVE_MODEL' : kind === 'text' ? 'GEMINI_TEXT_MODEL' : 'GEMINI_TTS_MODEL')
+  const list = await listModels()
+  let out: string[]
+  if (kind === 'live') {
+    // ex. gemini-3.8-live (déc. 2026) avant les anciens gemini-3.1-flash-live-preview / 2.5 native-audio
+    const avoid = [/thinking/, /duplex/, /image/, /translate/, /transcribe/]
+    out = rank(list, 'bidiGenerateContent', /live|native-audio/, avoid)
+  } else if (kind === 'text') {
+    const avoid = [/tts/, /audio/, /image/, /live/, /embedding/]
+    out = [...rank(list, 'generateContent', /^gemini-[\d.]+-flash-lite/, avoid), ...rank(list, 'generateContent', /^gemini-[\d.]+-flash(?!-lite)/, avoid)]
+  } else {
+    out = rank(list, 'generateContent', /flash.*tts|tts/, [/pro/])
   }
-  return null
+  out = [...new Set(out)]
+  return forced && !dead.has(forced) ? [forced, ...out.filter((n) => n !== forced)] : out
 }
 
 async function models() {
-  const list = await listModels()
-  const live =
-    Deno.env.get('GEMINI_LIVE_MODEL') ||
-    pick(list, 'bidiGenerateContent', [/flash-live/, /flash.*native-audio/, /native-audio/, /live/], [/thinking/, /duplex/, /image/])
-  const text =
-    Deno.env.get('GEMINI_TEXT_MODEL') ||
-    pick(list, 'generateContent', ['gemini-2.5-flash-lite', 'gemini-3.1-flash-lite', /^gemini-[\d.]+-flash-lite$/, /flash-lite/], [/tts/, /audio/, /image/, /live/])
-  const tts =
-    Deno.env.get('GEMINI_TTS_MODEL') ||
-    pick(list, 'generateContent', ['gemini-2.5-flash-preview-tts', /flash.*tts/, /tts/], [/pro/])
-  return { live, text, tts }
+  const [live, text, tts] = await Promise.all([candidates('live'), candidates('text'), candidates('tts')])
+  return { live: live[0] ?? null, text: text[0] ?? null, tts: tts[0] ?? null }
+}
+
+class GeminiError extends Error {
+  status: number
+  constructor(msg: string, status: number) { super(msg); this.status = status }
 }
 
 async function gemini(model: string, body: unknown) {
@@ -74,8 +94,41 @@ async function gemini(model: string, body: unknown) {
     body: JSON.stringify(body),
   })
   const txt = await r.text()
-  if (!r.ok) throw new Error(`Gemini ${model} : ${r.status} ${txt.slice(0, 400)}`)
+  if (!r.ok) throw new GeminiError(`Gemini ${model} : ${r.status} ${txt.slice(0, 400)}`, r.status)
   return JSON.parse(txt)
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/** Modèle retiré ou inconnu : on l'écarte pour de bon. */
+const gone = (e: GeminiError) => e.status === 404 || (e.status === 400 && /not (found|supported)|no longer/i.test(e.message))
+/** Modèle saturé ou limite atteinte (503 « high demand », 429, 500) : passager, on réessaie puis on change de modèle. */
+const busy = (e: GeminiError) => e.status === 503 || e.status === 429 || e.status === 500 || e.status === 504
+
+/**
+ * v1.37 : essaie les modèles du plus récent au plus ancien. Un modèle retiré (404) est écarté ;
+ * un modèle saturé (503/429) est réessayé 2 fois (0,4 s puis 1,2 s) avant de passer au suivant.
+ * La conversation ne s'arrête que si aucun modèle ne répond.
+ */
+async function generate(kind: 'text' | 'tts', body: unknown) {
+  const list = await candidates(kind)
+  if (!list.length) throw new Error(kind === 'text' ? 'Aucun modèle texte Gemini disponible.' : 'Aucun modèle de voix Gemini disponible.')
+  let last: unknown = null
+  for (const model of list.slice(0, 5)) {
+    for (const wait of [0, 400, 1200]) {
+      if (wait) await sleep(wait)
+      try {
+        return await gemini(model, body)
+      } catch (e) {
+        last = e
+        if (!(e instanceof GeminiError)) throw e
+        if (gone(e)) { dead.add(model); break }
+        if (busy(e)) continue
+        throw e
+      }
+    }
+  }
+  if (last instanceof GeminiError && busy(last)) throw new Error('Gemini est très demandé en ce moment. Réessaie dans une minute.')
+  throw last
 }
 
 // ───────── Minutes du mois ─────────
@@ -157,7 +210,7 @@ function liveConfig(o: { system: string; voice: string; ptt: boolean }) {
     contextWindowCompression: { slidingWindow: {} },
     realtimeInputConfig: o.ptt
       ? { automaticActivityDetection: { disabled: true } }
-      : { automaticActivityDetection: { silenceDurationMs: 900, prefixPaddingMs: 200, endOfSpeechSensitivity: 'END_SENSITIVITY_LOW' } },
+      : { automaticActivityDetection: { silenceDurationMs: 1800, prefixPaddingMs: 300, endOfSpeechSensitivity: 'END_SENSITIVITY_LOW' } },
   }
 }
 
@@ -194,8 +247,6 @@ const STRICT_SCHEMA = {
 interface Turn { role: 'user' | 'model'; text: string }
 
 async function strictTurn(b: { system: string; history?: Turn[]; audio?: string; mime?: string; text?: string; fix?: string }) {
-  const m = await models()
-  if (!m.text) throw new Error('Aucun modèle texte Gemini disponible.')
   const contents: Array<{ role: string; parts: unknown[] }> = (b.history ?? []).slice(-40).map((t) => ({ role: t.role, parts: [{ text: t.text }] }))
   const parts: unknown[] = []
   if (b.audio) parts.push({ inlineData: { mimeType: b.mime || 'audio/wav', data: b.audio } })
@@ -203,25 +254,20 @@ async function strictTurn(b: { system: string; history?: Turn[]; audio?: string;
   if (b.fix) parts.push({ text: b.fix })
   if (!parts.length) parts.push({ text: '(début de la séance : ouvre la scène)' })
   contents.push({ role: 'user', parts })
-  const res = await gemini(m.text, {
+  const res = await generate('text', {
     systemInstruction: { parts: [{ text: b.system }] },
     contents,
-    generationConfig: { responseMimeType: 'application/json', responseSchema: STRICT_SCHEMA, temperature: 0.7, maxOutputTokens: 1400 },
+    generationConfig: { responseMimeType: 'application/json', responseSchema: STRICT_SCHEMA, temperature: 0.7, maxOutputTokens: 4096 },
   })
   const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? ''
   return JSON.parse(raw)
 }
 
-async function tts(b: { text: string; voice?: string; slow?: boolean; lang?: string }) {
-  const m = await models()
-  if (!m.tts) throw new Error('Aucun modèle de voix Gemini disponible.')
-  const style = b.lang === 'fr'
-    ? 'Lis en français, calmement et clairement : '
-    : b.slow
-      ? 'Lis en japonais, très lentement, en articulant chaque mot, avec de petites pauses : '
-      : 'Lis en japonais, lentement et clairement, sur un ton chaleureux : '
-  const res = await gemini(m.tts, {
-    contents: [{ parts: [{ text: style + b.text }] }],
+// v1.37 : on n'envoie que la phrase. Avant, une consigne (« Lis en japonais, lentement… ») précédait le texte
+// et les nouveaux modèles de voix la lisaient à voix haute. La lenteur (ゆっくり) est faite dans l'app.
+async function tts(b: { text: string; voice?: string }) {
+  const res = await generate('tts', {
+    contents: [{ parts: [{ text: b.text }] }],
     generationConfig: {
       responseModalities: ['AUDIO'],
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: b.voice || 'Puck' } } },
@@ -231,13 +277,44 @@ async function tts(b: { text: string; voice?: string; slow?: boolean; lang?: str
   return { audio: part?.inlineData?.data ?? '', mime: part?.inlineData?.mimeType ?? 'audio/L16;rate=24000' }
 }
 
+// v1.37 : idées de début de phrase quand Arnold bloque
+const HINTS_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    hints: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          start: { type: 'STRING', description: 'le début de phrase à dire, en japonais (2 à 6 mots), qui finit par « … »' },
+          full: { type: 'STRING', description: 'une phrase complète possible qui commence ainsi, en japonais' },
+          kana: { type: 'STRING', description: 'la phrase complète en kana' },
+          fr: { type: 'STRING', description: 'traduction française de la phrase complète' },
+          point: { type: 'STRING', description: 'le point de grammaire utile, très court (ex. « より », « 〜たい », « に/で »)' },
+        },
+        required: ['start', 'full', 'kana', 'fr'],
+      },
+    },
+  },
+  required: ['hints'],
+}
+
+async function hints(b: { lines?: Turn[]; level?: number; known?: string }) {
+  const convo = (b.lines ?? []).slice(-8).map((t) => `${t.role === 'model' ? 'Sora' : 'Arnold'} : ${t.text}`).join('\n')
+  const res = await generate('text', {
+    systemInstruction: { parts: [{ text: `Tu aides Arnold, un Français de niveau JLPT N4-N3, qui bloque pendant une conversation en japonais avec Sora. Propose exactement 3 débuts de phrase différents qu'il pourrait dire maintenant pour répondre à la dernière réplique de Sora : un très simple, un à son niveau, un un peu plus riche (comparatif, raison avec から, avis avec と思う…). Japonais naturel, parlé, です/ます, seulement des mots courants${b.known ? ` (ses mots : ${String(b.known).slice(0, 1500)})` : ''}. Jamais de rōmaji.` }] },
+    contents: [{ role: 'user', parts: [{ text: `Conversation :\n${convo || '(début)'}\n\nPalier actuel : ${b.level ?? 3} sur 5.` }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: HINTS_SCHEMA, temperature: 0.8, maxOutputTokens: 2048 },
+  })
+  const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
+  return JSON.parse(raw)
+}
+
 async function reading(b: { text: string }) {
-  const m = await models()
-  if (!m.text) throw new Error('Aucun modèle texte Gemini disponible.')
-  const res = await gemini(m.text, {
+  const res = await generate('text', {
     systemInstruction: { parts: [{ text: "Réécris le texte japonais donné entièrement en kana (hiragana, katakana pour les mots étrangers), sans rien ajouter ni enlever, ponctuation gardée. Réponds avec le texte seul." }] },
     contents: [{ role: 'user', parts: [{ text: b.text.slice(0, 600) }] }],
-    generationConfig: { temperature: 0, maxOutputTokens: 400 },
+    generationConfig: { temperature: 0, maxOutputTokens: 2048 },
   })
   return { kana: (res?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim() }
 }
@@ -314,6 +391,7 @@ Deno.serve(async (req) => {
     }
     if (action === 'tts') return json(await tts(b))
     if (action === 'reading') return json(await reading(b))
+    if (action === 'hints') return json(await hints(b))
     return json({ error: 'Action inconnue.' }, 400)
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500)

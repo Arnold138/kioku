@@ -1,6 +1,6 @@
 // v1.36 — Kioku 会話 : le bilan d'une séance, et les cartes créées à partir des erreurs.
 import type { CustomCard } from '../deck'
-import type { ErrorRec, Line, Snapshot } from './session'
+import type { ErrorRec, Hint, Line, Snapshot } from './session'
 import { addError, addFact, addSuccess, endSession, type KaiwaMemory } from './memory'
 
 export const MAX_CARDS = 5
@@ -53,4 +53,13 @@ export function applyToMemory(m: KaiwaMemory, s: Snapshot, scene: string, mode: 
   for (const f of s.facts) next = addFact(next, f)
   const turns = s.lines.filter((l) => l.who === 'me').length
   return endSession(next, { d: now, scene, sec: s.elapsed, turns, errors: s.errors.filter((e) => e.type !== 'naturel').length, goals: s.goals.length, level: s.level, mode }, countsAsRep(s))
+}
+
+/** v1.37 : une idée de phrase (là où il a bloqué) devient une carte perso. null si déjà dans ses cartes. */
+export function hintToCard(h: Hint, custom: Record<string, CustomCard>): NewCard | null {
+  const jp = (h.full || '').trim()
+  if (!jp || !h.fr) return null
+  const have = new Set(Object.values(custom).filter((c) => !c.del).map((c) => norm(c.jp)))
+  if (have.has(norm(jp))) return null
+  return { jp, kana: (h.kana || '').trim(), fr: h.fr.trim(), note: `会話 · là où tu as bloqué${h.point ? ` · ${h.point}` : ''} · commence par 「${h.start.replace(/[…\.]+$/, '')}…」` }
 }

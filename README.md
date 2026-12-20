@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.37 — 会話 plus vivant
+
+- **Sora est plus vivant** : il **réagit d'abord** à ce que tu dis (「へえ〜！」「ほんと？」「いいなあ」, jamais deux fois pareil), **ne répète plus ta phrase**, partage un petit bout de lui (souvenir, avis, blague) et **relance avec une question liée à ta réponse**. Une faute est corrigée en 2-3 mots dans sa réaction, pas en redisant toute ta phrase.
+- **Sora ne lit plus ses consignes à voix haute** : la voix recevait une consigne (« Lis en japonais, lentement… ») avant chaque phrase, et la lisait. Elle ne reçoit plus que la phrase ; le ralenti (ゆっくり, paliers faciles) est fait dans l'app, sans changer la hauteur de la voix.
+- **Plus de bruit de souffle** à la fin des phrases : la fin de chaque réplique est nettoyée (coupée après la dernière syllabe, avec un fondu).
+- **Sora attend que tu aies fini** : tu peux chercher tes mots. La fin de ta phrase = environ 2 secondes de silence (avant : 1,2 s). Sora ne relance plus tout seul au bout de 9-10 s, mais seulement après 40 s.
+- **Des idées pour répondre** : quand c'est ton tour et que tu ne dis rien pendant 7 s (ou si tu touches **💡 Des idées pour répondre**), 3 débuts de phrase apparaissent sous la conversation (simple, à ton niveau, plus riche). Touche-en un pour voir la phrase entière et sa traduction, **＋** pour en faire une **carte** dans tes révisions.
+- **Bilan** : une section **« Là où tu as bloqué »** reprend toutes les idées montrées, avec **＋** ou **Tout ajouter**.
+- **Plus d'arrêt « high demand » (503)** : si Gemini est saturé, Kioku réessaie tout seul puis passe à un autre modèle ; la conversation ne s'arrête que si aucun ne répond.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`), les idées ajoutées sont des cartes perso normales. Copie `kioku:backup:avant-v1.37` à la première ouverture.
+
 ## Nouveautés de la version 1.36.1 — 会話 marche sur iPhone
 
 - **Correction** : sur iPhone, 会話 s'arrêtait tout de suite avec « AudioSession category is not compatible with audio capture ». Kioku réglait le son en **lecture seule** (pour jouer même en mode silencieux), ce qui **bloquait le micro**. Pendant 会話, le son passe maintenant en **lecture + micro**, puis revient comme avant en sortant.

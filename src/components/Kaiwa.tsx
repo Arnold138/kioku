@@ -9,8 +9,8 @@ import { buildPrompt } from '../lib/kaiwa/prompt'
 import { startLevel, LEVEL_NAME } from '../lib/kaiwa/level'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repOf, sceneById, sceneOfDay, type Scene } from '../lib/kaiwa/scenes'
-import { KaiwaSession, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
-import { accuracy, applyToMemory, errorsToCards, type NewCard } from '../lib/kaiwa/result'
+import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
+import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
 import { Icon } from './ui'
 
 type Display = 'kanji' | 'kana' | 'romaji'
@@ -152,7 +152,7 @@ export function Kaiwa() {
         />
       )}
       {phase === 'live' && snap && (
-        <Live snap={snap} scene={scene} rep={rep} prefs={prefs} setPrefs={setPrefs} session={session.current} end={finish} />
+        <Live snap={snap} scene={scene} rep={rep} prefs={prefs} setPrefs={setPrefs} session={session.current} end={finish} known={vocab.known.slice(0, 400).join('、')} />
       )}
       {phase === 'bilan' && snap && (
         <Bilan snap={snap} scene={scene} rep={rep} cards={cards} acc={finalAcc} left={left} again={replayScene} close={() => setKaiwa(false)} />
@@ -265,7 +265,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 // ═════════ 2 · La conversation ═════════
-export function Live({ snap, scene, rep, prefs, setPrefs, session, end }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void }) {
+export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string }) {
   const goals = goalsFor(scene, rep)
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
   const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
@@ -273,6 +273,10 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end }: { snap
   const [reveal, setReveal] = useState(false)
   const [slow, setSlow] = useState(false)
   useEffect(() => setReveal(false), [lastErr])
+  // v1.37 : il bloque depuis quelques secondes → les idées de début de phrase arrivent toutes seules
+  useEffect(() => {
+    if (snap.stuck && !snap.hints && !snap.hintsState) void session?.hints(known)
+  }, [snap.stuck]) // eslint-disable-line react-hooks/exhaustive-deps
   const label = snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
   const orbScale = snap.status === 'listening' && snap.hearing ? 1 + Math.min(0.25, snap.peak * 1.6) : 1
 
@@ -325,6 +329,13 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end }: { snap
         </div>
       )}
 
+      {snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? (
+        <Hints hints={snap.hints} state={snap.hintsState} retry={() => session?.hints(known)} display={prefs.display} />
+      ) : null}
+      {snap.status === 'listening' && !snap.stuck && !snap.hints && !snap.hintsState && (
+        <button className="kw-idea-btn" onClick={() => session?.hints(known)}>💡 Des idées pour répondre</button>
+      )}
+
       <div className="kw-controls">
         <button className="kw-round" onClick={() => session?.replay()} aria-label="Réécouter">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /></svg>
@@ -334,6 +345,40 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end }: { snap
       </div>
       <button className={'kw-slow' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow}>{slow ? 'Sora parle plus lentement' : 'ゆっくり · Plus lentement'}</button>
     </>
+  )
+}
+
+/** v1.37 : idées de début de phrase, et « ＋ » pour en faire une carte dans tes révisions. */
+function Hints({ hints, state, retry, display }: { hints?: Hint[]; state?: 'loading' | 'error'; retry: () => void; display: Display }) {
+  const { state: app, addCustom } = useStore()
+  const [open, setOpen] = useState<number | null>(null)
+  const [added, setAdded] = useState<Set<string>>(new Set())
+  if (state === 'loading') return <div className="kw-hints"><span className="kw-hints-h">💡 Je cherche des idées…</span></div>
+  if (state === 'error') return <div className="kw-hints"><button className="kw-link" onClick={retry}>💡 Pas d'idées pour l'instant · réessayer</button></div>
+  if (!hints?.length) return null
+  const add = (h: Hint) => {
+    const c = hintToCard(h, app.custom)
+    if (c) addCustom(c)
+    setAdded((s) => new Set(s).add(h.full))
+  }
+  return (
+    <div className="kw-hints">
+      <span className="kw-hints-h">💡 Tu peux commencer par…</span>
+      {hints.map((h, i) => (
+        <div key={i} className={'kw-hint' + (open === i ? ' open' : '')}>
+          <button className="kw-hint-main" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
+            <span className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? toRomaji(h.kana.slice(0, Math.max(4, h.start.length + 2))) + '…' : h.start}</span>
+            {open === i && (
+              <small>
+                <span className="jp">{display === 'kanji' ? h.full : display === 'kana' ? h.kana : toRomaji(h.kana)}</span>
+                <em>{h.fr}{h.point ? ` · ${h.point}` : ''}</em>
+              </small>
+            )}
+          </button>
+          <button className="kw-hint-add" onClick={() => add(h)} disabled={added.has(h.full)} aria-label="Ajouter en carte">{added.has(h.full) ? '✓' : '＋'}</button>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -441,6 +486,7 @@ export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { sn
             ))}
           </div>
         )}
+        {(snap.allHints?.length ?? 0) > 0 && <HintCards hints={snap.allHints!} />}
         {snap.newWord && (
           <div className="kw-card">
             <div className="kw-card-h"><b>Mot nouveau</b></div>
@@ -452,5 +498,37 @@ export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { sn
       {nextRep && <button className="kw-go" onClick={again}>Rejouer la scène ({rep + 1} / 3)</button>}
       <button className="kw-quit" onClick={close}>Terminer · {mins(left)} min restantes ce mois</button>
     </>
+  )
+}
+
+/** v1.37 : au bilan, les phrases proposées quand tu as bloqué, à ajouter en cartes. */
+function HintCards({ hints }: { hints: Hint[] }) {
+  const { state: app, addCustom } = useStore()
+  const [added, setAdded] = useState<Set<string>>(new Set())
+  const list = hints.filter((h, i) => hints.findIndex((x) => x.full === h.full) === i).slice(0, 9)
+  const addAll = () => {
+    const next = new Set(added)
+    for (const h of list) {
+      if (next.has(h.full)) continue
+      const c = hintToCard(h, useStore.getState().state.custom)
+      if (c) addCustom(c)
+      next.add(h.full)
+    }
+    setAdded(next)
+  }
+  const exists = (h: Hint) => !hintToCard(h, app.custom)
+  return (
+    <div className="kw-card">
+      <div className="kw-card-h"><b>Là où tu as bloqué</b><button className="kw-link" onClick={addAll}>Tout ajouter</button></div>
+      {list.map((h, i) => {
+        const done = added.has(h.full) || exists(h)
+        return (
+          <div key={i} className="kw-cardrow kw-hintrow">
+            <span className="grow"><span className="jp">{h.full}</span><small>{h.fr}</small></span>
+            <button className="kw-hint-add" disabled={done} onClick={() => { const c = hintToCard(h, useStore.getState().state.custom); if (c) addCustom(c); setAdded((s) => new Set(s).add(h.full)) }} aria-label="Ajouter en carte">{done ? '✓' : '＋'}</button>
+          </div>
+        )
+      })}
+    </div>
   )
 }

@@ -10,7 +10,7 @@ describe('v1.36.1 — micro de 会話 sur iPhone', () => {
   afterEach(() => { delete nav.audioSession })
 
   it('version identique partout', () => {
-    expect(pkg.version).toBe('1.36.1')
+    expect(pkg.version).toMatch(/^1\.3[6-9]\./)
     expect(APP_VERSION).toBe(pkg.version)
   })
 

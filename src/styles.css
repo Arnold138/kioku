@@ -1364,3 +1364,19 @@ a { color: var(--accent); }
 .kw-lazy .btn { background: #9a5cf6; margin-top: 8px; }
 .kw-lazy-dot { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, #c99bff 0%, #9a5cf6 60%, transparent 70%); animation: kwLazy 1.1s ease-in-out infinite; }
 @keyframes kwLazy { 0%, 100% { transform: scale(0.8); opacity: 0.6 } 50% { transform: scale(1.05); opacity: 1 } }
+
+/* v1.37 : idées de début de phrase (会話) */
+.kw-idea-btn { align-self: center; flex: none; padding: 8px 14px; border-radius: 999px; font: inherit; font-size: 14px; color: #e4d6ff; background: #b57bff1f; box-shadow: inset 0 0 0 1px #b57bff55; }
+.kw-hints { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 16px; background: #b57bff14; box-shadow: inset 0 0 0 1px #b57bff44; flex: none; max-height: 36vh; overflow-y: auto; }
+.kw-hints-h { font-size: 13px; color: #cbbcf0; }
+.kw-hint { display: flex; align-items: center; gap: 8px; }
+.kw-hint-main { flex: 1; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 9px 12px; border-radius: 12px; font: inherit; color: #f1efff; background: #ffffff0d; }
+.kw-hint-main > span { font-size: 17px; }
+.kw-hint-main small { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: #e4d6ff; }
+.kw-hint-main em { font-style: normal; color: #cbbcf0; font-size: 13px; }
+.kw-hint-add { flex: none; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; color: #fff; background: #9a5cf6; }
+.kw-hint-add:disabled { background: #2e7d5b; opacity: 0.9; }
+.kw-card-h .kw-link { margin-left: auto; }
+.kw-hintrow { flex-direction: row !important; align-items: center; gap: 10px; }
+.kw-hintrow .grow { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.kw-hintrow .kw-hint-add { height: 36px; }
