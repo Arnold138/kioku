@@ -1,7 +1,7 @@
 // v1.36 — Kioku 会話 : une séance de conversation, en mode Fluide (Gemini Live, voix en direct)
 // ou Strict (chaque réplique vérifiée avant d'être lue).
 import { call, reportUsage, KaiwaError } from './api'
-import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, type Mic } from './audio'
+import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
 import { checkReply } from './vocab'
 import { clampLevel, nextLevel, type Level, type LevelState } from './level'
 import { tooHardNote, silenceNote } from './prompt'
@@ -34,6 +34,9 @@ export interface ErrorRec {
 
 export interface NewWord { word: string; reading: string; meaning: string }
 
+/** v1.37 : une idée de début de phrase quand Arnold bloque. */
+export interface Hint { start: string; full: string; kana: string; fr: string; point?: string }
+
 export interface Snapshot {
   status: Status
   lines: Line[]
@@ -53,6 +56,13 @@ export interface Snapshot {
   errorKind?: KaiwaError['kind']
   summary?: string
   sceneEnded: boolean
+  /** v1.37 : c'est à lui de parler et il n'a encore rien dit depuis quelques secondes */
+  stuck?: boolean
+  /** v1.37 : idées de début de phrase pour la réplique en cours */
+  hints?: Hint[]
+  hintsState?: 'loading' | 'error'
+  /** v1.37 : toutes les idées montrées pendant la séance (pour le bilan) */
+  allHints?: Hint[]
 }
 
 export interface SessionOpts {
@@ -93,7 +103,8 @@ export class KaiwaSession {
   private speechSeen = 0
   private quiet = 0
   private waitQuiet = 0
-  private lastAudio: { pcm: ArrayBuffer; rate: number } | null = null
+  private lastAudio: { x: Float32Array; rate: number } | null = null
+  private hintSeq = 0
   private busy = false
   private slowAlways = false
 
@@ -146,7 +157,9 @@ export class KaiwaSession {
   // ───────── Lignes de la conversation ─────────
   private push(who: Line['who'], text: string, extra: Partial<Line> = {}): Line {
     const line: Line = { id: ++this.seq, who, text, ...extra }
-    this.set({ lines: [...this.s.lines, line] })
+    // v1.37 : quand quelqu'un parle, les idées de la réplique précédente disparaissent
+    if (who === 'sora' || text.trim()) { this.hintSeq++; this.set({ lines: [...this.s.lines, line], stuck: false, hints: undefined, hintsState: undefined }) }
+    else this.set({ lines: [...this.s.lines, line] })
     return line
   }
 
@@ -278,19 +291,26 @@ export class KaiwaSession {
     }
     this.set({ status: 'listening' })
     this.nudgedThisTurn = false
-    // il se tait : Sora redit plus simplement (mode Libre seulement ; en mode Appuyer, il réfléchit tranquillement)
-    if (!this.o.ptt) {
-      const wait = () => {
-        this.clearSilence()
-        this.silenceTimer = setTimeout(() => {
-          if (this.player.playing) return wait()
-          if (this.nudgedThisTurn || this.s.status !== 'listening') return
+    // v1.37 : Sora attend qu'il ait fini de chercher ses mots. Après 7 s sans rien dire, les idées de début
+    // de phrase apparaissent ; Sora ne relance (plus simplement) qu'après 40 s, et seulement en mode Libre.
+    const wait = (ms: number, then: () => void) => {
+      this.clearSilence()
+      this.silenceTimer = setTimeout(() => {
+        if (this.player.playing) return wait(ms, then)
+        if (this.s.status !== 'listening') return
+        then()
+      }, ms)
+    }
+    wait(7000, () => {
+      this.set({ stuck: true })
+      if (!this.o.ptt) {
+        wait(33000, () => {
+          if (this.nudgedThisTurn) return
           this.nudgedThisTurn = true
           this.sendText(silenceNote(this.s.level), true)
-        }, 9000)
+        })
       }
-      wait()
-    }
+    })
   }
 
   private clearSilence() {
@@ -309,14 +329,16 @@ export class KaiwaSession {
     if (!this.recOn) return
     this.rec.push(pcm)
     if (this.o.ptt) return
-    // mode Libre : la fin de ta phrase = 1,2 s de silence après avoir parlé ; rien pendant 10 s = silence
-    if (peak > 0.05) { this.speechSeen++; this.quiet = 0 } else this.quiet++
-    if (this.speechSeen >= 2 && this.quiet >= 12) void this.finishListening(false)
+    // v1.37 : mode Libre plus patient. La fin de ta phrase = 2,2 s de silence après avoir parlé (tu peux chercher
+    // tes mots) ; rien pendant 7 s → les idées apparaissent ; Sora ne relance qu'après 45 s de silence.
+    if (peak > 0.05) { this.speechSeen++; this.quiet = 0; if (this.s.stuck) this.set({ stuck: false }) } else this.quiet++
+    if (this.speechSeen >= 2 && this.quiet >= 22) void this.finishListening(false)
     else if (this.speechSeen < 2) {
       this.waitQuiet++
-      if (this.waitQuiet >= 100) void this.finishListening(true)
+      if (this.waitQuiet === 70) this.set({ stuck: true })
+      if (this.waitQuiet >= 450) void this.finishListening(true)
     }
-    if (this.rec.length >= 250) void this.finishListening(false) // 25 s au plus
+    if (this.rec.length >= 400) void this.finishListening(false) // 40 s au plus
   }
 
   private listen() {
@@ -326,6 +348,11 @@ export class KaiwaSession {
     this.waitQuiet = 0
     this.recOn = !this.o.ptt
     this.set({ status: 'listening', hearing: this.recOn })
+    // mode Appuyer : il réfléchit tranquillement, les idées viennent au bout de 7 s
+    if (this.o.ptt) {
+      this.clearSilence()
+      this.silenceTimer = setTimeout(() => { if (this.s.status === 'listening' && !this.s.hearing) this.set({ stuck: true }) }, 7000)
+    }
   }
 
   private async finishListening(silent: boolean) {
@@ -397,10 +424,13 @@ export class KaiwaSession {
   private async say(text: string, lang: 'ja' | 'fr') {
     this.set({ status: 'speaking' })
     try {
-      const a = await call<{ audio: string; mime: string }>('tts', { text, voice: this.o.voice ?? 'Puck', slow: this.slowAlways || this.lv.level <= 2, lang })
+      const a = await call<{ audio: string; mime: string }>('tts', { text, voice: this.o.voice ?? 'Puck', lang })
       if (!a.audio) return
-      this.lastAudio = { pcm: fromBase64(a.audio), rate: rateOf(a.mime) }
-      await this.player.playAll(this.lastAudio.pcm, this.lastAudio.rate)
+      const rate = rateOf(a.mime)
+      // v1.37 : souffle de fin coupé ; ゆっくり / paliers 1-2 ralentis dans l'app (sans changer la hauteur de la voix)
+      const speed = lang === 'fr' ? 1 : this.slowAlways ? 0.82 : this.lv.level <= 2 ? 0.88 : 1
+      this.lastAudio = { x: cleanVoice(fromBase64(a.audio), rate, speed), rate }
+      await this.player.playFloat(this.lastAudio.x, this.lastAudio.rate)
     } catch {
       /* pas de voix : le texte reste à l'écran */
     }
@@ -432,6 +462,23 @@ export class KaiwaSession {
     } else void this.finishListening(false)
   }
 
+  /** v1.37 : idées de début de phrase pour répondre à la dernière réplique de Sora. */
+  async hints(known?: string) {
+    if (this.closed || this.s.hintsState === 'loading') return
+    if (this.s.hints?.length) return
+    const seq = this.hintSeq
+    this.set({ hintsState: 'loading', stuck: true })
+    try {
+      const lines = this.s.lines.filter((l) => l.text.trim()).slice(-8).map((l) => ({ role: l.who === 'sora' ? 'model' : 'user', text: l.text }))
+      const r = await call<{ hints?: Hint[] }>('hints', { lines, level: this.s.level, known })
+      if (seq !== this.hintSeq) return // la conversation a avancé entre-temps
+      const hs = (r.hints ?? []).filter((h) => h.start && h.full).slice(0, 3)
+      this.set({ hints: hs, hintsState: undefined, allHints: [...(this.s.allHints ?? []), ...hs] })
+    } catch {
+      if (seq === this.hintSeq) this.set({ hintsState: 'error' })
+    }
+  }
+
   /** Mode Strict, écoute libre : « J'ai fini ». */
   doneSpeaking() {
     if (this.o.mode === 'strict' && this.recOn) void this.finishListening(false)
@@ -441,7 +488,7 @@ export class KaiwaSession {
   async replay() {
     if (this.o.mode === 'strict' && this.lastAudio && !this.busy) {
       this.recOn = false
-      await this.player.playAll(this.lastAudio.pcm, this.lastAudio.rate)
+      await this.player.playFloat(this.lastAudio.x, this.lastAudio.rate)
       this.listen()
     } else if (this.o.mode === 'fluide') {
       this.sendText('[Kioku] Arnold demande : もう一回. Répète exactement ta dernière réplique, plus lentement.', true)

@@ -1,4 +1,5 @@
 import { setMicAudioSession } from '../tts'
+import { timeStretch } from '../stretch'
 // v1.36 — Kioku 会話 : micro (PCM 16 kHz) et lecture des réponses (PCM 24 kHz).
 // Sur iPhone, tout doit démarrer depuis un tap (règle de Safari pour le son et le micro).
 
@@ -101,11 +102,49 @@ export function toWav(chunks: ArrayBuffer[], rate = 16000): ArrayBuffer {
   return out
 }
 
+/**
+ * v1.37 — Nettoie une phrase de Sora avant de la jouer : les modèles de voix finissent souvent par un souffle
+ * (« bruit de vent »). On coupe tout ce qui suit la dernière syllabe (énergie nettement plus basse que la voix),
+ * avec un fondu de 40 ms, et un fondu d'entrée de 8 ms (pas de « clic »).
+ * Renvoie des échantillons flottants (-1 → 1), ralentis sans changer la hauteur si `speed` < 1.
+ */
+export function cleanVoice(pcm: ArrayBuffer, rate: number, speed = 1): Float32Array {
+  const i16 = new Int16Array(pcm)
+  const x = new Float32Array(i16.length)
+  for (let i = 0; i < i16.length; i++) x[i] = i16[i] / 0x8000
+  const win = Math.max(1, Math.round(rate * 0.02))
+  const n = Math.floor(x.length / win)
+  if (n < 4) return x
+  const rms = new Float32Array(n)
+  let max = 0
+  for (let w = 0; w < n; w++) {
+    let e = 0
+    for (let i = w * win; i < (w + 1) * win; i++) e += x[i] * x[i]
+    rms[w] = Math.sqrt(e / win)
+    if (rms[w] > max) max = rms[w]
+  }
+  const thr = Math.max(0.012, max * 0.14)
+  let last = n - 1
+  while (last > 0 && rms[last] < thr) last--
+  let first = 0
+  while (first < last && rms[first] < thr * 0.5) first++
+  const start = Math.max(0, first * win - Math.round(rate * 0.03))
+  const end = Math.min(x.length, (last + 1) * win + Math.round(rate * 0.08))
+  let y: Float32Array = x.slice(start, end)
+  const fin = Math.min(y.length, Math.round(rate * 0.008))
+  for (let i = 0; i < fin; i++) y[i] *= i / fin
+  const fout = Math.min(y.length, Math.round(rate * 0.04))
+  for (let i = 0; i < fout; i++) y[y.length - 1 - i] *= i / fout
+  if (speed < 0.99) y = timeStretch(y, rate, speed)
+  return y
+}
+
 /** Lecteur de PCM 16 bits (24 kHz par défaut), sans trou entre les morceaux, avec arrêt immédiat. */
 export class Player {
   private ctx: AudioContext
   private at = 0
   private sources = new Set<AudioBufferSourceNode>()
+  private waiting = new Set<() => void>()
   rate = 1
   onIdle?: () => void
 
@@ -143,6 +182,30 @@ export class Player {
     }
   }
 
+  /** v1.37 : joue des échantillons flottants (voix nettoyée) et attend la fin. */
+  playFloat(x: Float32Array, sampleRate = 24000): Promise<void> {
+    return new Promise((done) => {
+      if (!x.length) return done()
+      const resolve = () => { this.waiting.delete(resolve); done() }
+      this.waiting.add(resolve)
+      const buf = this.ctx.createBuffer(1, x.length, sampleRate)
+      buf.getChannelData(0).set(x)
+      const src = this.ctx.createBufferSource()
+      src.buffer = buf
+      src.connect(this.ctx.destination)
+      const now = this.ctx.currentTime
+      if (this.at < now + 0.03) this.at = now + 0.03
+      src.start(this.at)
+      this.at += buf.duration
+      this.sources.add(src)
+      src.onended = () => {
+        this.sources.delete(src)
+        if (!this.sources.size) this.onIdle?.()
+        resolve()
+      }
+    })
+  }
+
   /** Joue un son entier et attend la fin. */
   playAll(pcm: ArrayBuffer, sampleRate = 24000): Promise<void> {
     return new Promise((resolve) => {
@@ -156,6 +219,7 @@ export class Player {
   stop() {
     for (const s of this.sources) { try { s.onended = null; s.stop() } catch { /* déjà fini */ } }
     this.sources.clear()
+    for (const r of [...this.waiting]) r()
     this.at = 0
     this.onIdle?.()
   }
