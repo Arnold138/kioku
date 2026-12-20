@@ -125,6 +125,21 @@ function synthFr(text: string, rate: number): Promise<void> {
 // v1.26 — Les sons enregistrés passent par le Web Audio : sur iPhone, une fois débloqué par un tap,
 // il peut jouer seul ensuite (écoute en boucle, voiture, retournement de carte). Avant, le lecteur audio était
 // souvent refusé hors d'un tap et c'était la voix de l'iPhone (féminine) qui parlait à la place.
+// v1.36.1 — Catégorie audio de l'iPhone. « playback » joue même en mode silencieux, mais Safari y refuse le micro
+// (« AudioSession category is not compatible with audio capture »). Pendant 会話 on passe en « play-and-record ».
+let micOn = false
+function setAudioSession(type: 'playback' | 'play-and-record' | 'auto') {
+  try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } }
+    if (nav.audioSession && nav.audioSession.type !== type) nav.audioSession.type = type
+  } catch { /* navigateur sans audioSession */ }
+}
+/** À appeler avant d'ouvrir le micro (true) et quand on quitte l'écran qui l'utilise (false). */
+export function setMicAudioSession(on: boolean) {
+  micOn = on
+  setAudioSession(on ? 'play-and-record' : 'playback')
+}
+
 type Ctx = AudioContext
 let ctx: Ctx | null = null
 function getCtx(): Ctx | null {
@@ -133,8 +148,7 @@ function getCtx(): Ctx | null {
   if (!C) return null
   try {
     // iPhone : jouer même en mode silencieux, comme une appli de musique
-    const nav = navigator as Navigator & { audioSession?: { type: string } }
-    if (nav.audioSession) nav.audioSession.type = 'playback'
+    setAudioSession(micOn ? 'play-and-record' : 'playback')
     ctx = new C()
   } catch {
     ctx = null
