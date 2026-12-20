@@ -251,7 +251,22 @@ async function liveToken(uid: string, b: { system: string; voice?: string; ptt?:
   const now = Date.now()
   const config = liveConfig({ system: b.system, voice: b.voice || 'Puck', ptt: !!b.ptt })
   const base = { uses: 1, expireTime: new Date(now + (minutes + 2) * 60_000).toISOString(), newSessionExpireTime: new Date(now + 2 * 60_000).toISOString() }
-  const tries = [{ ...base, liveConnectConstraints: { model: `models/${m.live}`, config } }, base]
+  // Réglages de la séance : envoyés par l'app au début de la connexion, et verrouillés dans le jeton quand Google l'accepte.
+  const setup = {
+    setup: {
+      model: `models/${m.live}`,
+      generationConfig: { responseModalities: config.responseModalities, speechConfig: config.speechConfig },
+      systemInstruction: config.systemInstruction,
+      tools: config.tools,
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      contextWindowCompression: config.contextWindowCompression,
+      realtimeInputConfig: config.realtimeInputConfig,
+    },
+  }
+  // En REST, le champ de verrouillage s'appelle « bidiGenerateContentSetup » (doc Google, v1beta).
+  // Si Google le refuse, on retombe sur un jeton simple (une seule utilisation, quelques minutes).
+  const tries = [{ ...base, bidiGenerateContentSetup: setup.setup }, base]
   let lastErr = ''
   for (const body of tries) {
     const r = await fetch(`${API}/auth_tokens`, { method: 'POST', headers: { 'x-goog-api-key': KEY(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -259,21 +274,7 @@ async function liveToken(uid: string, b: { system: string; voice?: string; ptt?:
     if (r.ok) {
       const j = JSON.parse(txt)
       const token = j.name ?? j.token?.name
-      if (token) {
-        const setup = {
-          setup: {
-            model: `models/${m.live}`,
-            generationConfig: { responseModalities: config.responseModalities, speechConfig: config.speechConfig },
-            systemInstruction: config.systemInstruction,
-            tools: config.tools,
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            contextWindowCompression: config.contextWindowCompression,
-            realtimeInputConfig: config.realtimeInputConfig,
-          },
-        }
-        return { wsUrl: `${WS_CONSTRAINED}?access_token=${encodeURIComponent(token)}`, setup, model: m.live, maxSec: minutes * 60 }
-      }
+      if (token) return { wsUrl: `${WS_CONSTRAINED}?access_token=${encodeURIComponent(token)}`, setup, model: m.live, maxSec: minutes * 60 }
     }
     lastErr = `${r.status} ${txt.slice(0, 300)}`
   }

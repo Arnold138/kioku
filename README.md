@@ -15,6 +15,7 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 - **Texte caché par défaut**, avec **Kanji · Kana · Rōmaji** au choix. Boutons **Réécouter**, **Plus simple**, **ゆっくり**.
 - **Bilan** : objectifs, % de phrases justes, palier final, versions plus naturelles, mot nouveau. **Tes erreurs deviennent des cartes perso** (5 au plus, marquées « 会話 ») dans tes révisions.
 - **Budget** : 300 minutes par mois au plus (environ 10 min par jour), compté et bloqué côté serveur.
+- **L'app reste aussi rapide** : 会話 n'est **chargé que quand tu l'ouvres** (rien de plus au démarrage ni pendant tes révisions). Si un souci arrive dans 会話, **seul 会話 se ferme** : tes cartes et le reste de l'app continuent normalement.
 - **À faire une fois** : créer une clé sur aistudio.google.com (avec une alerte de budget) et l'ajouter dans Supabase → Edge Functions → Secrets → `GEMINI_API_KEY`. La clé ne quitte jamais Supabase. Le code de la fonction est dans `supabase/functions/kaiwa/`, les tables dans `supabase/kaiwa.sql`.
 
 **Sécurité** : format de sauvegarde inchangé (`kioku:v1`), rien de nouveau dans la sauvegarde (les cartes créées sont des cartes perso normales ; la mémoire de Sora est dans une table à part, `kaiwa_memory`). Copie `kioku:backup:avant-v1.36` à la première ouverture.

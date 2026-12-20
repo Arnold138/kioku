@@ -1357,3 +1357,10 @@ a { color: var(--accent); }
 .kw-cardrow .g { color: var(--green); }
 .kw-cardrow s { color: var(--muted); }
 .kw-cardrow small { font-size: 13px; color: var(--muted); line-height: 1.4; }
+
+/* v1.36 : écran d'attente pendant le chargement de 会話 (chargé à la demande) */
+.kw-lazy { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: #f1efff; background: radial-gradient(120% 60% at 50% 0%, #24164a 0%, #0a0a18 55%, #07070f 100%); }
+.kw-lazy span { color: #cbbcf0; font-size: 15px; max-width: 300px; }
+.kw-lazy .btn { background: #9a5cf6; margin-top: 8px; }
+.kw-lazy-dot { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, #c99bff 0%, #9a5cf6 60%, transparent 70%); animation: kwLazy 1.1s ease-in-out infinite; }
+@keyframes kwLazy { 0%, 100% { transform: scale(0.8); opacity: 0.6 } 50% { transform: scale(1.05); opacity: 1 } }

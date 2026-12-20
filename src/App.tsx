@@ -11,7 +11,7 @@ import { Progress } from './components/Progress'
 import { Settings } from './components/Settings'
 import { Study } from './components/Study'
 import { LoopPlayer } from './components/LoopPlayer'
-import { Kaiwa } from './components/Kaiwa'
+import { KaiwaLazy } from './components/KaiwaLazy'
 import { downloadVoices, pauseVoiceDownload } from './lib/voicecache'
 import { AddCard } from './components/AddCard'
 import { autoSnapshot } from './lib/snapshots'
@@ -155,7 +155,7 @@ export default function App() {
 
       <AnimatePresence>{session && <Study key="study" />}</AnimatePresence>
       {loop && !session && <LoopPlayer />}
-      {kaiwa && !session && !loop && <Kaiwa />}
+      {kaiwa && !session && !loop && <KaiwaLazy />}
       <AddCard open={addOpen} editId={editId} onClose={() => setAddOpen(false)} />
       <Toasts />
     </div>

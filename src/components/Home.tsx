@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { preloadKaiwa } from './KaiwaLazy'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { countDue, ALL, exerciseQueue, type ExoKind, type StudyKind, type Filter } from '../lib/queue'
@@ -242,7 +243,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
         </motion.div>
 
         {/* v1.36 : 会話 — parler avec Sora, toujours accessible (même quand les révisions sont finies) */}
-        <motion.button variants={item} whileTap={{ scale: 0.98 }} className="kw-home" onClick={() => setKaiwa(true)}>
+        <motion.button variants={item} whileTap={{ scale: 0.98 }} className="kw-home" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)}>
           <span className="kw-home-ic" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M4 5.5C4 4.7 4.7 4 5.5 4h13c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.2 3.4c-.5.4-1.3 0-1.3-.6V16h-.5C4.7 16 4 15.3 4 14.5z" /></svg>
           </span>
