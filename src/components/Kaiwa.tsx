@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
-import { keepAwake } from '../lib/tts'
+import { keepAwake, setMicAudioSession } from '../lib/tts'
 import { getStatus, toKana, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
 import { buildVocab } from '../lib/kaiwa/vocab'
 import { buildPrompt } from '../lib/kaiwa/prompt'
@@ -66,6 +66,7 @@ export function Kaiwa() {
     return () => {
       alive = false
       void session.current?.stop()
+      setMicAudioSession(false) // on rend à Kioku le son « lecture » (marche même en mode silencieux)
     }
   }, [])
 
@@ -80,6 +81,8 @@ export function Kaiwa() {
   const left = status ? status.capSec - status.usedSec : 0
 
   const start = async () => {
+    // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
+    setMicAudioSession(true)
     const level = startLevel(mem.level).level
     const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: prefs.mode, now: Date.now() })
     const s = new KaiwaSession({ mode: prefs.mode, ptt: prefs.ptt, system, runs: vocab.runs, level, onUpdate: (x) => setSnap(x) })

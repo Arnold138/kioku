@@ -4,6 +4,13 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.36.1 — 会話 marche sur iPhone
+
+- **Correction** : sur iPhone, 会話 s'arrêtait tout de suite avec « AudioSession category is not compatible with audio capture ». Kioku réglait le son en **lecture seule** (pour jouer même en mode silencieux), ce qui **bloquait le micro**. Pendant 会話, le son passe maintenant en **lecture + micro**, puis revient comme avant en sortant.
+- Même correction pour l'enregistrement au micro des autres exercices.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.36.1` à la première ouverture.
+
 ## Nouveautés de la version 1.36 — 会話 : parler avec Sora
 
 - Sur l'accueil, une carte **« 会話 · Parler avec Sora »** (et une 4ᵉ tuile violette dans le choix du mode). Sora est un tuteur japonais qui **reste à ton niveau** : il connaît **tes mots retenus**, tes mots en cours, **tes erreurs fréquentes** et ce que tu lui as raconté.

@@ -1,3 +1,4 @@
+import { setMicAudioSession } from './tts'
 // v1.10 — Micro : enregistrement (shadowing) et reconnaissance vocale japonaise (production orale).
 // Tout passe par les API du navigateur, sans service payant. Sur iPhone, le micro demande une autorisation
 // la première fois, et doit être lancé par un tap (jamais tout seul).
@@ -19,6 +20,7 @@ export interface Recording {
 
 /** Démarre un enregistrement (s'arrête tout seul au bout de `maxMs`). */
 export async function startRecording(maxMs = 15_000, onAutoStop?: () => void): Promise<Recording> {
+  setMicAudioSession(true)
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
   const mime = pickMime()
   const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined)
@@ -26,7 +28,7 @@ export async function startRecording(maxMs = 15_000, onAutoStop?: () => void): P
   rec.ondataavailable = (e) => {
     if (e.data.size) chunks.push(e.data)
   }
-  const release = () => stream.getTracks().forEach((t) => t.stop()) // éteint le voyant du micro
+  const release = () => { stream.getTracks().forEach((t) => t.stop()); setMicAudioSession(false) } // éteint le voyant du micro
   let resolveStop: (url: string | null) => void = () => {}
   const stopped = new Promise<string | null>((res) => (resolveStop = res))
   rec.onstop = () => {

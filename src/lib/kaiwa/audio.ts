@@ -1,3 +1,4 @@
+import { setMicAudioSession } from '../tts'
 // v1.36 — Kioku 会話 : micro (PCM 16 kHz) et lecture des réponses (PCM 24 kHz).
 // Sur iPhone, tout doit démarrer depuis un tap (règle de Safari pour le son et le micro).
 
@@ -48,6 +49,7 @@ export const newAudioContext = (): AudioContext => {
  * `ctx` : un AudioContext créé pendant le tap (obligatoire sur iPhone pour qu'il tourne).
  */
 export async function openMic(onChunk: (pcm: ArrayBuffer, peak: number) => void, ctx: AudioContext = newAudioContext()): Promise<Mic> {
+  setMicAudioSession(true) // iPhone : sinon Safari refuse le micro
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
   if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
   const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))
