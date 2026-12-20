@@ -1364,3 +1364,40 @@ a { color: var(--accent); }
 .kw-lazy .btn { background: #9a5cf6; margin-top: 8px; }
 .kw-lazy-dot { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, #c99bff 0%, #9a5cf6 60%, transparent 70%); animation: kwLazy 1.1s ease-in-out infinite; }
 @keyframes kwLazy { 0%, 100% { transform: scale(0.8); opacity: 0.6 } 50% { transform: scale(1.05); opacity: 1 } }
+
+/* ───────── v1.37 — 会話 à l'écrit : fil de discussion ───────── */
+.kw-chatbar { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.kw-chatbar .kw-seg { align-self: flex-end; }
+.kw-goals-inline { display: flex; flex-wrap: wrap; gap: 6px; }
+.kw-gi { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; border-radius: 99px; background: #ffffff0a; box-shadow: inset 0 0 0 1px #ffffff14; font-size: 12.5px; line-height: 1.3; }
+.kw-gi i { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 10.5px; font-weight: 800; box-shadow: inset 0 0 0 1.5px #8d8bb0; color: #c9c6ea; }
+.kw-gi.done { color: var(--muted); }
+.kw-gi.done i { background: var(--green); box-shadow: none; color: #062b17; }
+.kw-thread { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 0 -4px; padding: 4px 4px 8px; -webkit-overflow-scrolling: touch; }
+.kw-row { display: flex; gap: 6px; max-width: 100%; }
+.kw-row.me { flex-direction: column; align-items: flex-end; }
+.kw-row.sora { align-items: flex-end; }
+.kw-bubble { max-width: 82%; padding: 10px 14px; border-radius: 20px; line-height: 1.5; overflow-wrap: anywhere; }
+.kw-bubble.me { background: color-mix(in srgb, var(--t) 30%, #1a1238); border-bottom-right-radius: 6px; font-size: 16px; white-space: pre-wrap; }
+.kw-bubble.sora { background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff14; border-bottom-left-radius: 6px; }
+.kw-bubble.sora .kw-sora { font-size: 17px; text-align: left; }
+.kw-bubble.sora .kw-sora.fr { font-size: 15px; }
+.kw-bubble.typing { display: flex; gap: 5px; padding: 14px 16px; }
+.kw-bubble.typing span { width: 7px; height: 7px; border-radius: 50%; background: #c9c6ea; animation: kw-dot 1.2s ease-in-out infinite; }
+.kw-bubble.typing span:nth-child(2) { animation-delay: 0.15s; }
+.kw-bubble.typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes kw-dot { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .kw-bubble.typing span { animation: none; opacity: 0.7; } }
+.kw-say { width: 36px; height: 36px; border-radius: 50%; background: #ffffff12; color: #c9c6ea; display: grid; place-items: center; flex: none; }
+.kw-say.on { background: color-mix(in srgb, var(--t) 30%, transparent); color: #fff; }
+.kw-err.in { max-width: 88%; align-self: flex-end; padding: 9px 12px; font-size: 13.5px; }
+.kw-new.chat { align-self: center; flex: none; }
+.kw-compose { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.kw-compose .kw-chip { align-self: flex-start; }
+.kw-compose .kw-chip:disabled { opacity: 0.45; }
+.kw-inputrow { display: flex; align-items: flex-end; gap: 8px; }
+.kw-input { flex: 1; min-height: 46px; max-height: 120px; resize: none; padding: 12px 14px; border: 0; border-radius: 22px; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1f; color: #f1efff; font: inherit; font-size: 16px; line-height: 1.4; field-sizing: content; }
+.kw-input::placeholder { color: #8d8bb0; }
+.kw-input:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--t); }
+.kw-send { width: 46px; height: 46px; border-radius: 50%; background: var(--t); color: #140a2a; display: grid; place-items: center; flex: none; }
+.kw-send:disabled { opacity: 0.4; }

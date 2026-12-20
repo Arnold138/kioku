@@ -46,7 +46,7 @@ export function accuracy(lines: Line[], errors: ErrorRec[]): number | null {
 }
 
 /** Met à jour la mémoire du tuteur avec la séance. */
-export function applyToMemory(m: KaiwaMemory, s: Snapshot, scene: string, mode: 'fluide' | 'strict', now: number): KaiwaMemory {
+export function applyToMemory(m: KaiwaMemory, s: Snapshot, scene: string, mode: 'fluide' | 'strict' | 'ecrit', now: number): KaiwaMemory {
   let next = m
   for (const e of s.errors) if (e.type !== 'naturel' && e.point) next = addError(next, e, now)
   for (const p of s.successes) next = addSuccess(next, p, now)

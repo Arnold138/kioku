@@ -31,7 +31,7 @@ const snap = (p: Partial<Snapshot> = {}): Snapshot => ({ status: 'ended', lines:
 
 describe('v1.36 — version et sécurité', () => {
   it('version identique partout', () => {
-    expect(pkg.version).toMatch(/^1\.36\./)
+    expect(pkg.version).toMatch(/^1\.3[6-9]\./) // v1.37 : la version a avancé
     expect(APP_VERSION).toBe(pkg.version)
   })
 

@@ -23,7 +23,7 @@ export interface SessionLog {
   errors: number
   goals: number
   level: number
-  mode: 'fluide' | 'strict'
+  mode: 'fluide' | 'strict' | 'ecrit'
 }
 
 export interface KaiwaMemory {

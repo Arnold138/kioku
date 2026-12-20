@@ -30,6 +30,8 @@ export interface ErrorRec {
   natural?: string
   fr: string
   explain: string
+  /** v1.37 (écrit) : le message d'Arnold auquel l'erreur se rapporte */
+  line?: number
 }
 
 export interface NewWord { word: string; reading: string; meaning: string }
@@ -53,6 +55,8 @@ export interface Snapshot {
   errorKind?: KaiwaError['kind']
   summary?: string
   sceneEnded: boolean
+  /** v1.37 (écrit) : la réplique de Sora en cours de lecture (bouton 🔊) */
+  speakingId?: number
 }
 
 export interface SessionOpts {
@@ -62,6 +66,8 @@ export interface SessionOpts {
   runs: Set<string>
   level: Level
   voice?: string
+  /** v1.37 : conversation à l'écrit (pas de micro, voix seulement sur 🔊) */
+  written?: boolean
   onUpdate: (s: Snapshot) => void
 }
 
@@ -94,6 +100,8 @@ export class KaiwaSession {
   private quiet = 0
   private waitQuiet = 0
   private lastAudio: { pcm: ArrayBuffer; rate: number } | null = null
+  /** v1.37 (écrit) : voix déjà fabriquées, par réplique */
+  private voiceCache = new Map<number, { pcm: ArrayBuffer; rate: number }>()
   private busy = false
   private slowAlways = false
 
@@ -125,6 +133,7 @@ export class KaiwaSession {
       this.t0 = Date.now()
       this.tick = setInterval(() => this.onTick(), 1000)
       if (this.o.mode === 'fluide') await this.startLive()
+      else if (this.o.written) await this.startWritten()
       else await this.startStrict()
     } catch (e) {
       this.fail(e)
@@ -175,7 +184,7 @@ export class KaiwaSession {
       this.lv = { level, streak: 0, misses: 0 }
       this.set({ level })
     } else if (name === 'log_error') {
-      const e: ErrorRec = { type: str('type') || 'particule', point: str('point'), said: str('said'), correct: str('correct'), correct_kana: str('correct_kana') || undefined, natural: str('natural') || undefined, fr: str('fr'), explain: str('explain') }
+      const e: ErrorRec = { type: str('type') || 'particule', point: str('point'), said: str('said'), correct: str('correct'), correct_kana: str('correct_kana') || undefined, natural: str('natural') || undefined, fr: str('fr'), explain: str('explain'), line: typeof a.line === 'number' ? a.line : undefined }
       if (e.correct) this.set({ errors: [...this.s.errors, e] })
     } else if (name === 'success') {
       if (str('point')) this.set({ successes: [...this.s.successes, str('point')] })
@@ -338,16 +347,60 @@ export class KaiwaSession {
     else await this.strictTurn({ wav: toWav(chunks), sec: chunks.length / 10 })
   }
 
-  private async strictTurn(t: { wav?: ArrayBuffer; sec?: number; silent?: boolean; note?: string }) {
+  // ═════════ v1.37 — À l'écrit : même vérification que le mode Strict, sans micro ═════════
+  private async startWritten() {
+    this.set({ maxSec: 45 * 60 })
+    await this.strictTurn({})
+  }
+
+  /** Envoie un message écrit. Renvoie false si Sora est encore en train de répondre. */
+  sendMessage(text: string): boolean {
+    const t = text.trim()
+    if (!t || this.closed || this.busy || !this.o.written) return false
+    const line = this.push('me', t, { done: true })
+    void this.strictTurn({ typed: t, lineId: line.id })
+    return true
+  }
+
+  /** 🔊 : lit une réplique de Sora (la voix est fabriquée une seule fois). */
+  async speak(lineId: number) {
+    const line = this.s.lines.find((l) => l.id === lineId && l.who === 'sora')
+    if (!line || this.closed) return
+    this.player.stop()
+    this.set({ speakingId: lineId })
+    try {
+      let a = this.voiceCache.get(lineId)
+      if (!a) {
+        const r = await call<{ audio: string; mime: string }>('tts', { text: line.text, voice: this.o.voice ?? 'Puck', slow: this.slowAlways || this.lv.level <= 2, lang: line.lang === 'fr' ? 'fr' : 'ja' })
+        if (!r.audio) return
+        a = { pcm: fromBase64(r.audio), rate: rateOf(r.mime) }
+        this.voiceCache.set(lineId, a)
+      }
+      if (this.s.speakingId !== lineId) return
+      await this.player.playAll(a.pcm, a.rate)
+    } catch {
+      /* pas de voix : le texte reste lisible */
+    } finally {
+      if (this.s.speakingId === lineId) this.set({ speakingId: undefined })
+    }
+  }
+
+  private async strictTurn(t: { wav?: ArrayBuffer; sec?: number; silent?: boolean; note?: string; typed?: string; lineId?: number }) {
     if (this.closed) return
     this.busy = true
     this.set({ status: 'thinking' })
     try {
       const lvlNote = `[Kioku] Palier à utiliser pour ta réplique : ${this.lv.level}.`
       const text = t.silent ? `[Kioku] Arnold n'a rien dit depuis 10 secondes. ${lvlNote}` : t.note ? `${t.note} ${lvlNote}` : lvlNote
-      let r = await call<StrictReply>('strict', { system: this.o.system, history: this.history, audio: t.wav ? toBase64(t.wav) : undefined, mime: 'audio/wav', text, sec: Math.round((t.sec ?? 0) + 6) })
-      const heard = (r.heard ?? '').trim()
-      if (!t.wav && !t.silent) {
+      const typed = t.typed != null ? `Message d'Arnold : 「${t.typed}」\n${text}` : text
+      let r = await call<StrictReply>('strict', { system: this.o.system, history: this.history, audio: t.wav ? toBase64(t.wav) : undefined, mime: 'audio/wav', text: typed, sec: t.typed != null ? 2 : Math.round((t.sec ?? 0) + 6) })
+      // à l'écrit, on sait exactement ce qu'il a écrit
+      const heard = (t.typed ?? r.heard ?? '').trim()
+      if (t.typed != null) {
+        this.history.push({ role: 'user', text: heard })
+        const soraLen = (this.history.filter((h) => h.role === 'model').pop()?.text ?? '').length
+        this.lv = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen })
+      } else if (!t.wav && !t.silent) {
         // début de séance ou consigne (« Plus simple ») : gardée dans l'historique pour que les tours restent alternés
         this.history.push({ role: 'user', text: t.note ?? '(début de la séance)' })
       } else {
@@ -370,10 +423,16 @@ export class KaiwaSession {
             c = c2 ?? c
           }
         }
-        this.applyStrict(r, c.unknown)
-      } else this.applyStrict(r, [])
+        this.applyStrict(r, c.unknown, t.lineId)
+      } else this.applyStrict(r, [], t.lineId)
       this.history.push({ role: 'model', text: r.reply })
       this.busy = false
+      if (this.o.written) {
+        // à l'écrit : pas de voix automatique (🔊 sur chaque réplique)
+        if (this.s.sceneEnded) return void this.stop()
+        this.set({ status: 'listening' })
+        return
+      }
       await this.say(r.reply, r.lang === 'fr' ? 'fr' : 'ja')
       if (this.s.sceneEnded) return void this.stop()
       if (!this.closed) this.listen()
@@ -383,8 +442,8 @@ export class KaiwaSession {
     }
   }
 
-  private applyStrict(r: StrictReply, unknown: string[]) {
-    for (const e of r.errors ?? []) this.onTool('log_error', e as unknown as Record<string, unknown>)
+  private applyStrict(r: StrictReply, unknown: string[], lineId?: number) {
+    for (const e of r.errors ?? []) this.onTool('log_error', { ...(e as unknown as Record<string, unknown>), line: lineId })
     for (const p of r.successes ?? []) this.onTool('success', { point: p })
     for (const n of r.objectives_done ?? []) this.onTool('objective_done', { n })
     if (r.new_word?.word) this.onTool('new_word', r.new_word as unknown as Record<string, unknown>)

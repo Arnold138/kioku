@@ -14,13 +14,14 @@ import { accuracy, applyToMemory, errorsToCards, type NewCard } from '../lib/kai
 import { Icon } from './ui'
 
 type Display = 'kanji' | 'kana' | 'romaji'
-interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean }
+/** written (v1.37) : conversation à l'écrit, comme une messagerie */
+interface Prefs { mode: KaiwaMode; ptt: boolean; written: boolean; display: Display; show: boolean }
 const LS_PREFS = 'kioku:kaiwa:prefs'
 function loadPrefs(): Prefs {
-  const d: Prefs = { mode: 'strict', ptt: false, display: 'kanji', show: false }
+  const d: Prefs = { mode: 'strict', ptt: false, written: false, display: 'kanji', show: false }
   try {
     const p = JSON.parse(localStorage.getItem(LS_PREFS) ?? '{}') as Partial<Prefs>
-    return { mode: p.mode === 'fluide' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show }
+    return { mode: p.mode === 'fluide' ? 'fluide' : 'strict', ptt: !!p.ptt, written: !!p.written, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show }
   } catch {
     return d
   }
@@ -81,11 +82,14 @@ export function Kaiwa() {
   const left = status ? status.capSec - status.usedSec : 0
 
   const start = async () => {
+    const written = prefs.written
+    // à l'écrit, chaque réponse est vérifiée comme en Strict, et le micro n'est pas utilisé
+    const mode: KaiwaMode = written ? 'strict' : prefs.mode
     // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
-    setMicAudioSession(true)
+    if (!written) setMicAudioSession(true)
     const level = startLevel(mem.level).level
-    const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: prefs.mode, now: Date.now() })
-    const s = new KaiwaSession({ mode: prefs.mode, ptt: prefs.ptt, system, runs: vocab.runs, level, onUpdate: (x) => setSnap(x) })
+    const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode, written, now: Date.now() })
+    const s = new KaiwaSession({ mode, ptt: prefs.ptt, written, system, runs: vocab.runs, level, onUpdate: (x) => setSnap(x) })
     session.current = s
     setSnap(s.snapshot)
     setPhase('live')
@@ -106,7 +110,7 @@ export function Kaiwa() {
       add.forEach((c) => addCustom(c))
       setCards(add)
       setFinalAcc(accuracy(sn.lines, sn.errors))
-      const m = applyToMemory(mem, sn, scene.id, prefs.mode, now)
+      const m = applyToMemory(mem, sn, scene.id, prefs.written ? 'ecrit' : prefs.mode, now)
       setMem(m)
       void saveMemory(m)
       setPhase('bilan')
@@ -151,7 +155,10 @@ export function Kaiwa() {
           go={start}
         />
       )}
-      {phase === 'live' && snap && (
+      {phase === 'live' && snap && prefs.written && (
+        <Chat snap={snap} scene={scene} rep={rep} prefs={prefs} setPrefs={setPrefs} session={session.current} end={finish} />
+      )}
+      {phase === 'live' && snap && !prefs.written && (
         <Live snap={snap} scene={scene} rep={rep} prefs={prefs} setPrefs={setPrefs} session={session.current} end={finish} />
       )}
       {phase === 'bilan' && snap && (
@@ -167,7 +174,8 @@ export function Setup(p: {
   errs: string[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void
 }) {
   const blocked = p.statusErr || (p.status && !p.status.ready)
-  const canGo = !!p.status?.ready && p.left >= 60 && !(p.prefs.mode === 'fluide' && !p.status.models.live)
+  const fluideOff = !p.prefs.written && p.prefs.mode === 'fluide' && !!p.status?.ready && !p.status.models.live
+  const canGo = !!p.status?.ready && p.left >= 60 && !fluideOff && !(p.prefs.written && !p.status.models.text)
   return (
     <>
       <div className="lis-top">
@@ -213,18 +221,20 @@ export function Setup(p: {
 
         <div className="kw-opts">
           <div className="kw-opt">
-            <span>Mode<small>{p.prefs.mode === 'strict' ? 'Chaque phrase vérifiée, 2-3 s d\'attente' : 'Réponse immédiate, comme un appel'}</small></span>
-            <Seg value={p.prefs.mode} options={[['strict', 'Strict'], ['fluide', 'Fluide']]} onChange={(mode) => p.setPrefs({ mode })} />
+            <span>Parole<small>{p.prefs.written ? 'Tu écris, Sora répond par écrit (🔊 pour l\'entendre)' : p.prefs.ptt ? 'Tu tiens le bouton pendant que tu parles' : 'Tu parles quand tu veux'}</small></span>
+            <Seg value={p.prefs.written ? 'ecrit' : p.prefs.ptt ? 'ptt' : 'libre'} options={[['libre', 'Libre'], ['ptt', 'Appuyer'], ['ecrit', 'Écrire']]} onChange={(v) => p.setPrefs({ written: v === 'ecrit', ptt: v === 'ptt' })} />
           </div>
-          <div className="kw-opt">
-            <span>Parole<small>{p.prefs.ptt ? 'Tu tiens le bouton pendant que tu parles' : 'Tu parles quand tu veux'}</small></span>
-            <Seg value={p.prefs.ptt ? 'ptt' : 'libre'} options={[['libre', 'Libre'], ['ptt', 'Appuyer']]} onChange={(v) => p.setPrefs({ ptt: v === 'ptt' })} />
-          </div>
+          {!p.prefs.written && (
+            <div className="kw-opt">
+              <span>Mode<small>{p.prefs.mode === 'strict' ? 'Chaque phrase vérifiée, 2-3 s d\'attente' : 'Réponse immédiate, comme un appel'}</small></span>
+              <Seg value={p.prefs.mode} options={[['strict', 'Strict'], ['fluide', 'Fluide']]} onChange={(mode) => p.setPrefs({ mode })} />
+            </div>
+          )}
         </div>
         <p className="kw-fine">Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
       </div>
       <button className="kw-go" onClick={p.go} disabled={!canGo}>
-        {p.status && p.left < 60 ? 'Plus de minutes ce mois-ci' : p.prefs.mode === 'fluide' && p.status?.ready && !p.status.models.live ? 'Mode Fluide indisponible' : 'Commencer à parler'}
+        {p.status && p.left < 60 ? 'Plus de minutes ce mois-ci' : fluideOff ? 'Mode Fluide indisponible' : p.prefs.written ? 'Commencer à écrire' : 'Commencer à parler'}
       </button>
     </>
   )
@@ -378,6 +388,119 @@ function marked(text: string, unknown: string[], newWord?: string) {
   if (!marks.length) return text
   const re = new RegExp(`(${marks.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g')
   return text.split(re).map((part, i) => (marks.includes(part) ? <u key={i} className={part === newWord ? 'nw' : 'hard'}>{part}</u> : part))
+}
+
+// ═════════ 2 bis · À l'écrit (v1.37) : un fil de discussion ═════════
+/** Entrée = envoyer, sauf pendant la conversion du clavier japonais (et Maj + Entrée = retour à la ligne). */
+export function shouldSend(e: { key: string; shiftKey: boolean; isComposing?: boolean; keyCode?: number }): boolean {
+  return e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229
+}
+
+export function Chat({ snap, scene, rep, prefs, setPrefs, session, end }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void }) {
+  const goals = goalsFor(scene, rep)
+  const [draft, setDraft] = useState('')
+  const [open, setOpen] = useState<Record<number, boolean>>({})
+  const thread = useRef<HTMLDivElement>(null)
+  const busy = snap.status === 'thinking' || snap.status === 'connecting'
+  useEffect(() => {
+    const el = thread.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [snap.lines.length, busy])
+
+  const send = () => {
+    if (session?.sendMessage(draft)) setDraft('')
+  }
+
+  if (snap.status === 'error') {
+    return (
+      <div className="kw-error">
+        <b>La conversation s'est arrêtée</b>
+        <p>{snap.error}</p>
+        <button className="kw-go" onClick={end}>Retour</button>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="lis-top">
+        <button className="icon-btn" onClick={end} aria-label="Terminer la conversation">{Icon.close()}</button>
+        <span className="lis-t kw-title">{scene.title}<small>{scene.kind === 'voyage' ? `Répétition ${rep} / 3 · ` : ''}À l'écrit · {fmt(snap.elapsed)}</small></span>
+        <span className="kw-level" title="Palier de difficulté">{LEVEL_NAME[snap.level]}</span>
+      </div>
+
+      <div className="kw-chatbar">
+        <div className="kw-goals-inline" aria-label="Objectifs">
+          {goals.map((g, i) => {
+            const done = snap.goals.includes(i + 1)
+            return <span key={i} className={'kw-gi' + (done ? ' done' : '')} title={g}><i>{done ? '✓' : i + 1}</i>{g}</span>
+          })}
+        </div>
+        <Seg value={prefs.display} options={[['kanji', 'Kanji'], ['kana', 'Kana'], ['romaji', 'Rōmaji']]} onChange={(display) => setPrefs({ display })} />
+      </div>
+
+      <div className="kw-thread" ref={thread} aria-live="polite">
+        {snap.lines.map((l) => {
+          if (l.who === 'me') {
+            const errs = snap.errors.filter((e) => e.line === l.id && e.type !== 'naturel')
+            return (
+              <div key={l.id} className="kw-row me">
+                <div className="kw-bubble me jp">{l.text}</div>
+                {errs.map((e, i) => {
+                  const k = l.id * 10 + i
+                  return (
+                    <div key={i} className="kw-err in">
+                      <b>⚠ {e.type.charAt(0).toUpperCase() + e.type.slice(1)}{e.point ? ` · ${e.point}` : ''}</b>
+                      <span>{e.explain}</span>
+                      {open[k]
+                        ? <span className="jp kw-fix">{e.correct}</span>
+                        : <button className="kw-link" onClick={() => setOpen((o) => ({ ...o, [k]: true }))}>Voir la correction</button>}
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          }
+          return (
+            <div key={l.id} className="kw-row sora">
+              <div className="kw-bubble sora">
+                <SoraText line={l} display={prefs.display} newWord={snap.newWord?.word} />
+              </div>
+              <button className={'kw-say' + (snap.speakingId === l.id ? ' on' : '')} onClick={() => session?.speak(l.id)} aria-label="Écouter cette réplique">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg>
+              </button>
+            </div>
+          )
+        })}
+        {busy && <div className="kw-row sora"><div className="kw-bubble sora typing" aria-label="Sora écrit"><span /><span /><span /></div></div>}
+      </div>
+
+      {snap.newWord && <span className="kw-new chat"><b className="jp">{snap.newWord.word}</b>（{snap.newWord.reading}）· {snap.newWord.meaning}</span>}
+      <div className="kw-compose">
+        <button className="kw-chip" onClick={() => session?.simpler()} disabled={busy}>Plus simple</button>
+        <div className="kw-inputrow">
+          <textarea
+            className="kw-input jp"
+            lang="ja"
+            rows={1}
+            value={draft}
+            placeholder="Écris en japonais…"
+            aria-label="Ton message"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (shouldSend({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode })) {
+                e.preventDefault()
+                send()
+              }
+            }}
+          />
+          <button className="kw-send" onClick={send} disabled={busy || !draft.trim()} aria-label="Envoyer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
+          </button>
+        </div>
+      </div>
+    </>
+  )
 }
 
 // ═════════ 3 · Le bilan ═════════
