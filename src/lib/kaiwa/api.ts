@@ -1,0 +1,62 @@
+// v1.36 — Kioku 会話 : appels à la fonction Supabase « kaiwa » (elle seule connaît la clé Gemini).
+import { supabaseClient } from '../sync'
+
+export class KaiwaError extends Error {
+  constructor(message: string, public kind: 'login' | 'setup' | 'capped' | 'network' | 'other' = 'other') {
+    super(message)
+  }
+}
+
+export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  const sb = supabaseClient()
+  if (!sb) throw new KaiwaError('La synchronisation n\'est pas configurée (Réglages → Synchronisation).', 'login')
+  const { data: s } = await sb.auth.getSession()
+  if (!s.session) throw new KaiwaError('Connecte-toi à ton compte Kioku (Réglages → Synchronisation) pour parler avec Sora.', 'login')
+  let res: { data: unknown; error: unknown }
+  try {
+    res = await sb.functions.invoke('kaiwa', { body: { action, ...body } })
+  } catch (e) {
+    throw new KaiwaError(e instanceof Error ? e.message : 'Pas de réseau.', 'network')
+  }
+  if (res.error) {
+    // le message d'erreur de la fonction est dans la réponse
+    let msg = 'La conversation n\'a pas pu démarrer.'
+    const ctx = (res.error as { context?: Response }).context
+    try {
+      const j = ctx ? await ctx.json() : null
+      if (j?.error) msg = j.error
+    } catch { /* réponse vide */ }
+    if (/GEMINI_API_KEY|Clé Gemini/i.test(msg)) throw new KaiwaError(msg, 'setup')
+    if (/Connecte-toi/.test(msg)) throw new KaiwaError(msg, 'login')
+    if (/Failed to send|fetch/i.test(msg) || (res.error as Error).name === 'FunctionsFetchError') {
+      throw new KaiwaError('La fonction « kaiwa » est injoignable (pas de réseau, ou pas encore installée).', 'network')
+    }
+    throw new KaiwaError(msg)
+  }
+  const data = res.data as T & { capped?: boolean; error?: string }
+  if (data?.capped) throw new KaiwaError('Tu as utilisé toutes tes minutes de conversation ce mois-ci. Elles reviennent le 1er du mois.', 'capped')
+  if (data?.error) throw new KaiwaError(data.error)
+  return data
+}
+
+export interface Status {
+  ready: boolean
+  hasKey: boolean
+  models: { live: string | null; text: string | null; tts: string | null }
+  usedSec: number
+  capSec: number
+  error?: string
+}
+
+export const getStatus = () => call<Status>('status')
+export const reportUsage = (sec: number) => call<{ usedSec: number; capSec: number }>('usage', { sec })
+
+const readingCache = new Map<string, string>()
+/** Le texte entièrement en kana (pour l'affichage Kana / Rōmaji du mode Fluide). */
+export async function toKana(text: string): Promise<string> {
+  const hit = readingCache.get(text)
+  if (hit) return hit
+  const r = await call<{ kana: string }>('reading', { text })
+  readingCache.set(text, r.kana)
+  return r.kana
+}

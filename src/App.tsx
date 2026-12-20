@@ -11,6 +11,7 @@ import { Progress } from './components/Progress'
 import { Settings } from './components/Settings'
 import { Study } from './components/Study'
 import { LoopPlayer } from './components/LoopPlayer'
+import { Kaiwa } from './components/Kaiwa'
 import { downloadVoices, pauseVoiceDownload } from './lib/voicecache'
 import { AddCard } from './components/AddCard'
 import { autoSnapshot } from './lib/snapshots'
@@ -59,7 +60,7 @@ function Toasts() {
 }
 
 export default function App() {
-  const { ready, init, session, loop, state, items, confettiTick } = useStore()
+  const { ready, init, session, loop, kaiwa, state, items, confettiTick } = useStore()
   const [tab, setTab] = useState<Tab>('home')
   const [addOpen, setAddOpen] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
@@ -90,7 +91,7 @@ export default function App() {
   }, [ready, state.settings.theme])
 
   // v1.34.1 : pas de téléchargement de voix pendant une séance (ça ralentissait les cartes)
-  useEffect(() => { pauseVoiceDownload(!!session || !!loop) }, [session, loop])
+  useEffect(() => { pauseVoiceDownload(!!session || !!loop || !!kaiwa) }, [session, loop, kaiwa])
 
   // v1.27 : les voix sont téléchargées une fois sur le téléphone pour écouter sans réseau (reprend si coupé)
   useEffect(() => {
@@ -154,6 +155,7 @@ export default function App() {
 
       <AnimatePresence>{session && <Study key="study" />}</AnimatePresence>
       {loop && !session && <LoopPlayer />}
+      {kaiwa && !session && !loop && <Kaiwa />}
       <AddCard open={addOpen} editId={editId} onClose={() => setAddOpen(false)} />
       <Toasts />
     </div>

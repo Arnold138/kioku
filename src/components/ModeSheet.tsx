@@ -5,13 +5,13 @@ import { unlockSpeech } from '../lib/tts'
 import type { ExoKind, StudyKind } from '../lib/queue'
 
 // v1.28 : le mode voiture est retiré ; il reste Normal et Lecture en boucle.
-export type StudyMode = 'normal' | 'loop' | 'exo'
+export type StudyMode = 'normal' | 'loop' | 'exo' | 'kaiwa'
 const LS_MODE = 'kioku:mode'
 /** Dernier mode choisi (un ancien « voiture » redevient « normal »). */
 export function lastMode(): StudyMode {
   try {
     const m = localStorage.getItem(LS_MODE)
-    return m === 'loop' || m === 'exo' ? m : 'normal'
+    return m === 'loop' || m === 'exo' || m === 'kaiwa' ? m : 'normal'
   } catch {
     return 'normal'
   }
@@ -24,10 +24,14 @@ const CAR = <path fillRule="evenodd" d="M5.3 10.1 6.7 6.5C7.1 5.5 8 4.9 9.1 4.9h
 // v1.34 : crayon pour le mode Exercice
 const PEN = <path d="M16.9 3.6a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L9.3 18.2l-4.6 1.3c-.5.1-1-.3-.8-.8l1.3-4.6zM4.5 21h15c.6 0 1-.4 1-1s-.4-1-1-1h-15c-.6 0-1 .4-1 1s.4 1 1 1z" />
 
+// v1.36 : bulle de conversation pour 会話
+const TALK = <path d="M4 5.5C4 4.7 4.7 4 5.5 4h13c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.2 3.4c-.5.4-1.3 0-1.3-.6V16h-.5C4.7 16 4 15.3 4 14.5z" />
+
 const MODES: Array<{ id: StudyMode; title: string; text: string; icon: JSX.Element; tone: string }> = [
   { id: 'normal', title: 'Normal', text: 'Mots et phrases', icon: BOOK, tone: 'blue' },
   { id: 'loop', title: 'En boucle', text: 'Audio, mains libres', icon: CAR, tone: 'green' },
   { id: 'exo', title: 'Exercice', text: 'Construire des phrases', icon: PEN, tone: 'orange' },
+  { id: 'kaiwa', title: '会話 Parler', text: 'Conversation vocale', icon: TALK, tone: 'violet' },
 ]
 
 /** v1.34 : les trois exercices, du plus simple au plus dur */
@@ -65,6 +69,7 @@ export function ModeSheet({ counts, onPick, onClose }: { counts: Record<What, nu
   const [what, setWhat] = useState<What>('all')
   const [exo, setExo] = useState<ExoKind>(lastExo)
   const count = mode === 'normal' ? counts[what] : mode === 'exo' ? counts.exo : counts.all
+  const talk = mode === 'kaiwa'
   const go = () => {
     try { localStorage.setItem(LS_MODE, mode); localStorage.setItem(LS_EXO, exo) } catch { /* navigation privée */ }
     unlockSpeech()
@@ -75,8 +80,8 @@ export function ModeSheet({ counts, onPick, onClose }: { counts: Record<What, nu
       <motion.div className="mode-sheet" role="dialog" aria-label="Choisir le mode" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 30 }} onClick={(e) => e.stopPropagation()}>
         <div className="mode-grab" aria-hidden="true" />
         <div className="mode-head">
-          <h2>{mode === 'exo' ? 'Exercice' : 'Réviser'}</h2>
-          <span className="tnum">{count} carte{count > 1 ? 's' : ''} · environ {estMins(count)} min</span>
+          <h2>{mode === 'exo' ? 'Exercice' : talk ? 'Parler' : 'Réviser'}</h2>
+          <span className="tnum">{talk ? 'Avec Sora, à ton niveau · environ 10 min' : `${count} carte${count > 1 ? 's' : ''} · environ ${estMins(count)} min`}</span>
         </div>
         <div className="mode-tiles">
           {MODES.map((m) => (
@@ -113,7 +118,8 @@ export function ModeSheet({ counts, onPick, onClose }: { counts: Record<What, nu
             <p className="mode-note">Phrases du voyage d'abord, puis pour parler avec les gens. Elles comptent dans tes révisions.</p>
           </>
         )}
-        <button className="mode-go" onClick={go} disabled={!count}>Commencer</button>
+        {talk && <p className="mode-note">Une scène de voyage ou une discussion libre. Sora s'adapte à tes mots, corrige tes particules, et tes erreurs deviennent des cartes.</p>}
+        <button className={'mode-go' + (talk ? ' violet' : '')} onClick={go} disabled={!count && !talk}>{talk ? 'Choisir la séance' : 'Commencer'}</button>
       </motion.div>
     </div>,
     document.body,

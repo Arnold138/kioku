@@ -74,7 +74,7 @@ const RevRing = ({ done, left }: { done: number; left: number }) => {
 }
 
 export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
-  const { state, items, startSession, setLoop } = useStore()
+  const { state, items, startSession, setLoop, setKaiwa } = useStore()
   const [modeOpen, setModeOpen] = useState(false)
   const [examsOpen, setExamsOpen] = useState(false)
   const [villageOpen, setVillageOpen] = useState(false)
@@ -241,6 +241,15 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
           )}
         </motion.div>
 
+        {/* v1.36 : 会話 — parler avec Sora, toujours accessible (même quand les révisions sont finies) */}
+        <motion.button variants={item} whileTap={{ scale: 0.98 }} className="kw-home" onClick={() => setKaiwa(true)}>
+          <span className="kw-home-ic" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M4 5.5C4 4.7 4.7 4 5.5 4h13c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.2 3.4c-.5.4-1.3 0-1.3-.6V16h-.5C4.7 16 4 15.3 4 14.5z" /></svg>
+          </span>
+          <span className="grow"><b>会話 · Parler avec Sora</b><small>Une scène à ton niveau, ~10 min</small></span>
+          <span className="kw-home-go" aria-hidden="true">›</span>
+        </motion.button>
+
         {modeOpen && (
           <ModeSheet
             counts={{ all: due.total, ...dueBy, exo: exoCount }}
@@ -248,6 +257,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
             onPick={(m: StudyMode, kind?: StudyKind, exo?: ExoKind) => {
               setModeOpen(false)
               if (m === 'loop') setLoop(true)
+              else if (m === 'kaiwa') setKaiwa(true)
               else if (m === 'exo') startSession({ ...ALL, kind: 'sentences', exo: exo ?? 'gap' }, 0)
               else startSession(kind ? { ...REVIEW, kind } : REVIEW, 0, { warm })
             }}

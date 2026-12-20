@@ -52,6 +52,9 @@ function getClient(): SupabaseClient | null {
   return client
 }
 
+/** v1.36 : le client Supabase, pour la conversation (fonction « kaiwa » et mémoire du tuteur). */
+export const supabaseClient = (): SupabaseClient | null => getClient()
+
 const setSync = (s: Parameters<ReturnType<typeof useStore.getState>['setSync']>[0]) => useStore.getState().setSync(s)
 
 export async function syncNow(): Promise<void> {
