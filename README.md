@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.37 — 会話 à l'écrit
+
+- Dans 会話, **Parole** a un 3ᵉ choix : **Écrire**. Tu discutes avec Sora **par écrit, comme une messagerie** : clavier japonais, kana, kanji, rōmaji ou dictée.
+- **Fil de discussion** : tous les messages restent, tu remontes pour relire. **Kanji · Kana · Rōmaji** en haut, pour toutes les réponses de Sora.
+- **🔊 sur chaque réponse** de Sora pour l'entendre (la voix n'est fabriquée qu'une fois par réponse).
+- **Même tuteur** : mêmes scènes, mêmes paliers, chaque réponse **vérifiée avant de s'afficher** (jamais de mot que tu ne connais pas). Erreur sur tes points faibles : **un indice sous ton message**, tu réécris ; « Voir la correction » si besoin. Les fautes de conversion du clavier ne comptent pas.
+- **Entrée envoie**, mais pas pendant la conversion du clavier japonais (Maj + Entrée = retour à la ligne).
+- Bouton **Plus simple**, objectifs en haut, bilan et cartes comme à l'oral. À l'écrit, un message ne compte que **2 secondes** dans tes minutes du mois.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.37` à la première ouverture.
+
 ## Nouveautés de la version 1.36.1 — 会話 marche sur iPhone
 
 - **Correction** : sur iPhone, 会話 s'arrêtait tout de suite avec « AudioSession category is not compatible with audio capture ». Kioku réglait le son en **lecture seule** (pour jouer même en mode silencieux), ce qui **bloquait le micro**. Pendant 会話, le son passe maintenant en **lecture + micro**, puis revient comme avant en sortant.

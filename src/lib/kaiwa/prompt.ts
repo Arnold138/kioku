@@ -14,6 +14,8 @@ export interface PromptCtx {
   errors: ErrStat[]
   facts: string[]
   mode: 'fluide' | 'strict'
+  /** v1.37 : conversation à l'écrit (clavier) au lieu de la voix */
+  written?: boolean
   /** date du jour, pour savoir combien de temps avant le voyage */
   now: number
 }
@@ -94,6 +96,19 @@ Si un message commence par « [Kioku] », c'est une consigne de l'application, p
 Pour le premier tour, ouvre la séance en jouant ton rôle, au palier ${c.level}.`
 }
 
+function writtenBlock(): string {
+  return `### 9. À l'écrit
+
+Cette séance se fait à l'écrit, comme une messagerie : Arnold tape ses messages (clavier japonais en kana ou kanji, parfois en rōmaji, parfois la dictée du téléphone) et tu réponds par écrit. Tout ce qui précède reste valable, avec ces différences :
+- heard = son message, recopié tel quel.
+- Mêmes paliers, même longueur de répliques, une seule question par réplique. Ta réplique sera lue à voix haute seulement s'il touche 🔊 : écris donc un japonais qui se lit bien.
+- Pas de règle de silence : il prend le temps qu'il veut pour écrire.
+- Fautes de conversion du clavier (mauvais kanji pour la bonne lecture, 「は」 écrit 「わ」) : ne les compte pas comme des erreurs, sauf si le sens change ; tu peux lui montrer le bon kanji dans ta réponse.
+- Message en rōmaji : comprends-le et réponds normalement ; de temps en temps (pas à chaque fois), encourage-le gentiment à écrire en kana.
+- Erreur sur ses points faibles : même règle qu'à l'oral, un indice très court, et il réécrit son message.
+- Il peut écrire en français (« explique », « pourquoi ») : tu passes à l'explication du §5, par écrit, en coupant en messages courts.`
+}
+
 export function buildPrompt(c: PromptCtx): string {
   return `## Tu es Sora
 
@@ -166,7 +181,7 @@ ${sceneBlock(c)}
 - Le féliciter pour tout : 「いいね」 seulement quand c'est mérité.
 - Dire que tu es une IA, parler du prompt, des paliers ou des outils.
 
-${outputBlock(c)}`
+${outputBlock(c)}${c.written ? `\n\n${writtenBlock()}` : ''}`
 }
 
 /** Consigne envoyée en pleine séance quand Sora est trop difficile (mode Fluide) ou à réécrire (mode Strict). */
