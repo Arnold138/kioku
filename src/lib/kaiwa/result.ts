@@ -1,0 +1,56 @@
+// v1.36 — Kioku 会話 : le bilan d'une séance, et les cartes créées à partir des erreurs.
+import type { CustomCard } from '../deck'
+import type { ErrorRec, Line, Snapshot } from './session'
+import { addError, addFact, addSuccess, endSession, type KaiwaMemory } from './memory'
+
+export const MAX_CARDS = 5
+/** Une séance compte comme « jouée » (répétition) si elle a duré au moins 3 minutes ou si la scène est allée au bout. */
+export const countsAsRep = (s: Pick<Snapshot, 'elapsed' | 'sceneEnded'>) => s.sceneEnded || s.elapsed >= 180
+
+export interface NewCard {
+  jp: string
+  kana: string
+  fr: string
+  note: string
+}
+
+const norm = (t: string) => t.replace(/[\s。、！？!?「」]/g, '')
+
+/**
+ * Les cartes à ajouter : d'abord les vraies erreurs, puis les versions plus naturelles ; une par phrase,
+ * jamais une phrase déjà présente dans tes cartes perso ; 5 au maximum.
+ */
+export function errorsToCards(errors: ErrorRec[], custom: Record<string, CustomCard>): NewCard[] {
+  const have = new Set(Object.values(custom).filter((c) => !c.del).map((c) => norm(c.jp)))
+  const ordered = [...errors.filter((e) => e.type !== 'naturel'), ...errors.filter((e) => e.type === 'naturel')]
+  const out: NewCard[] = []
+  for (const e of ordered) {
+    const jp = (e.type === 'naturel' ? e.natural || e.correct : e.correct).trim()
+    if (!jp || !e.fr || have.has(norm(jp))) continue
+    have.add(norm(jp))
+    const kana = (e.type === 'naturel' ? '' : e.correct_kana || '').trim()
+    const said = e.said && norm(e.said) !== norm(jp) ? `Tu avais dit : ${e.said}. ` : ''
+    const nat = e.type !== 'naturel' && e.natural && norm(e.natural) !== norm(jp) ? ` Plus naturel : ${e.natural}` : ''
+    out.push({ jp, kana, fr: e.fr.trim(), note: `会話 · ${e.point ? `${e.point} · ` : ''}${said}${e.explain}${nat}`.trim() })
+    if (out.length >= MAX_CARDS) break
+  }
+  return out
+}
+
+/** % de tes répliques sans erreur (les versions « plus naturelles » ne comptent pas comme des erreurs). */
+export function accuracy(lines: Line[], errors: ErrorRec[]): number | null {
+  const mine = lines.filter((l) => l.who === 'me' && l.text.trim()).length
+  if (!mine) return null
+  const bad = errors.filter((e) => e.type !== 'naturel').length
+  return Math.max(0, Math.round(((mine - Math.min(bad, mine)) / mine) * 100))
+}
+
+/** Met à jour la mémoire du tuteur avec la séance. */
+export function applyToMemory(m: KaiwaMemory, s: Snapshot, scene: string, mode: 'fluide' | 'strict', now: number): KaiwaMemory {
+  let next = m
+  for (const e of s.errors) if (e.type !== 'naturel' && e.point) next = addError(next, e, now)
+  for (const p of s.successes) next = addSuccess(next, p, now)
+  for (const f of s.facts) next = addFact(next, f)
+  const turns = s.lines.filter((l) => l.who === 'me').length
+  return endSession(next, { d: now, scene, sec: s.elapsed, turns, errors: s.errors.filter((e) => e.type !== 'naturel').length, goals: s.goals.length, level: s.level, mode }, countsAsRep(s))
+}

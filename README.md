@@ -4,6 +4,22 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.36 — 会話 : parler avec Sora
+
+- Sur l'accueil, une carte **« 会話 · Parler avec Sora »** (et une 4ᵉ tuile violette dans le choix du mode). Sora est un tuteur japonais qui **reste à ton niveau** : il connaît **tes mots retenus**, tes mots en cours, **tes erreurs fréquentes** et ce que tu lui as raconté.
+- **Les séances** : 8 **scènes de voyage** (restaurant à Kyoto, ryokan à Hakone, shinkansen, konbini, chemin, pharmacie, objet perdu, Osaka), **chacune rejouée 3 fois** avec des objectifs et un imprévu différents ; **Libre** (il se souvient de toi) ; **Particules** (une vraie conversation construite sur tes erreurs) ; **Débat**, **Histoire**, **Jeux**.
+- **Environ 10 minutes, 20 à 30 répliques** : arrivée, objectifs, imprévu, puis **« aller plus loin »** (il sort du script et te pose des questions comme un vrai Japonais).
+- **5 paliers de difficulté qui changent à chaque réplique** : il descend tout de suite si tu te tais, dis 「え？」「もう一回」「わからない」 ou fais 2 erreurs de suite ; il monte après 3 bonnes réponses.
+- **Correction** : sur tes particules, comparatifs et citations, il te donne d'abord **un indice** et tu réessaies. La carte orange à l'écran montre le point, et **« Voir la correction »** si besoin. Dis **« explique »** : il passe **en français**, va au fond (règle, nuance, exemples, piège, mini-test), puis reprend la scène.
+- **Deux modes** : **Strict** (chaque phrase de Sora est **vérifiée avant d'être lue** : jamais de mot que tu ne connais pas, 2-3 s d'attente) et **Fluide** (voix en direct, réponse immédiate ; Kioku le recadre en pleine séance s'il devient trop dur). **Parole** : Libre ou Appuyer (tu tiens le bouton).
+- **Texte caché par défaut**, avec **Kanji · Kana · Rōmaji** au choix. Boutons **Réécouter**, **Plus simple**, **ゆっくり**.
+- **Bilan** : objectifs, % de phrases justes, palier final, versions plus naturelles, mot nouveau. **Tes erreurs deviennent des cartes perso** (5 au plus, marquées « 会話 ») dans tes révisions.
+- **Budget** : 300 minutes par mois au plus (environ 10 min par jour), compté et bloqué côté serveur.
+- **L'app reste aussi rapide** : 会話 n'est **chargé que quand tu l'ouvres** (rien de plus au démarrage ni pendant tes révisions). Si un souci arrive dans 会話, **seul 会話 se ferme** : tes cartes et le reste de l'app continuent normalement.
+- **À faire une fois** : créer une clé sur aistudio.google.com (avec une alerte de budget) et l'ajouter dans Supabase → Edge Functions → Secrets → `GEMINI_API_KEY`. La clé ne quitte jamais Supabase. Le code de la fonction est dans `supabase/functions/kaiwa/`, les tables dans `supabase/kaiwa.sql`.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`), rien de nouveau dans la sauvegarde (les cartes créées sont des cartes perso normales ; la mémoire de Sora est dans une table à part, `kaiwa_memory`). Copie `kioku:backup:avant-v1.36` à la première ouverture.
+
 ## Nouveautés de la version 1.35 — Révisions et nouveaux mots séparés
 
 - Sur l'accueil, **« Révisions du jour » à gauche** : seulement les mots et phrases **déjà appris** qu'il faut revoir.

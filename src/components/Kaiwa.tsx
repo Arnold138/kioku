@@ -1,0 +1,453 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
+import { useStore } from '../lib/store'
+import { toRomaji } from '../lib/romaji'
+import { keepAwake } from '../lib/tts'
+import { getStatus, toKana, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
+import { buildVocab } from '../lib/kaiwa/vocab'
+import { buildPrompt } from '../lib/kaiwa/prompt'
+import { startLevel, LEVEL_NAME } from '../lib/kaiwa/level'
+import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory } from '../lib/kaiwa/memory'
+import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repOf, sceneById, sceneOfDay, type Scene } from '../lib/kaiwa/scenes'
+import { KaiwaSession, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
+import { accuracy, applyToMemory, errorsToCards, type NewCard } from '../lib/kaiwa/result'
+import { Icon } from './ui'
+
+type Display = 'kanji' | 'kana' | 'romaji'
+interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean }
+const LS_PREFS = 'kioku:kaiwa:prefs'
+function loadPrefs(): Prefs {
+  const d: Prefs = { mode: 'strict', ptt: false, display: 'kanji', show: false }
+  try {
+    const p = JSON.parse(localStorage.getItem(LS_PREFS) ?? '{}') as Partial<Prefs>
+    return { mode: p.mode === 'fluide' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show }
+  } catch {
+    return d
+  }
+}
+const savePrefs = (p: Prefs) => { try { localStorage.setItem(LS_PREFS, JSON.stringify(p)) } catch { /* navigation privée */ } }
+
+const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.max(0, t) % 60).padStart(2, '0')}`
+const mins = (sec: number) => Math.max(0, Math.floor(sec / 60))
+
+/**
+ * v1.36 — 会話 : parler avec Sora, un tuteur qui reste à ton niveau (tes mots, tes erreurs, ton palier).
+ * Trois écrans : choisir la séance → la conversation → le bilan.
+ */
+export function Kaiwa() {
+  const { state, items, setKaiwa, addCustom } = useStore()
+  const [phase, setPhase] = useState<'setup' | 'live' | 'bilan'>('setup')
+  const [prefs, setPrefsState] = useState<Prefs>(loadPrefs)
+  const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n })
+  const [mem, setMem] = useState<KaiwaMemory>(() => loadLocal())
+  const [status, setStatus] = useState<ApiStatus | null>(null)
+  const [statusErr, setStatusErr] = useState<KaiwaError | null>(null)
+  const [sceneId, setSceneIdState] = useState<string>(() => sceneOfDay(loadLocal().reps).id)
+  const picked = useRef(false)
+  const setSceneId = (id: string) => { picked.current = true; setSceneIdState(id) }
+  const scene = sceneById(sceneId) ?? VOYAGE[0]
+  const rep = repOf(mem.reps[scene.id] ?? 0)
+  const vocab = useMemo(() => buildVocab(state, items), [state.cards, items]) // eslint-disable-line react-hooks/exhaustive-deps
+  const errs = useMemo(() => frequentErrors(mem, Date.now()), [mem])
+
+  const session = useRef<KaiwaSession | null>(null)
+  const [snap, setSnap] = useState<Snapshot | null>(null)
+  const [cards, setCards] = useState<NewCard[]>([])
+  const [finalAcc, setFinalAcc] = useState<number | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    void loadMemory().then((m) => {
+      if (!alive) return
+      setMem(m)
+      if (!picked.current) setSceneIdState(sceneOfDay(m.reps).id)
+    })
+    getStatus().then((s) => alive && setStatus(s)).catch((e) => alive && setStatusErr(e instanceof KaiwaError ? e : new KaiwaError(String(e))))
+    return () => {
+      alive = false
+      void session.current?.stop()
+    }
+  }, [])
+
+  // l'écran reste allumé pendant la conversation
+  useEffect(() => {
+    if (phase !== 'live') return
+    let release = () => {}
+    void keepAwake().then((r) => { release = r })
+    return () => release()
+  }, [phase])
+
+  const left = status ? status.capSec - status.usedSec : 0
+
+  const start = async () => {
+    const level = startLevel(mem.level).level
+    const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: prefs.mode, now: Date.now() })
+    const s = new KaiwaSession({ mode: prefs.mode, ptt: prefs.ptt, system, runs: vocab.runs, level, onUpdate: (x) => setSnap(x) })
+    session.current = s
+    setSnap(s.snapshot)
+    setPhase('live')
+    await s.start()
+  }
+
+  const finishing = useRef(false)
+  const finish = async () => {
+    const s = session.current
+    if (!s) return setKaiwa(false)
+    if (finishing.current) return
+    finishing.current = true
+    await s.stop()
+    const sn = s.snapshot
+    const now = Date.now()
+    if (sn.elapsed >= 20 && sn.lines.some((l) => l.who === 'me')) {
+      const add = errorsToCards(sn.errors, state.custom)
+      add.forEach((c) => addCustom(c))
+      setCards(add)
+      setFinalAcc(accuracy(sn.lines, sn.errors))
+      const m = applyToMemory(mem, sn, scene.id, prefs.mode, now)
+      setMem(m)
+      void saveMemory(m)
+      setPhase('bilan')
+      getStatus().then(setStatus).catch(() => {})
+    } else {
+      // séance trop courte (ou qui n'a pas démarré) : rien n'est compté, retour au choix
+      session.current = null
+      setSnap(null)
+      setPhase('setup')
+    }
+    finishing.current = false
+  }
+
+  // fin automatique (scène terminée, temps écoulé, coupure) → bilan
+  useEffect(() => {
+    if (phase === 'live' && snap?.status === 'ended') void finish()
+  }, [phase, snap?.status]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const replayScene = () => {
+    session.current = null
+    setSnap(null)
+    setCards([])
+    setPhase('setup')
+  }
+
+  return (
+    <motion.div className="study neon kaiwa" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+      {phase === 'setup' && (
+        <Setup
+          close={() => setKaiwa(false)}
+          status={status}
+          statusErr={statusErr}
+          left={left}
+          scene={scene}
+          rep={rep}
+          reps={mem.reps}
+          errs={errs.map((e) => e.point)}
+          pick={setSceneId}
+          prefs={prefs}
+          setPrefs={setPrefs}
+          nbWords={vocab.known.length}
+          go={start}
+        />
+      )}
+      {phase === 'live' && snap && (
+        <Live snap={snap} scene={scene} rep={rep} prefs={prefs} setPrefs={setPrefs} session={session.current} end={finish} />
+      )}
+      {phase === 'bilan' && snap && (
+        <Bilan snap={snap} scene={scene} rep={rep} cards={cards} acc={finalAcc} left={left} again={replayScene} close={() => setKaiwa(false)} />
+      )}
+    </motion.div>
+  )
+}
+
+// ═════════ 1 · Choisir la séance ═════════
+export function Setup(p: {
+  close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: 1 | 2 | 3; reps: Record<string, number>
+  errs: string[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void
+}) {
+  const blocked = p.statusErr || (p.status && !p.status.ready)
+  const canGo = !!p.status?.ready && p.left >= 60 && !(p.prefs.mode === 'fluide' && !p.status.models.live)
+  return (
+    <>
+      <div className="lis-top">
+        <button className="icon-btn" onClick={p.close} aria-label="Fermer">{Icon.close()}</button>
+        <span className="lis-t">会話 · Parler</span>
+        <span className="lis-left tnum">{p.status ? `${mins(p.left)} min` : ''}</span>
+      </div>
+      <div className="kw-scroll">
+        <h2 className="kw-h">On parle de quoi ?</h2>
+        {blocked && <SetupHelp err={p.statusErr} status={p.status} />}
+
+        <p className="kw-sec">Voyage · chaque scène 3 fois</p>
+        <div className="kw-list">
+          {VOYAGE.map((s) => (
+            <button key={s.id} className={'kw-scene' + (p.scene.id === s.id ? ' on' : '')} onClick={() => p.pick(s.id)} aria-pressed={p.scene.id === s.id}>
+              <span className="kw-scene-t"><b>{s.title}</b><small>{s.sub}</small></span>
+              <Dots n={p.reps[s.id] ?? 0} />
+            </button>
+          ))}
+        </div>
+
+        <p className="kw-sec">Pour toi</p>
+        <div className="kw-grid2">
+          {POUR_TOI.map((s) => (
+            <button key={s.id} className={'kw-tile' + (p.scene.id === s.id ? ' on' : '') + (s.kind === 'particules' ? ' warm' : '')} onClick={() => p.pick(s.id)} aria-pressed={p.scene.id === s.id}>
+              <b>{s.title}</b>
+              <small>{s.kind === 'particules' ? (p.errs.length ? <span className="jp">{p.errs.join(' · ')}</span> : 'Tes points faibles') : s.sub}</small>
+            </button>
+          ))}
+        </div>
+
+        <p className="kw-sec">Pour le plaisir</p>
+        <div className="kw-grid3">
+          {PLAISIR.map((s) => (
+            <button key={s.id} className={'kw-tile sm' + (p.scene.id === s.id ? ' on' : '')} onClick={() => p.pick(s.id)} aria-pressed={p.scene.id === s.id}><b>{s.title}</b></button>
+          ))}
+        </div>
+
+        <div className="kw-mission">
+          <span className="kw-eyebrow">Mission{p.scene.kind === 'voyage' ? ` · répétition ${p.rep} / 3` : ''}</span>
+          {goalsFor(p.scene, p.rep).map((g, i) => <span key={i} className="kw-goal"><i>{i + 1}</i>{g}</span>)}
+        </div>
+
+        <div className="kw-opts">
+          <div className="kw-opt">
+            <span>Mode<small>{p.prefs.mode === 'strict' ? 'Chaque phrase vérifiée, 2-3 s d\'attente' : 'Réponse immédiate, comme un appel'}</small></span>
+            <Seg value={p.prefs.mode} options={[['strict', 'Strict'], ['fluide', 'Fluide']]} onChange={(mode) => p.setPrefs({ mode })} />
+          </div>
+          <div className="kw-opt">
+            <span>Parole<small>{p.prefs.ptt ? 'Tu tiens le bouton pendant que tu parles' : 'Tu parles quand tu veux'}</small></span>
+            <Seg value={p.prefs.ptt ? 'ptt' : 'libre'} options={[['libre', 'Libre'], ['ptt', 'Appuyer']]} onChange={(v) => p.setPrefs({ ptt: v === 'ptt' })} />
+          </div>
+        </div>
+        <p className="kw-fine">Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
+      </div>
+      <button className="kw-go" onClick={p.go} disabled={!canGo}>
+        {p.status && p.left < 60 ? 'Plus de minutes ce mois-ci' : p.prefs.mode === 'fluide' && p.status?.ready && !p.status.models.live ? 'Mode Fluide indisponible' : 'Commencer à parler'}
+      </button>
+    </>
+  )
+}
+
+function SetupHelp({ err, status }: { err: KaiwaError | null; status: ApiStatus | null }) {
+  if (err?.kind === 'login') return <div className="kw-help"><b>Connexion nécessaire</b><p>{err.message}</p></div>
+  if (err && err.kind === 'network') return <div className="kw-help"><b>Sora est injoignable</b><p>{err.message}</p></div>
+  if (status && !status.hasKey) {
+    return (
+      <div className="kw-help">
+        <b>Une dernière étape : ta clé Gemini</b>
+        <ol>
+          <li>Sur <b>aistudio.google.com</b> → <i>Get API key</i> → crée une clé, et active la facturation avec une alerte de budget à 5 €.</li>
+          <li>Dans <b>Supabase</b> → projet Kioku → <i>Edge Functions</i> → <i>Secrets</i> → ajoute <code>GEMINI_API_KEY</code> avec ta clé.</li>
+          <li>Reviens ici : c'est prêt.</li>
+        </ol>
+      </div>
+    )
+  }
+  return <div className="kw-help"><b>Sora n'est pas prêt</b><p>{err?.message ?? status?.error ?? 'Réessaie dans un instant.'}</p></div>
+}
+
+function Dots({ n }: { n: number }) {
+  return (
+    <span className="kw-dots" aria-label={`${Math.min(n, 3)} sur 3`}>
+      {[0, 1, 2].map((i) => <i key={i} className={i < n ? (n >= 3 ? 'full' : 'on') : ''} />)}
+    </span>
+  )
+}
+
+function Seg<T extends string>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (v: T) => void }) {
+  return (
+    <div className="kw-seg" role="radiogroup">
+      {options.map(([v, l]) => <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}
+    </div>
+  )
+}
+
+// ═════════ 2 · La conversation ═════════
+export function Live({ snap, scene, rep, prefs, setPrefs, session, end }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void }) {
+  const goals = goalsFor(scene, rep)
+  const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
+  const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
+  const lastErr = [...snap.errors].reverse().find((e) => e.type !== 'naturel')
+  const [reveal, setReveal] = useState(false)
+  const [slow, setSlow] = useState(false)
+  useEffect(() => setReveal(false), [lastErr])
+  const label = snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
+  const orbScale = snap.status === 'listening' && snap.hearing ? 1 + Math.min(0.25, snap.peak * 1.6) : 1
+
+  if (snap.status === 'error') {
+    return (
+      <div className="kw-error">
+        <b>La conversation s'est arrêtée</b>
+        <p>{snap.error}</p>
+        <button className="kw-go" onClick={end}>Retour</button>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="lis-top">
+        <button className="icon-btn" onClick={end} aria-label="Terminer la conversation">{Icon.close()}</button>
+        <span className="lis-t kw-title">{scene.title}<small>{scene.kind === 'voyage' ? `Répétition ${rep} / 3 · ` : ''}{fmt(snap.elapsed)}</small></span>
+        <span className="kw-level" title="Palier de difficulté">{LEVEL_NAME[snap.level]}</span>
+      </div>
+
+      <div className="kw-mission compact">
+        {goals.map((g, i) => {
+          const done = snap.goals.includes(i + 1)
+          return <span key={i} className={'kw-goal' + (done ? ' done' : '')}><i>{done ? '✓' : i + 1}</i>{g}</span>
+        })}
+      </div>
+
+      <div className="kw-stage">
+        <div className={'kw-orb ' + snap.status} style={{ transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
+        <span className="kw-state" aria-live="polite">{label}</span>
+        <div className="kw-textbar">
+          <button className="kw-chip" onClick={() => setPrefs({ show: !prefs.show })} aria-pressed={prefs.show}>{prefs.show ? 'Cacher le texte' : 'Afficher le texte'}</button>
+          {prefs.show && <Seg value={prefs.display} options={[['kanji', 'Kanji'], ['kana', 'Kana'], ['romaji', 'Rōmaji']]} onChange={(display) => setPrefs({ display })} />}
+        </div>
+        {prefs.show && soraLine && <SoraText line={soraLine} display={prefs.display} newWord={snap.newWord?.word} />}
+        {snap.newWord && <span className="kw-new"><b className="jp">{snap.newWord.word}</b>（{snap.newWord.reading}）· {snap.newWord.meaning}</span>}
+      </div>
+
+      {meLine && meLine.text.trim() && (
+        <div className="kw-me"><small>Toi</small><span className="jp">{meLine.text}</span></div>
+      )}
+      {lastErr && (
+        <div className="kw-err">
+          <b>⚠ {lastErr.type.charAt(0).toUpperCase() + lastErr.type.slice(1)}{lastErr.point ? ` · ${lastErr.point}` : ''}</b>
+          <span>{lastErr.explain}</span>
+          {reveal
+            ? <span className="jp kw-fix">{lastErr.correct}</span>
+            : <button className="kw-link" onClick={() => setReveal(true)}>Voir la correction</button>}
+        </div>
+      )}
+
+      <div className="kw-controls">
+        <button className="kw-round" onClick={() => session?.replay()} aria-label="Réécouter">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /></svg>
+        </button>
+        <MainButton snap={snap} prefs={prefs} session={session} />
+        <button className="kw-round txt" onClick={() => session?.simpler()} aria-label="Plus simple">Plus<br />simple</button>
+      </div>
+      <button className={'kw-slow' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow}>{slow ? 'Sora parle plus lentement' : 'ゆっくり · Plus lentement'}</button>
+    </>
+  )
+}
+
+function MainButton({ snap, prefs, session }: { snap: Snapshot; prefs: Prefs; session: KaiwaSession | null }) {
+  if (prefs.ptt) {
+    const down = (e: React.PointerEvent) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); session?.pressStart() }
+    const up = () => session?.pressEnd()
+    return (
+      <button className={'kw-main' + (snap.hearing ? ' on' : '')} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} disabled={snap.status === 'connecting'}>
+        <Mic />{snap.hearing ? 'Je t\'écoute… relâche' : 'Maintenir pour parler'}
+      </button>
+    )
+  }
+  if (prefs.mode === 'strict' && snap.status === 'listening' && snap.hearing) {
+    return <button className="kw-main on" onClick={() => session?.doneSpeaking()}><Mic />J'ai fini</button>
+  }
+  return <div className={'kw-main idle' + (snap.hearing ? ' on' : '')}><Mic />{prefs.mode === 'fluide' ? 'Micro ouvert · parle quand tu veux' : snap.status === 'speaking' ? 'Écoute Sora…' : 'Patiente…'}</div>
+}
+
+const Mic = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" /><path d="M6 11a6 6 0 0 0 12 0" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+)
+
+function SoraText({ line, display, newWord }: { line: Line; display: Display; newWord?: string }) {
+  const [kana, setKana] = useState<string | null>(line.kana ?? null)
+  useEffect(() => {
+    setKana(line.kana ?? null)
+    if (display === 'kanji' || line.kana || line.lang === 'fr' || !line.done || !line.text.trim()) return
+    let alive = true
+    toKana(line.text).then((k) => alive && setKana(k)).catch(() => {})
+    return () => { alive = false }
+  }, [line.id, line.done, display]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (line.lang === 'fr') return <p className="kw-sora fr">{line.text}</p>
+  if (display === 'kanji') return <p className="kw-sora jp">{marked(line.text, line.unknown ?? [], newWord)}</p>
+  if (!kana) return <p className="kw-sora jp dim">{line.text}</p>
+  return <p className={'kw-sora' + (display === 'romaji' ? ' ro' : ' jp')}>{display === 'romaji' ? toRomaji(kana) : kana}</p>
+}
+
+/** Les mots trop difficiles sont soulignés (orange), le mot nouveau en violet. */
+function marked(text: string, unknown: string[], newWord?: string) {
+  const marks = [...unknown, ...(newWord ? [newWord] : [])].filter(Boolean)
+  if (!marks.length) return text
+  const re = new RegExp(`(${marks.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g')
+  return text.split(re).map((part, i) => (marks.includes(part) ? <u key={i} className={part === newWord ? 'nw' : 'hard'}>{part}</u> : part))
+}
+
+// ═════════ 3 · Le bilan ═════════
+export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; cards: NewCard[]; acc: number | null; left: number; again: () => void; close: () => void }) {
+  const goals = goalsFor(scene, rep)
+  const naturals = snap.errors.filter((e) => e.type === 'naturel' && e.natural)
+  const turns = snap.lines.filter((l) => l.who === 'me').length
+  const ok = snap.goals.length
+  const title = ok === 3 ? 'Mission réussie' : ok > 0 ? 'Bien joué' : 'Séance terminée'
+  const nextRep = scene.kind === 'voyage' && rep < 3
+  return (
+    <>
+      <div className="kw-scroll bilan">
+        <div className="kw-bhead">
+          <span className="kw-eyebrow">{scene.title}{scene.kind === 'voyage' ? ` · ${rep} / 3` : ''}</span>
+          <h2 className="kw-h big">{title}</h2>
+          <span className="kw-sub">{fmt(snap.elapsed)} · {turns} réplique{turns > 1 ? 's' : ''}</span>
+        </div>
+        <div className="kw-stats">
+          <div><b className={ok === 3 ? 'g' : ''}>{ok}/3</b><small>objectifs</small></div>
+          <div><b>{acc == null ? '—' : `${acc} %`}</b><small>phrases justes</small></div>
+          <div><b className="v">{LEVEL_NAME[snap.level]}</b><small>palier final</small></div>
+        </div>
+        <div className="kw-mission">
+          {goals.map((g, i) => {
+            const done = snap.goals.includes(i + 1)
+            return <span key={i} className={'kw-goal' + (done ? ' done' : ' miss')}><i>{done ? '✓' : '–'}</i>{g}</span>
+          })}
+        </div>
+        {cards.length > 0 && (
+          <div className="kw-card">
+            <div className="kw-card-h"><b>{cards.length} carte{cards.length > 1 ? 's' : ''} ajoutée{cards.length > 1 ? 's' : ''}</b><small>dans tes révisions</small></div>
+            {cards.map((c, i) => (
+              <div key={i} className="kw-cardrow">
+                <span className="jp">{c.jp}</span>
+                <small>{c.fr}</small>
+              </div>
+            ))}
+          </div>
+        )}
+        {snap.errors.filter((e) => e.type !== 'naturel').length > 0 && (
+          <div className="kw-card">
+            <div className="kw-card-h"><b>Tes erreurs</b></div>
+            {snap.errors.filter((e) => e.type !== 'naturel').slice(0, 8).map((e, i) => (
+              <div key={i} className="kw-cardrow">
+                <span className="jp"><s>{e.said}</s></span>
+                <span className="jp g">{e.correct}</span>
+                <small>{e.explain}</small>
+              </div>
+            ))}
+          </div>
+        )}
+        {naturals.length > 0 && (
+          <div className="kw-card">
+            <div className="kw-card-h"><b>Plus naturel la prochaine fois</b></div>
+            {naturals.slice(0, 4).map((e, i) => (
+              <div key={i} className="kw-cardrow">
+                <small>Tu as dit <span className="jp">「{e.said}」</span></small>
+                <span className="jp">「{e.natural}」</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {snap.newWord && (
+          <div className="kw-card">
+            <div className="kw-card-h"><b>Mot nouveau</b></div>
+            <span><b className="jp">{snap.newWord.word}</b>（{snap.newWord.reading}）· {snap.newWord.meaning}</span>
+          </div>
+        )}
+        {snap.summary && <p className="kw-fine">{snap.summary}</p>}
+      </div>
+      {nextRep && <button className="kw-go" onClick={again}>Rejouer la scène ({rep + 1} / 3)</button>}
+      <button className="kw-quit" onClick={close}>Terminer · {mins(left)} min restantes ce mois</button>
+    </>
+  )
+}

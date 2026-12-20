@@ -1,0 +1,321 @@
+// Kioku 会話 (v1.36) — fonction Supabase « kaiwa ».
+// Elle garde la clé Gemini côté serveur, compte les minutes du mois (plafond) et parle à Gemini à la place de l'app.
+// Secrets à créer dans Supabase (Edge Functions → Secrets) : GEMINI_API_KEY (obligatoire).
+// Optionnels : KAIWA_CAP_MIN (plafond mensuel, 300 par défaut), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
+import { createClient } from 'npm:@supabase/supabase-js@2'
+
+const API = 'https://generativelanguage.googleapis.com/v1beta'
+const WS_CONSTRAINED = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained'
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+
+const KEY = () => Deno.env.get('GEMINI_API_KEY') ?? ''
+const CAP_SEC = () => Math.max(1, Number(Deno.env.get('KAIWA_CAP_MIN') ?? '300')) * 60
+const month = () => new Date().toISOString().slice(0, 7)
+
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  auth: { persistSession: false },
+})
+
+// ───────── Modèles : trouvés automatiquement dans la liste de Google (les noms changent souvent) ─────────
+interface GModel { name: string; supportedGenerationMethods?: string[] }
+let modelCache: { at: number; list: GModel[] } | null = null
+
+async function listModels(): Promise<GModel[]> {
+  if (modelCache && Date.now() - modelCache.at < 6 * 3600_000) return modelCache.list
+  const out: GModel[] = []
+  let page = ''
+  for (let i = 0; i < 5; i++) {
+    const r = await fetch(`${API}/models?pageSize=1000${page ? `&pageToken=${page}` : ''}`, { headers: { 'x-goog-api-key': KEY() } })
+    if (!r.ok) throw new Error(`Liste des modèles Gemini : ${r.status} ${await r.text()}`)
+    const j = await r.json()
+    out.push(...(j.models ?? []))
+    if (!j.nextPageToken) break
+    page = j.nextPageToken
+  }
+  modelCache = { at: Date.now(), list: out }
+  return out
+}
+
+const short = (n: string) => n.replace(/^models\//, '')
+function pick(list: GModel[], method: string, prefs: Array<string | RegExp>, avoid: RegExp[] = []): string | null {
+  const ok = list.filter((m) => (m.supportedGenerationMethods ?? []).includes(method) && !avoid.some((a) => a.test(m.name)))
+  for (const p of prefs) {
+    const hit = ok.find((m) => (typeof p === 'string' ? short(m.name) === p : p.test(short(m.name))))
+    if (hit) return short(hit.name)
+  }
+  return null
+}
+
+async function models() {
+  const list = await listModels()
+  const live =
+    Deno.env.get('GEMINI_LIVE_MODEL') ||
+    pick(list, 'bidiGenerateContent', [/flash-live/, /flash.*native-audio/, /native-audio/, /live/], [/thinking/, /duplex/, /image/])
+  const text =
+    Deno.env.get('GEMINI_TEXT_MODEL') ||
+    pick(list, 'generateContent', ['gemini-2.5-flash-lite', 'gemini-3.1-flash-lite', /^gemini-[\d.]+-flash-lite$/, /flash-lite/], [/tts/, /audio/, /image/, /live/])
+  const tts =
+    Deno.env.get('GEMINI_TTS_MODEL') ||
+    pick(list, 'generateContent', ['gemini-2.5-flash-preview-tts', /flash.*tts/, /tts/], [/pro/])
+  return { live, text, tts }
+}
+
+async function gemini(model: string, body: unknown) {
+  const r = await fetch(`${API}/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': KEY(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const txt = await r.text()
+  if (!r.ok) throw new Error(`Gemini ${model} : ${r.status} ${txt.slice(0, 400)}`)
+  return JSON.parse(txt)
+}
+
+// ───────── Minutes du mois ─────────
+async function usedSec(uid: string): Promise<number> {
+  const { data } = await admin.from('kaiwa_usage').select('seconds').eq('user_id', uid).eq('month', month()).maybeSingle()
+  return data?.seconds ?? 0
+}
+async function addSec(uid: string, sec: number): Promise<number> {
+  const s = Math.max(0, Math.min(1800, Math.round(sec || 0)))
+  const { data, error } = await admin.rpc('kaiwa_add_seconds', { p_user: uid, p_month: month(), p_sec: s })
+  if (error) throw error
+  return (data as number) ?? 0
+}
+
+// ───────── Outils que Sora appelle pendant la séance (mode Fluide) ─────────
+const TOOLS = [
+  {
+    functionDeclarations: [
+      {
+        name: 'set_level',
+        description: 'Change de palier (1 = secours … 5 = défi). Appelle-le à chaque changement, sans le dire.',
+        parameters: { type: 'OBJECT', properties: { level: { type: 'INTEGER' }, reason: { type: 'STRING' } }, required: ['level'] },
+      },
+      {
+        name: 'log_error',
+        description: "Note une erreur d'Arnold, ou une phrase juste mais raide (type 'naturel').",
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            type: { type: 'STRING', description: 'particule | comparatif | citation | vocabulaire | conjugaison | naturel' },
+            point: { type: 'STRING', description: 'le point précis, très court, ex. « に/で », « より », « って »' },
+            said: { type: 'STRING', description: "ce qu'il a dit" },
+            correct: { type: 'STRING', description: 'la phrase correcte, en japonais' },
+            correct_kana: { type: 'STRING', description: 'la phrase correcte en hiragana' },
+            natural: { type: 'STRING', description: 'comment un natif le dirait' },
+            fr: { type: 'STRING', description: 'traduction française de la phrase correcte' },
+            explain: { type: 'STRING', description: 'explication en une phrase, en français' },
+          },
+          required: ['type', 'point', 'said', 'correct', 'fr', 'explain'],
+        },
+      },
+      {
+        name: 'success',
+        description: "Arnold vient d'employer correctement un de ses points faibles.",
+        parameters: { type: 'OBJECT', properties: { point: { type: 'STRING' } }, required: ['point'] },
+      },
+      {
+        name: 'objective_done',
+        description: "Un objectif de la scène vient d'être atteint.",
+        parameters: { type: 'OBJECT', properties: { n: { type: 'INTEGER', description: '1, 2 ou 3' } }, required: ['n'] },
+      },
+      {
+        name: 'new_word',
+        description: 'Tu viens de lui apprendre un mot nouveau (un seul par séance).',
+        parameters: { type: 'OBJECT', properties: { word: { type: 'STRING' }, reading: { type: 'STRING' }, meaning: { type: 'STRING', description: 'sens en français' } }, required: ['word', 'reading', 'meaning'] },
+      },
+      {
+        name: 'remember',
+        description: "Un fait durable qu'Arnold t'a raconté sur lui (en français, une phrase courte), à réutiliser plus tard.",
+        parameters: { type: 'OBJECT', properties: { fact: { type: 'STRING' } }, required: ['fact'] },
+      },
+      {
+        name: 'end_scene',
+        description: 'La scène est terminée.',
+        parameters: { type: 'OBJECT', properties: { summary: { type: 'STRING', description: 'résumé en une phrase, en français' } }, required: ['summary'] },
+      },
+    ],
+  },
+]
+
+function liveConfig(o: { system: string; voice: string; ptt: boolean }) {
+  return {
+    responseModalities: ['AUDIO'],
+    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: o.voice } } },
+    systemInstruction: { parts: [{ text: o.system }] },
+    tools: TOOLS,
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+    contextWindowCompression: { slidingWindow: {} },
+    realtimeInputConfig: o.ptt
+      ? { automaticActivityDetection: { disabled: true } }
+      : { automaticActivityDetection: { silenceDurationMs: 900, prefixPaddingMs: 200, endOfSpeechSensitivity: 'END_SENSITIVITY_LOW' } },
+  }
+}
+
+// ───────── Réponse du mode Strict : un JSON vérifiable ─────────
+const STRICT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    heard: { type: 'STRING', description: "ce qu'Arnold vient de dire, transcrit fidèlement (fautes comprises)" },
+    reply: { type: 'STRING', description: 'ta réplique, en japonais (ou en français pendant une explication)' },
+    lang: { type: 'STRING', enum: ['ja', 'fr'] },
+    kana: { type: 'STRING', description: 'ta réplique entièrement en hiragana/katakana (vide si lang = fr)' },
+    level: { type: 'INTEGER' },
+    errors: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          type: { type: 'STRING' }, point: { type: 'STRING' }, said: { type: 'STRING' }, correct: { type: 'STRING' },
+          correct_kana: { type: 'STRING' }, natural: { type: 'STRING' }, fr: { type: 'STRING' }, explain: { type: 'STRING' },
+        },
+        required: ['type', 'point', 'said', 'correct', 'fr', 'explain'],
+      },
+    },
+    successes: { type: 'ARRAY', items: { type: 'STRING' } },
+    objectives_done: { type: 'ARRAY', items: { type: 'INTEGER' } },
+    new_word: { type: 'OBJECT', nullable: true, properties: { word: { type: 'STRING' }, reading: { type: 'STRING' }, meaning: { type: 'STRING' } } },
+    remember: { type: 'ARRAY', items: { type: 'STRING' } },
+    scene_end: { type: 'BOOLEAN' },
+    summary: { type: 'STRING' },
+  },
+  required: ['heard', 'reply', 'lang', 'kana', 'level', 'errors', 'objectives_done', 'scene_end'],
+}
+
+interface Turn { role: 'user' | 'model'; text: string }
+
+async function strictTurn(b: { system: string; history?: Turn[]; audio?: string; mime?: string; text?: string; fix?: string }) {
+  const m = await models()
+  if (!m.text) throw new Error('Aucun modèle texte Gemini disponible.')
+  const contents: Array<{ role: string; parts: unknown[] }> = (b.history ?? []).slice(-40).map((t) => ({ role: t.role, parts: [{ text: t.text }] }))
+  const parts: unknown[] = []
+  if (b.audio) parts.push({ inlineData: { mimeType: b.mime || 'audio/wav', data: b.audio } })
+  if (b.text) parts.push({ text: b.text })
+  if (b.fix) parts.push({ text: b.fix })
+  if (!parts.length) parts.push({ text: '(début de la séance : ouvre la scène)' })
+  contents.push({ role: 'user', parts })
+  const res = await gemini(m.text, {
+    systemInstruction: { parts: [{ text: b.system }] },
+    contents,
+    generationConfig: { responseMimeType: 'application/json', responseSchema: STRICT_SCHEMA, temperature: 0.7, maxOutputTokens: 1400 },
+  })
+  const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? ''
+  return JSON.parse(raw)
+}
+
+async function tts(b: { text: string; voice?: string; slow?: boolean; lang?: string }) {
+  const m = await models()
+  if (!m.tts) throw new Error('Aucun modèle de voix Gemini disponible.')
+  const style = b.lang === 'fr'
+    ? 'Lis en français, calmement et clairement : '
+    : b.slow
+      ? 'Lis en japonais, très lentement, en articulant chaque mot, avec de petites pauses : '
+      : 'Lis en japonais, lentement et clairement, sur un ton chaleureux : '
+  const res = await gemini(m.tts, {
+    contents: [{ parts: [{ text: style + b.text }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: b.voice || 'Puck' } } },
+    },
+  })
+  const part = res?.candidates?.[0]?.content?.parts?.find((p: { inlineData?: unknown }) => p.inlineData)
+  return { audio: part?.inlineData?.data ?? '', mime: part?.inlineData?.mimeType ?? 'audio/L16;rate=24000' }
+}
+
+async function reading(b: { text: string }) {
+  const m = await models()
+  if (!m.text) throw new Error('Aucun modèle texte Gemini disponible.')
+  const res = await gemini(m.text, {
+    systemInstruction: { parts: [{ text: "Réécris le texte japonais donné entièrement en kana (hiragana, katakana pour les mots étrangers), sans rien ajouter ni enlever, ponctuation gardée. Réponds avec le texte seul." }] },
+    contents: [{ role: 'user', parts: [{ text: b.text.slice(0, 600) }] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 400 },
+  })
+  return { kana: (res?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim() }
+}
+
+async function liveToken(uid: string, b: { system: string; voice?: string; ptt?: boolean }) {
+  const m = await models()
+  if (!m.live) throw new Error('Aucun modèle Gemini Live disponible pour ta clé.')
+  const left = CAP_SEC() - (await usedSec(uid))
+  if (left < 60) return { capped: true }
+  const minutes = Math.min(14, Math.floor(left / 60))
+  const now = Date.now()
+  const config = liveConfig({ system: b.system, voice: b.voice || 'Puck', ptt: !!b.ptt })
+  const base = { uses: 1, expireTime: new Date(now + (minutes + 2) * 60_000).toISOString(), newSessionExpireTime: new Date(now + 2 * 60_000).toISOString() }
+  // Réglages de la séance : envoyés par l'app au début de la connexion, et verrouillés dans le jeton quand Google l'accepte.
+  const setup = {
+    setup: {
+      model: `models/${m.live}`,
+      generationConfig: { responseModalities: config.responseModalities, speechConfig: config.speechConfig },
+      systemInstruction: config.systemInstruction,
+      tools: config.tools,
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      contextWindowCompression: config.contextWindowCompression,
+      realtimeInputConfig: config.realtimeInputConfig,
+    },
+  }
+  // En REST, le champ de verrouillage s'appelle « bidiGenerateContentSetup » (doc Google, v1beta).
+  // Si Google le refuse, on retombe sur un jeton simple (une seule utilisation, quelques minutes).
+  const tries = [{ ...base, bidiGenerateContentSetup: setup.setup }, base]
+  let lastErr = ''
+  for (const body of tries) {
+    const r = await fetch(`${API}/auth_tokens`, { method: 'POST', headers: { 'x-goog-api-key': KEY(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const txt = await r.text()
+    if (r.ok) {
+      const j = JSON.parse(txt)
+      const token = j.name ?? j.token?.name
+      if (token) return { wsUrl: `${WS_CONSTRAINED}?access_token=${encodeURIComponent(token)}`, setup, model: m.live, maxSec: minutes * 60 }
+    }
+    lastErr = `${r.status} ${txt.slice(0, 300)}`
+  }
+  throw new Error(`Jeton Gemini Live refusé : ${lastErr}`)
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  try {
+    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+    const { data: u } = await admin.auth.getUser(jwt)
+    const uid = u?.user?.id
+    if (!uid) return json({ error: 'Connecte-toi à ton compte Kioku (Réglages → Synchronisation).' }, 401)
+    const b = await req.json().catch(() => ({}))
+    const action = String(b.action ?? '')
+
+    if (action === 'status') {
+      const used = await usedSec(uid)
+      let ok = !!KEY()
+      let m: { live: string | null; text: string | null; tts: string | null } = { live: null, text: null, tts: null }
+      let err = ''
+      if (ok) {
+        try { m = await models() } catch (e) { ok = false; err = String(e instanceof Error ? e.message : e) }
+      }
+      return json({ ready: ok && !!(m.live || m.text), hasKey: !!KEY(), models: m, usedSec: used, capSec: CAP_SEC(), error: err || undefined })
+    }
+    if (!KEY()) return json({ error: 'Clé Gemini manquante : ajoute le secret GEMINI_API_KEY dans Supabase.' }, 400)
+
+    if (action === 'token') return json(await liveToken(uid, b))
+    if (action === 'usage') return json({ usedSec: await addSec(uid, Number(b.sec)), capSec: CAP_SEC() })
+
+    if (action === 'strict') {
+      if (CAP_SEC() - (await usedSec(uid)) < 30) return json({ capped: true })
+      const out = await strictTurn(b)
+      const used = await addSec(uid, Number(b.sec) || 8)
+      return json({ ...out, usedSec: used, capSec: CAP_SEC() })
+    }
+    if (action === 'tts') return json(await tts(b))
+    if (action === 'reading') return json(await reading(b))
+    return json({ error: 'Action inconnue.' }, 400)
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 500)
+  }
+})

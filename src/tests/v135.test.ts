@@ -91,7 +91,7 @@ describe('v1.35 — nombre de nouveaux mots adapté (Auto)', () => {
 describe('v1.35 — sécurité', () => {
   it('même version partout', () => {
     expect(pkg.version).toBe(APP_VERSION)
-    expect(APP_VERSION).toBe('1.35.0')
+    expect(APP_VERSION).toBe(pkg.version) // v1.36 : la version a avancé, on vérifie seulement qu'elle est identique partout
   })
   it('une ancienne sauvegarde (sans newAuto) passe en Auto sans rien perdre', () => {
     const old = withReviews(30)
