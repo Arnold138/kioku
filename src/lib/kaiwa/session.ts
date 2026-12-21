@@ -4,7 +4,8 @@ import { call, reportUsage, KaiwaError } from './api'
 import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
 import { checkReply } from './vocab'
 import { clampLevel, nextLevel, type Level, type LevelState } from './level'
-import { tooHardNote, silenceNote, voiceHelpNote } from './prompt'
+import { tooHardNote, silenceNote, voiceHelpNote, struggleNote } from './prompt'
+import { StruggleWatch, realErrors } from './struggle'
 
 export type KaiwaMode = 'fluide' | 'strict'
 export type Status = 'connecting' | 'speaking' | 'listening' | 'thinking' | 'ended' | 'error'
@@ -116,6 +117,11 @@ export class KaiwaSession {
   private lastAudio: { x: Float32Array; rate: number } | null = null
   private hintSeq = 0
   private helped = false
+  // v1.41.1 : quand il rate deux tours de suite, Sora s'arrête et explique en français
+  private struggle = new StruggleWatch()
+  private errsAtTurn = 0
+  private strictNote = ''
+  private lastMeTurn?: number
   private busy = false
   private slowAlways = false
   private live = false
@@ -316,6 +322,16 @@ export class KaiwaSession {
       const c = ja ? checkReply(text, this.s.level, this.o.runs, this.s.newWord ? [this.s.newWord.word] : []) : null
       this.updateLine(last.id, { done: true, lang: ja ? 'ja' : 'fr', unknown: c?.unknown.length ? c.unknown : undefined })
       if (c && !c.ok) this.sendText(tooHardNote(c.unknown, c.tooLong, c.questions, this.s.level), false)
+      // v1.41.1 : erreurs notées par Sora pendant ce tour ; deux tours ratés de suite → pause en français tout de suite
+      const errs = realErrors(this.s.errors.slice(this.errsAtTurn))
+      this.errsAtTurn = this.s.errors.length
+      const heardMe = lines.some((l) => l.who === 'me' && l.id > (this.lastMeTurn ?? -1))
+      if (heardMe) {
+        this.lastMeTurn = Math.max(...lines.filter((l) => l.who === 'me').map((l) => l.id))
+        if (this.struggle.turn(errs, !ja)) {
+          this.sendText(struggleNote(this.s.level), true)
+        }
+      }
     }
     this.set({ status: 'listening' })
     this.nudgedThisTurn = false
@@ -410,7 +426,9 @@ export class KaiwaSession {
     this.set({ status: 'thinking' })
     try {
       const lvlNote = `[Kioku] Palier à utiliser pour ta réplique : ${this.lv.level}.`
-      const text = t.silent ? `[Kioku] Arnold n'a rien dit depuis 10 secondes. ${lvlNote}` : t.note ? `${t.note} ${lvlNote}` : lvlNote
+      const base = t.silent ? `[Kioku] Arnold n'a rien dit depuis 10 secondes. ${lvlNote}` : t.note ? `${t.note} ${lvlNote}` : lvlNote
+      const text = this.strictNote ? `${this.strictNote} ${base}` : base
+      this.strictNote = ''
       let r = await call<StrictReply>('strict', { system: this.o.system, history: this.history, audio: t.wav ? toBase64(t.wav) : undefined, mime: 'audio/wav', text, sec: Math.round((t.sec ?? 0) + 6) })
       const heard = (r.heard ?? '').trim()
       if (!t.wav && !t.silent) {
@@ -421,6 +439,8 @@ export class KaiwaSession {
         this.history.push({ role: 'user', text: heard || '(silence)' })
         const soraLen = (this.history.filter((h) => h.role === 'model').pop()?.text ?? '').length
         this.lv = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen, silent: t.silent })
+        // v1.41.1 : deux tours ratés de suite → au prochain tour, Sora fait la pause en français
+        if (heard && this.struggle.turn(realErrors(r.errors ?? []), r.lang === 'fr')) this.strictNote = struggleNote(this.lv.level)
       }
       // contrôle de la réplique, une seule réécriture si besoin
       if (r.lang !== 'fr') {

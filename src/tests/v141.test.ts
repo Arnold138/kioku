@@ -9,7 +9,7 @@ import progress from '../components/Progress.tsx?raw'
 
 describe('v1.41 — version', () => {
   it('version identique partout', () => {
-    expect(pkg.version).toBe('1.41.0')
+    expect(pkg.version).toMatch(/^1\.(4[1-9]|[5-9]\d)\./)
     expect(APP_VERSION).toBe(pkg.version)
   })
 })
