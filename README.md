@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.38 — 会話 façon Praktika
+
+- **Sora est un vrai coach** : quand tu dis que tu ne comprends pas (「わからない」, « je comprends pas », un silence), il **redit la même idée autrement, plus simple**, ou te propose un choix ; si ça bloque encore, il le dit **en français** puis redonne la version japonaise simple. Il **te rassure en français** quand il faut (« Pas de souci, tu y es presque ! »), encourage avant de corriger, **fête tes réussites**, et t'aide à **construire ta phrase pas à pas**.
+- **Traduction française** sous chaque réplique de Sora (bouton **FR**, ou réglage **Français : Écran**).
+- **Mode voiture** (réglage **Français : Voix**) : sans regarder l'écran, Sora **redit chaque réplique en français**, et quand tu bloques 7 secondes, il te **souffle quoi répondre** (« Tu peux dire par exemple : … ») puis la phrase japonaise lentement.
+- **Rythme « Lent »** : Sora parle lentement et commence par des phrases faciles dès le début.
+- **Idées de réponse plus claires** : chaque idée montre tout de suite **la phrase entière et sa traduction** (toucher = lecture en kana et rōmaji).
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.38` à la première ouverture.
+
 ## Nouveautés de la version 1.37 — 会話 plus vivant
 
 - **Sora est plus vivant** : il **réagit d'abord** à ce que tu dis (「へえ〜！」「ほんと？」「いいなあ」, jamais deux fois pareil), **ne répète plus ta phrase**, partage un petit bout de lui (souvenir, avis, blague) et **relance avec une question liée à ta réponse**. Une faute est corrigée en 2-3 mots dans sa réaction, pas en redisant toute ta phrase.

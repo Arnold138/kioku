@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
 import { keepAwake, setMicAudioSession } from '../lib/tts'
-import { getStatus, toKana, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
+import { getStatus, toKana, toFr, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
 import { buildVocab } from '../lib/kaiwa/vocab'
 import { buildPrompt } from '../lib/kaiwa/prompt'
 import { startLevel, LEVEL_NAME } from '../lib/kaiwa/level'
@@ -14,13 +14,15 @@ import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from
 import { Icon } from './ui'
 
 type Display = 'kanji' | 'kana' | 'romaji'
-interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean }
+type Fr = 'off' | 'screen' | 'voice'
+/** v1.38 : fr = traduction française (à l'écran, ou dite à voix haute pour la voiture) ; slow = rythme lent dès le début */
+interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; slow: boolean }
 const LS_PREFS = 'kioku:kaiwa:prefs'
 function loadPrefs(): Prefs {
-  const d: Prefs = { mode: 'strict', ptt: false, display: 'kanji', show: false }
+  const d: Prefs = { mode: 'strict', ptt: false, display: 'kanji', show: false, fr: 'screen', slow: false }
   try {
     const p = JSON.parse(localStorage.getItem(LS_PREFS) ?? '{}') as Partial<Prefs>
-    return { mode: p.mode === 'fluide' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show }
+    return { mode: p.mode === 'fluide' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', slow: !!p.slow }
   } catch {
     return d
   }
@@ -83,9 +85,11 @@ export function Kaiwa() {
   const start = async () => {
     // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
     setMicAudioSession(true)
-    const level = startLevel(mem.level).level
-    const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: prefs.mode, now: Date.now() })
-    const s = new KaiwaSession({ mode: prefs.mode, ptt: prefs.ptt, system, runs: vocab.runs, level, onUpdate: (x) => setSnap(x) })
+    const base = startLevel(mem.level).level
+    const level = (prefs.slow ? Math.min(base, 2) : base) as typeof base
+    const voiceHelp = prefs.fr === 'voice'
+    const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: prefs.mode, now: Date.now(), voiceHelp, slow: prefs.slow })
+    const s = new KaiwaSession({ mode: prefs.mode, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, onUpdate: (x) => setSnap(x) })
     session.current = s
     setSnap(s.snapshot)
     setPhase('live')
@@ -220,6 +224,14 @@ export function Setup(p: {
             <span>Parole<small>{p.prefs.ptt ? 'Tu tiens le bouton pendant que tu parles' : 'Tu parles quand tu veux'}</small></span>
             <Seg value={p.prefs.ptt ? 'ptt' : 'libre'} options={[['libre', 'Libre'], ['ptt', 'Appuyer']]} onChange={(v) => p.setPrefs({ ptt: v === 'ptt' })} />
           </div>
+          <div className="kw-opt">
+            <span>Français<small>{p.prefs.fr === 'voice' ? 'Sora redit en français et te souffle quoi répondre · voiture' : p.prefs.fr === 'screen' ? 'Traduction sous chaque réplique de Sora' : 'Tout en japonais'}</small></span>
+            <Seg value={p.prefs.fr} options={[['off', 'Non'], ['screen', 'Écran'], ['voice', 'Voix']]} onChange={(fr) => p.setPrefs({ fr })} />
+          </div>
+          <div className="kw-opt">
+            <span>Rythme<small>{p.prefs.slow ? 'Sora parle lentement, phrases faciles' : 'À ton niveau, il s\'adapte'}</small></span>
+            <Seg value={p.prefs.slow ? 'lent' : 'normal'} options={[['normal', 'Normal'], ['lent', 'Lent']]} onChange={(v) => p.setPrefs({ slow: v === 'lent' })} />
+          </div>
         </div>
         <p className="kw-fine">Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
       </div>
@@ -305,14 +317,16 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known }:
         })}
       </div>
 
-      <div className="kw-stage">
+      <div className={'kw-stage' + (snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
         <div className={'kw-orb ' + snap.status} style={{ transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
         <span className="kw-state" aria-live="polite">{label}</span>
         <div className="kw-textbar">
           <button className="kw-chip" onClick={() => setPrefs({ show: !prefs.show })} aria-pressed={prefs.show}>{prefs.show ? 'Cacher le texte' : 'Afficher le texte'}</button>
           {prefs.show && <Seg value={prefs.display} options={[['kanji', 'Kanji'], ['kana', 'Kana'], ['romaji', 'Rōmaji']]} onChange={(display) => setPrefs({ display })} />}
+          <button className={'kw-chip' + (prefs.fr !== 'off' ? ' on' : '')} onClick={() => setPrefs({ fr: prefs.fr === 'off' ? 'screen' : 'off' })} aria-pressed={prefs.fr !== 'off'}>FR</button>
         </div>
         {prefs.show && soraLine && <SoraText line={soraLine} display={prefs.display} newWord={snap.newWord?.word} />}
+        {prefs.fr !== 'off' && soraLine && <SoraFr line={soraLine} />}
         {snap.newWord && <span className="kw-new"><b className="jp">{snap.newWord.word}</b>（{snap.newWord.reading}）· {snap.newWord.meaning}</span>}
       </div>
 
@@ -367,13 +381,13 @@ function Hints({ hints, state, retry, display }: { hints?: Hint[]; state?: 'load
       {hints.map((h, i) => (
         <div key={i} className={'kw-hint' + (open === i ? ' open' : '')}>
           <button className="kw-hint-main" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
-            <span className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? toRomaji(h.kana.slice(0, Math.max(4, h.start.length + 2))) + '…' : h.start}</span>
-            {open === i && (
-              <small>
-                <span className="jp">{display === 'kanji' ? h.full : display === 'kana' ? h.kana : toRomaji(h.kana)}</span>
-                <em>{h.fr}{h.point ? ` · ${h.point}` : ''}</em>
-              </small>
-            )}
+            {/* v1.38 : la phrase entière et sa traduction tout de suite (plus besoin de toucher) ; toucher = lecture en kana/rōmaji */}
+            <span className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? toRomaji(h.kana) : display === 'kana' ? h.kana : h.full}</span>
+            <small>
+              {open === i && display === 'kanji' && <span className="jp">{h.kana}</span>}
+              {open === i && <span>{toRomaji(h.kana)}</span>}
+              <em>{h.fr}{h.point ? ` · ${h.point}` : ''}</em>
+            </small>
           </button>
           <button className="kw-hint-add" onClick={() => add(h)} disabled={added.has(h.full)} aria-label="Ajouter en carte">{added.has(h.full) ? '✓' : '＋'}</button>
         </div>
@@ -401,6 +415,20 @@ function MainButton({ snap, prefs, session }: { snap: Snapshot; prefs: Prefs; se
 const Mic = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" /><path d="M6 11a6 6 0 0 0 12 0" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
 )
+
+/** v1.38 : la traduction française de la réplique de Sora (donnée en mode Strict, demandée en mode Fluide). */
+function SoraFr({ line }: { line: Line }) {
+  const [fr, setFr] = useState<string | null>(line.fr ?? null)
+  useEffect(() => {
+    setFr(line.fr ?? null)
+    if (line.fr || line.lang === 'fr' || !line.done || !line.text.trim()) return
+    let alive = true
+    toFr(line.text).then((t) => alive && setFr(t)).catch(() => {})
+    return () => { alive = false }
+  }, [line.id, line.done]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (line.lang === 'fr') return null
+  return <p className="kw-sora-fr">{fr ?? (line.done ? '…' : '')}</p>
+}
 
 function SoraText({ line, display, newWord }: { line: Line; display: Display; newWord?: string }) {
   const [kana, setKana] = useState<string | null>(line.kana ?? null)

@@ -1380,3 +1380,15 @@ a { color: var(--accent); }
 .kw-hintrow { flex-direction: row !important; align-items: center; gap: 10px; }
 .kw-hintrow .grow { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .kw-hintrow .kw-hint-add { height: 36px; }
+
+/* v1.38 : traduction française sous la réplique de Sora */
+.kw-sora-fr { margin: 2px 0 0; padding: 0 8px; text-align: center; font-size: 15px; line-height: 1.4; color: #cbbcf0; font-style: italic; }
+.kw-chip.on { color: #fff; background: #9a5cf6; }
+/* v1.38 : quand les idées s'affichent, la bulle rapetisse et la zone défile au lieu de se chevaucher */
+.kw-stage { justify-content: flex-start; overflow-y: auto; }
+.kw-stage > :first-child { margin-top: auto; }
+.kw-stage > :last-child { margin-bottom: auto; }
+.kw-stage.small { gap: 6px; }
+.kw-stage.small .kw-orb { width: 56px; height: 56px; flex: none; }
+.kw-stage.small .kw-orb span { width: 46px; height: 46px; box-shadow: 0 0 22px #3dffa255; }
+.kw-orb { flex: none; }

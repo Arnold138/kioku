@@ -4,7 +4,7 @@ import { call, reportUsage, KaiwaError } from './api'
 import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
 import { checkReply } from './vocab'
 import { clampLevel, nextLevel, type Level, type LevelState } from './level'
-import { tooHardNote, silenceNote } from './prompt'
+import { tooHardNote, silenceNote, voiceHelpNote } from './prompt'
 
 export type KaiwaMode = 'fluide' | 'strict'
 export type Status = 'connecting' | 'speaking' | 'listening' | 'thinking' | 'ended' | 'error'
@@ -16,6 +16,8 @@ export interface Line {
   /** lecture en kana (mode Strict, ou demandée pour l'affichage) */
   kana?: string
   lang?: 'ja' | 'fr'
+  /** v1.38 : traduction française (mode Strict : donnée avec la réplique ; Fluide : demandée à l'affichage) */
+  fr?: string
   /** mots trop difficiles repérés par Kioku */
   unknown?: string[]
   done?: boolean
@@ -72,6 +74,10 @@ export interface SessionOpts {
   runs: Set<string>
   level: Level
   voice?: string
+  /** v1.38 : aide à voix haute (voiture) : traduction dite après chaque réplique, idée de réponse dite quand il bloque */
+  voiceHelp?: boolean
+  /** v1.38 : rythme lent dès le début */
+  slow?: boolean
   onUpdate: (s: Snapshot) => void
 }
 
@@ -105,12 +111,14 @@ export class KaiwaSession {
   private waitQuiet = 0
   private lastAudio: { x: Float32Array; rate: number } | null = null
   private hintSeq = 0
+  private helped = false
   private busy = false
   private slowAlways = false
 
   constructor(o: SessionOpts) {
     this.o = o
     this.lv = { level: o.level, streak: 0, misses: 0 }
+    this.slowAlways = !!o.slow
     this.s = { status: 'connecting', lines: [], level: o.level, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 0, maxSec: DEFAULT_MAX, hearing: false, peak: 0, sceneEnded: false }
   }
 
@@ -158,6 +166,7 @@ export class KaiwaSession {
   private push(who: Line['who'], text: string, extra: Partial<Line> = {}): Line {
     const line: Line = { id: ++this.seq, who, text, ...extra }
     // v1.37 : quand quelqu'un parle, les idées de la réplique précédente disparaissent
+    if (who === 'sora') this.helped = false
     if (who === 'sora' || text.trim()) { this.hintSeq++; this.set({ lines: [...this.s.lines, line], stuck: false, hints: undefined, hintsState: undefined }) }
     else this.set({ lines: [...this.s.lines, line] })
     return line
@@ -303,6 +312,12 @@ export class KaiwaSession {
     }
     wait(7000, () => {
       this.set({ stuck: true })
+      // v1.38 : aide à voix haute → Sora lui souffle en français ce qu'il pourrait dire
+      if (this.o.voiceHelp && !this.helped) {
+        this.helped = true
+        this.sendText(voiceHelpNote(this.s.level), true)
+        return
+      }
       if (!this.o.ptt) {
         wait(33000, () => {
           if (this.nudgedThisTurn) return
@@ -335,7 +350,7 @@ export class KaiwaSession {
     if (this.speechSeen >= 2 && this.quiet >= 22) void this.finishListening(false)
     else if (this.speechSeen < 2) {
       this.waitQuiet++
-      if (this.waitQuiet === 70) this.set({ stuck: true })
+      if (this.waitQuiet === 70) { this.set({ stuck: true }); if (this.o.voiceHelp) void this.voiceHint() }
       if (this.waitQuiet >= 450) void this.finishListening(true)
     }
     if (this.rec.length >= 400) void this.finishListening(false) // 40 s au plus
@@ -351,7 +366,11 @@ export class KaiwaSession {
     // mode Appuyer : il réfléchit tranquillement, les idées viennent au bout de 7 s
     if (this.o.ptt) {
       this.clearSilence()
-      this.silenceTimer = setTimeout(() => { if (this.s.status === 'listening' && !this.s.hearing) this.set({ stuck: true }) }, 7000)
+      this.silenceTimer = setTimeout(() => {
+        if (this.s.status !== 'listening' || this.s.hearing) return
+        this.set({ stuck: true })
+        if (this.o.voiceHelp) void this.voiceHint()
+      }, 7000)
     }
   }
 
@@ -402,6 +421,8 @@ export class KaiwaSession {
       this.history.push({ role: 'model', text: r.reply })
       this.busy = false
       await this.say(r.reply, r.lang === 'fr' ? 'fr' : 'ja')
+      // v1.38 : aide à voix haute → la traduction juste après
+      if (this.o.voiceHelp && r.lang !== 'fr' && r.fr && !this.closed) await this.say(r.fr, 'fr', false)
       if (this.s.sceneEnded) return void this.stop()
       if (!this.closed) this.listen()
     } catch (e) {
@@ -418,10 +439,10 @@ export class KaiwaSession {
     for (const f of r.remember ?? []) this.onTool('remember', { fact: f })
     if (r.scene_end) this.onTool('end_scene', { summary: r.summary ?? '' })
     this.set({ level: this.lv.level })
-    this.push('sora', r.reply, { kana: r.kana || undefined, lang: r.lang === 'fr' ? 'fr' : 'ja', unknown: unknown.length ? unknown : undefined, done: true })
+    this.push('sora', r.reply, { kana: r.kana || undefined, fr: r.fr || undefined, lang: r.lang === 'fr' ? 'fr' : 'ja', unknown: unknown.length ? unknown : undefined, done: true })
   }
 
-  private async say(text: string, lang: 'ja' | 'fr') {
+  private async say(text: string, lang: 'ja' | 'fr', keep = true) {
     this.set({ status: 'speaking' })
     try {
       const a = await call<{ audio: string; mime: string }>('tts', { text, voice: this.o.voice ?? 'Puck', lang })
@@ -429,8 +450,9 @@ export class KaiwaSession {
       const rate = rateOf(a.mime)
       // v1.37 : souffle de fin coupé ; ゆっくり / paliers 1-2 ralentis dans l'app (sans changer la hauteur de la voix)
       const speed = lang === 'fr' ? 1 : this.slowAlways ? 0.82 : this.lv.level <= 2 ? 0.88 : 1
-      this.lastAudio = { x: cleanVoice(fromBase64(a.audio), rate, speed), rate }
-      await this.player.playFloat(this.lastAudio.x, this.lastAudio.rate)
+      const x = cleanVoice(fromBase64(a.audio), rate, speed)
+      if (keep) this.lastAudio = { x, rate } // « Réécouter » = la phrase japonaise, pas la traduction
+      await this.player.playFloat(x, rate)
     } catch {
       /* pas de voix : le texte reste à l'écran */
     }
@@ -477,6 +499,25 @@ export class KaiwaSession {
     } catch {
       if (seq === this.hintSeq) this.set({ hintsState: 'error' })
     }
+  }
+
+  /** v1.38 (mode Strict, aide à voix haute) : il bloque → Sora lui dit une idée de réponse, en français puis en japonais. */
+  private async voiceHint() {
+    if (this.helped || this.closed || this.busy) return
+    this.helped = true
+    const seq = this.hintSeq
+    await this.hints()
+    const h = this.s.hints?.[0]
+    if (!h || seq !== this.hintSeq || this.closed || this.s.status !== 'listening' || this.speechSeen >= 2) return
+    this.recOn = false
+    this.set({ hearing: false })
+    await this.say(`Tu peux dire par exemple : ${h.fr}`, 'fr', false)
+    if (this.closed || seq !== this.hintSeq) return
+    const was = this.slowAlways
+    this.slowAlways = true
+    await this.say(h.full, 'ja', false)
+    this.slowAlways = was
+    if (!this.closed && seq === this.hintSeq) this.listen()
   }
 
   /** Mode Strict, écoute libre : « J'ai fini ». */
@@ -546,6 +587,7 @@ interface StrictReply {
   reply: string
   lang: 'ja' | 'fr'
   kana: string
+  fr?: string
   level: number
   errors?: ErrorRec[]
   successes?: string[]

@@ -1,4 +1,4 @@
-// Kioku 会話 (v1.37) — fonction Supabase « kaiwa ».
+// Kioku 会話 (v1.38) — fonction Supabase « kaiwa ».
 // Elle garde la clé Gemini côté serveur, compte les minutes du mois (plafond) et parle à Gemini à la place de l'app.
 // Secrets à créer dans Supabase (Edge Functions → Secrets) : GEMINI_API_KEY (obligatoire).
 // Optionnels : KAIWA_CAP_MIN (plafond mensuel, 300 par défaut), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
@@ -222,6 +222,7 @@ const STRICT_SCHEMA = {
     reply: { type: 'STRING', description: 'ta réplique, en japonais (ou en français pendant une explication)' },
     lang: { type: 'STRING', enum: ['ja', 'fr'] },
     kana: { type: 'STRING', description: 'ta réplique entièrement en hiragana/katakana (vide si lang = fr)' },
+    fr: { type: 'STRING', description: 'traduction française naturelle et simple de ta réplique (vide si lang = fr)' },
     level: { type: 'INTEGER' },
     errors: {
       type: 'ARRAY',
@@ -310,6 +311,16 @@ async function hints(b: { lines?: Turn[]; level?: number; known?: string }) {
   return JSON.parse(raw)
 }
 
+// v1.38 : traduction française d'une réplique de Sora (mode Fluide, à la demande)
+async function translate(b: { text: string }) {
+  const res = await generate('text', {
+    systemInstruction: { parts: [{ text: "Traduis la réplique japonaise donnée en français naturel et simple, pour un apprenant. Réponds avec la traduction seule, sans guillemets." }] },
+    contents: [{ role: 'user', parts: [{ text: String(b.text ?? '').slice(0, 600) }] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 1024 },
+  })
+  return { fr: (res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '').trim() }
+}
+
 async function reading(b: { text: string }) {
   const res = await generate('text', {
     systemInstruction: { parts: [{ text: "Réécris le texte japonais donné entièrement en kana (hiragana, katakana pour les mots étrangers), sans rien ajouter ni enlever, ponctuation gardée. Réponds avec le texte seul." }] },
@@ -392,6 +403,7 @@ Deno.serve(async (req) => {
     if (action === 'tts') return json(await tts(b))
     if (action === 'reading') return json(await reading(b))
     if (action === 'hints') return json(await hints(b))
+    if (action === 'translate') return json(await translate(b))
     return json({ error: 'Action inconnue.' }, 400)
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500)

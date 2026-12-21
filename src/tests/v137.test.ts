@@ -22,7 +22,7 @@ function voiceWithBreath(): ArrayBuffer {
 
 describe('v1.37 — version', () => {
   it('version identique partout', () => {
-    expect(pkg.version).toBe('1.37.0')
+    expect(pkg.version).toMatch(/^1\.3[7-9]\./)
     expect(APP_VERSION).toBe(pkg.version)
   })
 })
