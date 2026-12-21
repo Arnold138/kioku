@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.41.1 — Sora te reprend quand tu te trompes
+
+- **Sora ne dit plus que c'est bon quand c'est faux.** Une phrase fausse n'est plus jamais validée, même si Sora a deviné ce que tu voulais dire.
+- **Grosse erreur ou tu galères : pause en français.** Sora s'arrête net (« Attends Arnold, petite pause »), te dit **ce qui n'allait pas** (le mauvais mot, la mauvaise particule, le verbe mal conjugué) et **comment il fallait le dire**.
+- **Tu redis la bonne phrase**, bloc par bloc si besoin, puis **on reprend le même moment de la scène** pour que tu l'emploies pour de vrai.
+- **Tu as perdu le fil ?** Sora te redit en français où on en est dans la scène, puis reprend plus simplement, ou te propose de **recommencer la scène**.
+- Si tu rates **deux répliques de suite**, l'app le repère et demande à Sora de faire cette pause tout de suite.
+- Les **petites fautes** qui ne gênent pas le sens restent corrigées en douceur, sans arrêter la conversation.
+
+**Sécurité** : format de sauvegarde inchangé, copie automatique `kioku:backup:avant-v1.41.1` au premier lancement.
+
 ## Nouveautés de la version 1.41 — Accueil épuré
 
 - **Accueil beaucoup plus simple** : il ne reste que **Révisions du jour** (Réviser + Apprendre) et **Examens**.
