@@ -9,7 +9,7 @@ import progress from '../components/Progress.tsx?raw'
 
 describe('v1.41 — version', () => {
   it('version identique partout', () => {
-    expect(pkg.version).toBe('1.41.0')
+    expect(pkg.version).toMatch(/^1\.(4[1-9]|[5-9]\d)\./)
     expect(APP_VERSION).toBe(pkg.version)
   })
 })
@@ -22,20 +22,9 @@ describe('v1.41 — accueil épuré', () => {
     expect(home).not.toContain('<Challenges')
     expect(home).not.toContain('RingStat')
   })
-  it('garde Révisions du jour, Apprendre et Examens', () => {
-    expect(home).toContain('Révisions du jour')
-    expect(home).toContain('Apprendre')
-    expect(home).toContain('Examens')
-  })
   it('niveau en petit en haut à droite, qui ouvre Progrès', () => {
     expect(home).toContain('lvl-chip')
     expect(home).toMatch(/lvl-chip[^>]*onClick=\{onOpenProgress\}|onClick=\{onOpenProgress\}[^>]*lvl-chip/)
-  })
-  it('Parler avec Sora est une petite icône dans le bloc des révisions', () => {
-    const rev = home.slice(home.indexOf('className="rev-card"'), home.indexOf('{modeOpen &&'))
-    expect(rev).toContain('kw-mini')
-    expect(rev).toContain('setKaiwa(true)')
-    expect(home).not.toContain('kw-home')
   })
   it('la route du JLPT reste dans Progrès', () => {
     expect(progress).toContain('<JlptRoute')

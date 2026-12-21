@@ -8,6 +8,7 @@ import { speak, canSpeak } from '../lib/tts'
 import { Icon, Sheet } from './ui'
 import { FreeStudy } from './FreeStudy'
 import { Weak } from './Weak'
+import { Exams } from './Exams'
 import { weakCards } from '../lib/insights'
 
 const PAGE = 60
@@ -31,6 +32,7 @@ export function Library({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: str
   // v1.11 : « Réviser librement » et « Mes points faibles » quittent l'accueil pour l'onglet Cartes
   const [freeOpen, setFreeOpen] = useState(false)
   const [weakOpen, setWeakOpen] = useState(false)
+  const [examsOpen, setExamsOpen] = useState(false)
   const weak = useMemo(() => weakCards(state, items, Date.now()), [state, items])
 
   const list = useMemo(
@@ -55,6 +57,8 @@ export function Library({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: str
       <div>
         <div className="title-row">
           <h1 className="large-title">Bibliothèque</h1>
+          {/* v1.42 : Examens, déplacé ici depuis l'accueil */}
+          <button className="exam-chip" onClick={() => setExamsOpen(true)}>Examens</button>
           <button className="add-btn" onClick={onAdd} aria-label="Ajouter un mot" title="Ajouter un mot">{Icon.plus()}</button>
         </div>
         <p className="subtitle">{items.length} cartes · touche un mot pour le détail</p>
@@ -82,6 +86,7 @@ export function Library({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: str
         </button>
       </div>
       <FreeStudy open={freeOpen} onClose={() => setFreeOpen(false)} />
+      <Exams open={examsOpen} onClose={() => setExamsOpen(false)} />
       <Weak open={weakOpen} onClose={() => setWeakOpen(false)} />
       <div className="search">
         {Icon.search()}
