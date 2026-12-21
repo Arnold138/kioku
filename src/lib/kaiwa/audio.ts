@@ -169,8 +169,27 @@ export class Player {
   rate = 1
   onIdle?: () => void
 
+  // v1.40.1 : niveau de la voix de Sora, pour que la sphère bouge avec ce qu'elle dit
+  private out: GainNode
+  private an: AnalyserNode
+  private buf = new Float32Array(512)
+
   constructor() {
     this.ctx = newAudioContext()
+    this.out = this.ctx.createGain()
+    this.an = this.ctx.createAnalyser()
+    this.an.fftSize = 512
+    this.out.connect(this.ctx.destination)
+    this.out.connect(this.an)
+  }
+
+  /** Volume de la voix en cours (0 → 1). */
+  level(): number {
+    if (!this.sources.size) return 0
+    this.an.getFloatTimeDomainData(this.buf)
+    let s = 0
+    for (let i = 0; i < this.buf.length; i++) s += this.buf[i] * this.buf[i]
+    return Math.min(1, Math.sqrt(s / this.buf.length) * 4)
   }
 
   /** À appeler depuis un tap (iPhone). */
@@ -191,7 +210,7 @@ export class Player {
     const src = this.ctx.createBufferSource()
     src.buffer = buf
     src.playbackRate.value = this.rate
-    src.connect(this.ctx.destination)
+    src.connect(this.out)
     const now = this.ctx.currentTime
     if (this.at < now + 0.03) this.at = now + 0.03
     src.start(this.at)
@@ -213,7 +232,7 @@ export class Player {
       buf.getChannelData(0).set(x)
       const src = this.ctx.createBufferSource()
       src.buffer = buf
-      src.connect(this.ctx.destination)
+      src.connect(this.out)
       const now = this.ctx.currentTime
       if (this.at < now + 0.03) this.at = now + 0.03
       src.start(this.at)

@@ -557,6 +557,9 @@ export class KaiwaSession {
   }
 
   /** « Plus simple » : Sora redit sa dernière réplique plus simplement, un palier plus bas. */
+  /** v1.40.1 : volume de la voix de Sora (0 → 1), lu par l'écran à chaque image. */
+  voiceLevel(): number { return this.player.level() }
+
   /** v1.40.1 : couper / rouvrir le micro (Sora n'entend plus rien tant qu'il est coupé). */
   setMuted(muted: boolean) {
     this.set({ muted, peak: 0 })

@@ -326,6 +326,20 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
   }, [snap.stuck]) // eslint-disable-line react-hooks/exhaustive-deps
   const label = snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
   const orbScale = snap.status === 'listening' && snap.hearing ? 1 + Math.min(0.25, snap.peak * 1.6) : 1
+  // v1.40.1 : la sphère respire avec la voix de Sora (lu à chaque image, sans re-rendu React)
+  const orbRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (snap.status !== 'speaking' || !session) return
+    let raf = 0
+    let smooth = 0
+    const loop = () => {
+      smooth = smooth * 0.7 + session.voiceLevel() * 0.3
+      if (orbRef.current) orbRef.current.style.transform = `scale(${1 + Math.min(0.18, smooth * 0.5)})`
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => { cancelAnimationFrame(raf); if (orbRef.current) orbRef.current.style.transform = '' }
+  }, [snap.status, session])
 
   if (snap.status === 'error') {
     return (
@@ -357,7 +371,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
       {notice && <p className="kw-notice" role="status">{notice}</p>}
 
       <div className={'kw-stage top' + (snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
-        <div className={'kw-orb ' + (snap.muted ? 'muted' : snap.status)} style={{ transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
+        <div ref={orbRef} className={'kw-orb ' + (snap.muted ? 'muted' : snap.status)} style={snap.status === 'speaking' ? undefined : { transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
         <span className="kw-state" aria-live="polite">{snap.muted ? 'Micro coupé' : label}</span>
         {prefs.show && soraLine && <SoraText line={soraLine} display={prefs.display} newWord={snap.newWord?.word} />}
         {prefs.fr !== 'off' && soraLine && <SoraFr line={soraLine} />}
@@ -462,13 +476,18 @@ const MicOff = () => (
 /** v1.38 : la traduction française de la réplique de Sora (donnée en mode Strict, demandée en mode Fluide). */
 function SoraFr({ line }: { line: Line }) {
   const [fr, setFr] = useState<string | null>(line.fr ?? null)
+  // v1.40.1 : traduit phrase par phrase pendant que Sora parle (plus d'attente à la fin de sa réplique)
+  const sentences = line.fr || line.lang === 'fr' ? [] : (line.text.match(/[^。？！?!]+[。？！?!]+/g) ?? []).map((x) => x.trim()).filter(Boolean)
+  const rest = line.text.replace(/[^。？！?!]+[。？！?!]+/g, '').trim()
+  const parts = line.done && rest ? [...sentences, rest] : sentences
+  const key = parts.join('|')
   useEffect(() => {
-    setFr(line.fr ?? null)
-    if (line.fr || line.lang === 'fr' || !line.done || !line.text.trim()) return
+    if (line.fr) { setFr(line.fr); return }
+    if (line.lang === 'fr' || !parts.length) { setFr(null); return }
     let alive = true
-    toFr(line.text).then((t) => alive && setFr(t)).catch(() => {})
+    void Promise.all(parts.map((p) => toFr(p).catch(() => ''))).then((t) => alive && setFr(t.filter(Boolean).join(' ')))
     return () => { alive = false }
-  }, [line.id, line.done]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [line.id, key, line.fr]) // eslint-disable-line react-hooks/exhaustive-deps
   if (line.lang === 'fr') return null
   return <p className="kw-sora-fr">{fr ?? (line.done ? '…' : '')}</p>
 }
