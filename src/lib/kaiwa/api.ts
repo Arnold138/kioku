@@ -60,3 +60,13 @@ export async function toKana(text: string): Promise<string> {
   readingCache.set(text, r.kana)
   return r.kana
 }
+
+const frCache = new Map<string, string>()
+/** v1.38 : la traduction française d'une réplique (mode Fluide). */
+export async function toFr(text: string): Promise<string> {
+  const hit = frCache.get(text)
+  if (hit) return hit
+  const r = await call<{ fr: string }>('translate', { text })
+  frCache.set(text, r.fr)
+  return r.fr
+}
