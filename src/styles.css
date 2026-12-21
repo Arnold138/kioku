@@ -654,9 +654,14 @@ a { color: var(--accent); }
 .rev-mini { margin-top: 2px; font-size: 13px; color: #8d8bb0; }
 .rev-go { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 56px; border-radius: 999px; background: #4d9bff; color: #0a0a18; font-size: 17px; font-weight: 700; box-shadow: 0 0 26px rgba(77, 155, 255, 0.4); }
 .rev-go svg { transform: translateY(-1px); }
-.rev-links { display: flex; justify-content: center; gap: 22px; }
-.rev-links:empty { display: none; }
+.rev-links { display: flex; gap: 18px; min-width: 0; }
 .rev-links button { padding: 10px 4px; font-size: 14px; font-weight: 600; color: #9cc6ff; }
+/* v1.39 : pied du bloc Révisions — raccourcis à gauche, petite icône Sora à droite */
+.rev-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.kw-mini { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 9px; margin-left: auto; border-radius: 999px; background: linear-gradient(180deg, #b57bff, #8a4cf0); color: #fff; font-size: 13px; font-weight: 700; font-family: inherit; box-shadow: 0 4px 14px rgba(138, 76, 240, 0.35); flex: none; }
+/* v1.39 : niveau en petit en haut à droite (à la place de la série) */
+.lvl-chip { gap: 4px; font-family: inherit; cursor: pointer; }
+.lvl-chip-k { font-size: 12px; font-weight: 600; opacity: 0.75; }
 
 /* anneaux du jour */
 .today-head { display: flex; align-items: baseline; justify-content: space-between; width: 100%; margin-bottom: 14px; text-align: left; }
@@ -1245,11 +1250,6 @@ a { color: var(--accent); }
 .mode-ic.violet { background: linear-gradient(180deg, #c99bff, #9a5cf6); box-shadow: 0 4px 12px rgba(155, 92, 246, 0.4); }
 .mode-go.violet { background: #9a5cf6; }
 
-.kw-home { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 22px; text-align: left; font-family: inherit; color: #f1efff; background: radial-gradient(120% 120% at 0% 0%, #3a2470 0%, #1a1238 60%, #120d28 100%); box-shadow: 0 10px 26px rgba(60, 30, 120, 0.25), inset 0 0 0 1px rgba(181, 123, 255, 0.35); }
-.kw-home b { display: block; font-size: 16px; font-weight: 700; }
-.kw-home small { display: block; font-size: 13px; color: #cbbcf0; margin-top: 2px; }
-.kw-home-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(180deg, #c99bff, #9a5cf6); flex: none; }
-.kw-home-go { font-size: 24px; color: #cbbcf0; }
 
 .neon.kaiwa { --t: #b57bff; --accent: #b57bff; gap: 12px; background: radial-gradient(120% 60% at 50% 0%, #24164a 0%, #0a0a18 55%, #07070f 100%); }
 .kaiwa .lis-top { grid-template-columns: auto 1fr auto; }
