@@ -216,7 +216,7 @@ export class KaiwaSession {
 
   // ═════════ Mode Fluide : Gemini Live ═════════
   private async startLive() {
-    // v1.39 : le micro s'ouvre pendant que le jeton arrive (gain de temps, et Safari l'accepte mieux près du tap)
+    // v1.40 : le micro s'ouvre pendant que le jeton arrive (gain de temps, et Safari l'accepte mieux près du tap)
     const micP = openMic((pcm, peak) => {
       this.set({ peak })
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
@@ -283,7 +283,7 @@ export class KaiwaSession {
         this.clearSilence()
       }
       if (sc.interrupted) {
-        // v1.39 : il a coupé la parole à Sora, comme dans un vrai appel → elle se tait tout de suite et l'écoute
+        // v1.40 : il a coupé la parole à Sora, comme dans un vrai appel → elle se tait tout de suite et l'écoute
         this.player.stop()
         const last = this.s.lines[this.s.lines.length - 1]
         if (last && last.who === 'sora' && !last.done) this.updateLine(last.id, { done: true })

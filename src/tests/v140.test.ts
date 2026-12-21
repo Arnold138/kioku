@@ -7,14 +7,14 @@ import { LS_PREFS, loadPrefs } from '../components/Kaiwa'
 
 const ctx = (p: Partial<PromptCtx> = {}): PromptCtx => ({ scene: VOYAGE[0], rep: 1, level: 3, nbWords: 790, known: ['水'], targets: [], errors: [], facts: [], mode: 'fluide', now: Date.UTC(2026, 11, 21), ...p })
 
-describe('v1.39 — version', () => {
+describe('v1.40 — version', () => {
   it('version identique partout', () => {
-    expect(pkg.version).toBe('1.39.0')
+    expect(pkg.version).toBe('1.40.0')
     expect(APP_VERSION).toBe(pkg.version)
   })
 })
 
-describe('v1.39 — mode Direct par défaut', () => {
+describe('v1.40 — mode Direct par défaut', () => {
   let store: Record<string, string> = {}
   beforeEach(() => {
     store = {}
@@ -23,7 +23,7 @@ describe('v1.39 — mode Direct par défaut', () => {
   it('nouvel utilisateur : Direct (Gemini Live)', () => {
     expect(loadPrefs().mode).toBe('fluide')
   })
-  it('anciens réglages (avant v1.39) en Strict : passe une fois en Direct, le reste est gardé', () => {
+  it('anciens réglages (avant v1.40) en Strict : passe une fois en Direct, le reste est gardé', () => {
     localStorage.setItem(LS_PREFS, JSON.stringify({ mode: 'strict', fr: 'voice', slow: true, ptt: true }))
     const p = loadPrefs()
     expect(p.mode).toBe('fluide')
@@ -31,8 +31,8 @@ describe('v1.39 — mode Direct par défaut', () => {
     expect(p.slow).toBe(true)
     expect(p.ptt).toBe(true)
   })
-  it('choix « Pas à pas » fait après la v1.39 : respecté', () => {
-    localStorage.setItem(LS_PREFS, JSON.stringify({ mode: 'strict', v39: true }))
+  it('choix « Pas à pas » fait après la v1.40 : respecté', () => {
+    localStorage.setItem(LS_PREFS, JSON.stringify({ mode: 'strict', v40: true }))
     expect(loadPrefs().mode).toBe('strict')
   })
   it('réglages illisibles : Direct par défaut', () => {
@@ -41,7 +41,7 @@ describe('v1.39 — mode Direct par défaut', () => {
   })
 })
 
-describe('v1.39 — Sora en appel direct', () => {
+describe('v1.40 — Sora en appel direct', () => {
   it('répliques courtes, réagit, se tait quand on la coupe', () => {
     const p = buildPrompt(ctx())
     expect(p).toContain('vrai appel, en direct')

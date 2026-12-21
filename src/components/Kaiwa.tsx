@@ -16,19 +16,19 @@ import { Icon } from './ui'
 type Display = 'kanji' | 'kana' | 'romaji'
 type Fr = 'off' | 'screen' | 'voice'
 /** v1.38 : fr = traduction française (à l'écran, ou dite à voix haute pour la voiture) ; slow = rythme lent dès le début */
-interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; slow: boolean; v39?: boolean }
+interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; slow: boolean; v40?: boolean }
 export const LS_PREFS = 'kioku:kaiwa:prefs'
 export function loadPrefs(): Prefs {
-  // v1.39 : le mode Direct (voix en temps réel, façon ChatGPT) devient le mode par défaut, une fois pour toutes
-  const d: Prefs = { mode: 'fluide', ptt: false, display: 'kanji', show: false, fr: 'screen', slow: false, v39: true }
+  // v1.40 : le mode Direct (voix en temps réel, façon ChatGPT) devient le mode par défaut, une fois pour toutes
+  const d: Prefs = { mode: 'fluide', ptt: false, display: 'kanji', show: false, fr: 'screen', slow: false, v40: true }
   try {
     const p = JSON.parse(localStorage.getItem(LS_PREFS) ?? '{}') as Partial<Prefs>
-    return { v39: true, mode: !p.v39 || p.mode !== 'strict' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', slow: !!p.slow }
+    return { v40: true, mode: !p.v40 || p.mode !== 'strict' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', slow: !!p.slow }
   } catch {
     return d
   }
 }
-const savePrefs = (p: Prefs) => { try { localStorage.setItem(LS_PREFS, JSON.stringify({ ...p, v39: true })) } catch { /* navigation privée */ } }
+const savePrefs = (p: Prefs) => { try { localStorage.setItem(LS_PREFS, JSON.stringify({ ...p, v40: true })) } catch { /* navigation privée */ } }
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.max(0, t) % 60).padStart(2, '0')}`
 const mins = (sec: number) => Math.max(0, Math.floor(sec / 60))
@@ -84,7 +84,7 @@ export function Kaiwa() {
   const left = status ? status.capSec - status.usedSec : 0
 
   const [notice, setNotice] = useState<string | null>(null)
-  // v1.39 : le mode réellement utilisé (Direct si Gemini Live est dispo pour sa clé, sinon Pas à pas)
+  // v1.40 : le mode réellement utilisé (Direct si Gemini Live est dispo pour sa clé, sinon Pas à pas)
   const liveOk = !status || !!status.models.live
   const mode: KaiwaMode = prefs.mode === 'fluide' && liveOk ? 'fluide' : 'strict'
   const [usedMode, setUsedMode] = useState<KaiwaMode>(mode)
@@ -108,7 +108,7 @@ export function Kaiwa() {
     setNotice(null)
     setPhase('live')
     const s = await open(mode)
-    // v1.39 : si le mode Direct ne se connecte pas, on bascule tout seul en Pas à pas (la séance ne s'arrête jamais là)
+    // v1.40 : si le mode Direct ne se connecte pas, on bascule tout seul en Pas à pas (la séance ne s'arrête jamais là)
     if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login') {
       session.current = null
       void s.stop()
