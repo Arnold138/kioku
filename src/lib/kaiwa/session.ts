@@ -52,6 +52,8 @@ export interface Snapshot {
   maxSec: number
   /** le micro capte (mode Appuyer : bouton tenu ; Strict : écoute en cours) */
   hearing: boolean
+  /** v1.40.1 : micro coupé à la main (icône micro, comme ChatGPT) */
+  muted?: boolean
   /** niveau sonore du micro, 0 → 1 */
   peak: number
   error?: string
@@ -222,6 +224,7 @@ export class KaiwaSession {
   private async startLive() {
     // v1.40 : le micro s'ouvre pendant que le jeton arrive (gain de temps, et Safari l'accepte mieux près du tap)
     const micP = openMic((pcm, peak) => {
+      if (this.s.muted) { if (this.s.peak) this.set({ peak: 0 }); return }
       this.set({ peak })
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
       if (this.o.ptt && !this.streaming) return
@@ -356,6 +359,7 @@ export class KaiwaSession {
   }
 
   private onStrictAudio(pcm: ArrayBuffer, peak: number) {
+    if (this.s.muted) { if (this.s.peak) this.set({ peak: 0 }); return }
     this.set({ peak })
     if (!this.recOn) return
     this.rec.push(pcm)
@@ -553,6 +557,12 @@ export class KaiwaSession {
   }
 
   /** « Plus simple » : Sora redit sa dernière réplique plus simplement, un palier plus bas. */
+  /** v1.40.1 : couper / rouvrir le micro (Sora n'entend plus rien tant qu'il est coupé). */
+  setMuted(muted: boolean) {
+    this.set({ muted, peak: 0 })
+    if (muted) this.clearSilence()
+  }
+
   async simpler() {
     const level = clampLevel(this.s.level - 1)
     this.lv = { level, streak: 0, misses: 0 }

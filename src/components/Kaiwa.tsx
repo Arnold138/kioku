@@ -171,7 +171,7 @@ export function Kaiwa() {
   }
 
   return (
-    <motion.div className="study neon kaiwa" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.div className={'study neon kaiwa' + (phase === 'live' ? ' kw-live' : '')} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
       {phase === 'setup' && (
         <Setup
           close={() => setKaiwa(false)}
@@ -340,28 +340,25 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
 
   return (
     <>
-      <div className="lis-top">
+      {/* v1.40.1 : écran épuré façon ChatGPT voix — en-tête collé en haut, réglages en petit, Sora en grand */}
+      <div className="lis-top kw-top">
         <button className="icon-btn" onClick={end} aria-label="Terminer la conversation">{Icon.close()}</button>
-        <span className="lis-t kw-title">{scene.title}<small>{scene.kind === 'voyage' ? `Répétition ${rep} / 3 · ` : ''}{fmt(snap.elapsed)}</small></span>
+        <span className="lis-t kw-title" title={goals.join(' · ')}>{scene.title}<small>{scene.kind === 'voyage' ? `Répétition ${rep}/3 · ` : ''}{fmt(snap.elapsed)}</small></span>
         <span className="kw-level" title="Palier de difficulté">{LEVEL_NAME[snap.level]}</span>
       </div>
-
-      <div className="kw-mission compact">
-        {goals.map((g, i) => {
-          const done = snap.goals.includes(i + 1)
-          return <span key={i} className={'kw-goal' + (done ? ' done' : '')}><i>{done ? '✓' : i + 1}</i>{g}</span>
-        })}
+      <div className="kw-toolbar">
+        <button className={'kw-mini-chip' + (prefs.show ? ' on' : '')} onClick={() => setPrefs({ show: !prefs.show })} aria-pressed={prefs.show}>Texte</button>
+        {prefs.show && (['kanji', 'kana', 'romaji'] as const).map((d) => (
+          <button key={d} className={'kw-mini-chip' + (prefs.display === d ? ' on' : '')} onClick={() => setPrefs({ display: d })} aria-pressed={prefs.display === d}>{d === 'kanji' ? '漢字' : d === 'kana' ? 'かな' : 'rōmaji'}</button>
+        ))}
+        <button className={'kw-mini-chip' + (prefs.fr !== 'off' ? ' on' : '')} onClick={() => setPrefs({ fr: prefs.fr === 'off' ? 'screen' : 'off' })} aria-pressed={prefs.fr !== 'off'}>FR</button>
+        <button className={'kw-mini-chip' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow} aria-label="Plus lentement">ゆっくり</button>
       </div>
       {notice && <p className="kw-notice" role="status">{notice}</p>}
 
-      <div className={'kw-stage' + (snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
-        <div className={'kw-orb ' + snap.status} style={{ transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
-        <span className="kw-state" aria-live="polite">{label}</span>
-        <div className="kw-textbar">
-          <button className="kw-chip" onClick={() => setPrefs({ show: !prefs.show })} aria-pressed={prefs.show}>{prefs.show ? 'Cacher le texte' : 'Afficher le texte'}</button>
-          {prefs.show && <Seg value={prefs.display} options={[['kanji', 'Kanji'], ['kana', 'Kana'], ['romaji', 'Rōmaji']]} onChange={(display) => setPrefs({ display })} />}
-          <button className={'kw-chip' + (prefs.fr !== 'off' ? ' on' : '')} onClick={() => setPrefs({ fr: prefs.fr === 'off' ? 'screen' : 'off' })} aria-pressed={prefs.fr !== 'off'}>FR</button>
-        </div>
+      <div className={'kw-stage top' + (snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
+        <div className={'kw-orb ' + (snap.muted ? 'muted' : snap.status)} style={{ transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
+        <span className="kw-state" aria-live="polite">{snap.muted ? 'Micro coupé' : label}</span>
         {prefs.show && soraLine && <SoraText line={soraLine} display={prefs.display} newWord={snap.newWord?.word} />}
         {prefs.fr !== 'off' && soraLine && <SoraFr line={soraLine} />}
         {snap.newWord && <span className="kw-new"><b className="jp">{snap.newWord.word}</b>（{snap.newWord.reading}）· {snap.newWord.meaning}</span>}
@@ -387,14 +384,13 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
         <button className="kw-idea-btn" onClick={() => session?.hints(known)}>💡 Des idées pour répondre</button>
       )}
 
-      <div className="kw-controls">
+      <div className="kw-controls bottom">
         <button className="kw-round" onClick={() => session?.replay()} aria-label="Réécouter">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /></svg>
         </button>
         <MainButton snap={snap} prefs={prefs} session={session} />
         <button className="kw-round txt" onClick={() => session?.simpler()} aria-label="Plus simple">Plus<br />simple</button>
       </div>
-      <button className={'kw-slow' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow}>{slow ? 'Sora parle plus lentement' : 'ゆっくり · Plus lentement'}</button>
     </>
   )
 }
@@ -438,19 +434,29 @@ function MainButton({ snap, prefs, session }: { snap: Snapshot; prefs: Prefs; se
     const down = (e: React.PointerEvent) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); session?.pressStart() }
     const up = () => session?.pressEnd()
     return (
-      <button className={'kw-main' + (snap.hearing ? ' on' : '')} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} disabled={snap.status === 'connecting'}>
-        <Mic />{snap.hearing ? 'Je t\'écoute… relâche' : 'Maintenir pour parler'}
+      <button className={'kw-mic' + (snap.hearing ? ' on' : '')} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} disabled={snap.status === 'connecting'} aria-label="Maintenir pour parler">
+        <Mic size={28} />
       </button>
     )
   }
-  if (prefs.mode === 'strict' && snap.status === 'listening' && snap.hearing) {
-    return <button className="kw-main on" onClick={() => session?.doneSpeaking()}><Mic />J'ai fini</button>
+  // Pas à pas : quand il a fini sa phrase, un tap sur ✓ l'envoie tout de suite
+  if (prefs.mode === 'strict' && snap.status === 'listening' && snap.hearing && !snap.muted) {
+    return <button className="kw-mic on" onClick={() => session?.doneSpeaking()} aria-label="J'ai fini"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
   }
-  return <div className={'kw-main idle' + (snap.hearing ? ' on' : '')}><Mic />{prefs.mode === 'fluide' ? 'Micro ouvert · parle quand tu veux' : snap.status === 'speaking' ? 'Écoute Sora…' : 'Patiente…'}</div>
+  // v1.40.1 : une seule icône micro, ouvert ou coupé, comme sur ChatGPT
+  const muted = !!snap.muted
+  return (
+    <button className={'kw-mic' + (muted ? ' off' : snap.hearing && snap.peak > 0.05 ? ' on' : '')} onClick={() => session?.setMuted(!muted)} aria-pressed={muted} aria-label={muted ? 'Rouvrir le micro' : 'Couper le micro'}>
+      {muted ? <MicOff /> : <Mic size={28} />}
+    </button>
+  )
 }
 
-const Mic = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" /><path d="M6 11a6 6 0 0 0 12 0" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+const Mic = ({ size = 18 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" /><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+)
+const MicOff = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 10V6a3 3 0 0 0-5.7-1.3" /><path d="M6 11a6 6 0 0 0 9.5 4.9M18 11a6 6 0 0 1-.6 2.6M12 17v4M4 4l16 16" /></svg>
 )
 
 /** v1.38 : la traduction française de la réplique de Sora (donnée en mode Strict, demandée en mode Fluide). */
