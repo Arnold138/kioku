@@ -8,7 +8,7 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 
 - **Relancer une conversation marche** : sur iPhone, la 2e séance affichait « The request is not allowed by the user agent… ». Le micro est maintenant demandé **au moment où tu touches « Commencer »**, et gardé pour toute la séance.
 - Si le micro refuse quand même, un message clair en français et un bouton **Réessayer**.
-- **Écran de conversation épuré, façon ChatGPT voix** : plus d'objectifs à l'écran (ils comptent toujours), **Sora en grand en haut**, les réglages **Texte · 漢字 · かな · rōmaji · FR · ゆっくり** en petit tout en haut, l'en-tête collé en haut de l'écran.
+- **Écran de conversation épuré, façon ChatGPT voix**, en noir et blanc sobre (plus de violet) avec Sora en **sphère blanche nuageuse** : plus d'objectifs à l'écran (ils comptent toujours), **Sora en grand en haut**, les réglages **Texte · 漢字 · かな · rōmaji · FR · ゆっくり** en petit tout en haut, l'en-tête collé en haut de l'écran.
 - **Une seule icône micro** en bas, au centre : touche-la pour **couper / rouvrir le micro** (rouge = coupé). À gauche **Réécouter**, à droite **Plus simple**, collés en bas de l'écran.
 - **Barre du bas de l'app plus basse** : collée juste au-dessus de la barre d'accueil de l'iPhone.
 - **Traduction FR plus rapide** : la traduction (et les kana, les idées de réponse) est demandée sans « réflexion » du modèle, environ 1 à 2 s au lieu de 4 à 5 s.

@@ -1417,3 +1417,47 @@ a { color: var(--accent); }
 .kw-mic:active { transform: scale(0.94); }
 .kw-mic.on { background: var(--green); box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 25%, transparent), 0 6px 24px rgba(61, 255, 162, 0.35); }
 .kw-mic.off { background: #ff5a6e; color: #fff; box-shadow: 0 6px 24px rgba(255, 90, 110, 0.35); }
+
+/* v1.40.1 — palette sobre (noir profond + blanc), Sora = sphère blanche nuageuse, sans violet */
+.neon.kaiwa.kw-live { --t: #ffffff; --accent: #ffffff; background: #0b0b0e; }
+.kw-live .kw-level { background: #ffffff14; color: #e9e9ef; }
+.kw-live .kw-title small { color: #8e8e98; }
+.kw-live .kw-mini-chip { background: #ffffff0f; color: #a9a9b3; }
+.kw-live .kw-mini-chip.on { background: #f4f4f6; color: #0b0b0e; }
+.kw-live .kw-state { color: #a9a9b3; }
+.kw-live .kw-sora-fr { color: #a9a9b3; }
+.kw-live .kw-sora.fr { color: #e9e9ef; }
+.kw-live .kw-orb span,
+.kw-live .kw-orb.listening span,
+.kw-live .kw-stage.top .kw-orb span {
+  position: relative; overflow: hidden;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f2f7ff 30%, #c9ddff 62%, #8fb8f5 100%);
+  box-shadow: 0 0 60px rgba(200, 222, 255, 0.28), inset -10px -14px 30px rgba(90, 130, 200, 0.25);
+}
+/* nuages qui tournent doucement dans la sphère */
+.kw-live .kw-orb span::before {
+  content: ''; position: absolute; inset: -30%;
+  background:
+    radial-gradient(40% 30% at 30% 60%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(35% 25% at 70% 35%, rgba(255, 255, 255, 0.7), transparent 70%),
+    radial-gradient(30% 22% at 55% 80%, rgba(175, 205, 255, 0.55), transparent 70%);
+  animation: kw-clouds 14s linear infinite;
+}
+.kw-live .kw-orb.speaking span::before { animation-duration: 4s; }
+.kw-live .kw-orb.listening span { box-shadow: 0 0 70px rgba(220, 235, 255, 0.42), inset -10px -14px 30px rgba(90, 130, 200, 0.22); }
+.kw-live .kw-orb.thinking span, .kw-live .kw-orb.connecting span { opacity: 0.75; }
+.kw-live .kw-orb.muted span { background: radial-gradient(circle at 32% 28%, #e6e6ea 0%, #a8a8b2 60%, #5d5d68 100%); box-shadow: none; }
+.kw-live .kw-orb.muted span::before { animation-play-state: paused; opacity: 0.35; }
+@keyframes kw-clouds { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kw-live .kw-orb span::before { animation: none; } }
+.kw-live .kw-mic { background: #f4f4f6; color: #0b0b0e; box-shadow: 0 6px 24px rgba(255, 255, 255, 0.12); }
+.kw-live .kw-mic.on { background: #ffffff; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.16), 0 6px 24px rgba(255, 255, 255, 0.18); }
+.kw-live .kw-mic.off { background: #ff4d5e; color: #fff; box-shadow: 0 6px 24px rgba(255, 77, 94, 0.3); }
+.kw-live .kw-round { background: #ffffff12; color: #d9d9e0; }
+.kw-live .kw-idea-btn { color: #e9e9ef; background: #ffffff12; box-shadow: none; }
+.kw-live .kw-hints { background: #ffffff0a; box-shadow: inset 0 0 0 1px #ffffff1a; }
+.kw-live .kw-hints-h, .kw-live .kw-hint-main small, .kw-live .kw-hint-main em { color: #a9a9b3; }
+.kw-live .kw-hint-main { color: #f4f4f6; background: #ffffff0d; }
+.kw-live .kw-hint-add { background: #f4f4f6; color: #0b0b0e; }
+.kw-live .kw-me { background: #ffffff0a; }
+.kw-live .kw-notice { background: #ffffff10; color: #d9d9e0; }
