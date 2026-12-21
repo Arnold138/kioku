@@ -68,6 +68,8 @@ export interface Snapshot {
 }
 
 export interface SessionOpts {
+  /** v1.40.1 : micro demandé pendant le tap (iPhone) */
+  micStream?: Promise<MediaStream>
   mode: KaiwaMode
   ptt: boolean
   system: string
@@ -132,7 +134,9 @@ export class KaiwaSession {
   }
 
   private fail(e: unknown) {
-    const err = e instanceof KaiwaError ? e : new KaiwaError(e instanceof Error ? e.message : String(e))
+    // v1.40.1 : refus du micro par Safari → un message clair en français, avec « Réessayer »
+    const denied = e instanceof Error && (e.name === 'NotAllowedError' || /not allowed by the user agent|denied permission/i.test(e.message))
+    const err = e instanceof KaiwaError ? e : denied ? new KaiwaError('Le micro ne s\'est pas ouvert. Touche « Réessayer » (si ça revient, autorise le micro pour Kioku dans Réglages → Safari).', 'mic') : new KaiwaError(e instanceof Error ? e.message : String(e))
     this.set({ status: 'error', error: err.message, errorKind: err.kind })
   }
 
@@ -223,7 +227,7 @@ export class KaiwaSession {
       if (this.o.ptt && !this.streaming) return
       this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }))
       if (!this.o.ptt && peak > 0.06) this.clearSilence()
-    }, this.micCtx)
+    }, this.micCtx, this.o.micStream)
     // le micro est rangé dès qu'il est prêt : stop() le fermera même si la connexion échoue
     micP.then((m) => { if (this.closed) m.stop(); else this.mic = m }).catch(() => {})
     const t = await call<{ wsUrl: string; setup: unknown; maxSec: number }>('token', { system: this.o.system, voice: this.o.voice ?? 'Puck', ptt: this.o.ptt })
@@ -347,7 +351,7 @@ export class KaiwaSession {
 
   // ═════════ Mode Strict : réplique écrite, vérifiée, puis lue ═════════
   private async startStrict() {
-    this.mic = await openMic((pcm, peak) => this.onStrictAudio(pcm, peak), this.micCtx)
+    this.mic = await openMic((pcm, peak) => this.onStrictAudio(pcm, peak), this.micCtx, this.o.micStream)
     await this.strictTurn({})
   }
 

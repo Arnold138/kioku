@@ -2,7 +2,7 @@
 import { supabaseClient } from '../sync'
 
 export class KaiwaError extends Error {
-  constructor(message: string, public kind: 'login' | 'setup' | 'capped' | 'network' | 'other' = 'other') {
+  constructor(message: string, public kind: 'login' | 'setup' | 'capped' | 'network' | 'mic' | 'other' = 'other') {
     super(message)
   }
 }

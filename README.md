@@ -4,6 +4,13 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.40.1 — 会話 se relance sans erreur
+
+- **Relancer une conversation marche** : sur iPhone, la 2e séance affichait « The request is not allowed by the user agent… ». Le micro est maintenant demandé **au moment où tu touches « Commencer »**, et gardé pour toute la séance.
+- Si le micro refuse quand même, un message clair en français et un bouton **Réessayer**.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.40.1` à la première ouverture.
+
 ## Nouveautés de la version 1.40 — 会話 en direct, comme un appel
 
 - **Mode Direct par défaut** : Sora t'écoute et te répond **en voix directe** (Gemini Live), sans passer par l'écrit. Plus d'attente de plusieurs secondes entre chaque réplique : c'est **comme un appel** avec ChatGPT voix.

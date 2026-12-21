@@ -1393,3 +1393,4 @@ a { color: var(--accent); }
 .kw-stage.small .kw-orb { width: 56px; height: 56px; flex: none; }
 .kw-stage.small .kw-orb span { width: 46px; height: 46px; box-shadow: 0 0 22px #3dffa255; }
 .kw-orb { flex: none; }
+.kw-retour { margin-top: 10px; background: none; border: 0; color: #b9a8e8; font-size: 15px; padding: 10px; }

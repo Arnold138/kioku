@@ -11,6 +11,7 @@ import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory } f
 import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repOf, sceneById, sceneOfDay, type Scene } from '../lib/kaiwa/scenes'
 import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
+import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
 import { Icon } from './ui'
 
 type Display = 'kanji' | 'kana' | 'romaji'
@@ -69,6 +70,7 @@ export function Kaiwa() {
     return () => {
       alive = false
       void session.current?.stop()
+      releaseMicStream(micStream.current)
       setMicAudioSession(false) // on rend à Kioku le son « lecture » (marche même en mode silencieux)
     }
   }, [])
@@ -89,12 +91,16 @@ export function Kaiwa() {
   const mode: KaiwaMode = prefs.mode === 'fluide' && liveOk ? 'fluide' : 'strict'
   const [usedMode, setUsedMode] = useState<KaiwaMode>(mode)
 
+  // v1.40.1 : le micro est demandé pendant le tap, et gardé pour toute la séance (repli Pas à pas compris)
+  const micStream = useRef<Promise<MediaStream> | null>(null)
+  const releaseMic = () => { releaseMicStream(micStream.current); micStream.current = null }
+
   const open = async (m: KaiwaMode) => {
     const base = startLevel(mem.level).level
     const level = (prefs.slow ? Math.min(base, 2) : base) as typeof base
     const voiceHelp = prefs.fr === 'voice'
     const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     setUsedMode(m)
     setSnap(s.snapshot)
@@ -105,11 +111,17 @@ export function Kaiwa() {
   const start = async () => {
     // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
     setMicAudioSession(true)
+    // une séance précédente (ou en erreur) est fermée sans bruit
+    const prev = session.current
+    session.current = null
+    if (prev) void prev.stop()
+    releaseMic()
+    micStream.current = requestMicStream() // tout de suite, pendant le tap
     setNotice(null)
     setPhase('live')
     const s = await open(mode)
     // v1.40 : si le mode Direct ne se connecte pas, on bascule tout seul en Pas à pas (la séance ne s'arrête jamais là)
-    if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login') {
+    if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login' && s.snapshot.errorKind !== 'mic') {
       session.current = null
       void s.stop()
       setNotice('Le mode Direct ne répond pas pour l\'instant : on continue en Pas à pas.')
@@ -124,6 +136,7 @@ export function Kaiwa() {
     if (finishing.current) return
     finishing.current = true
     await s.stop()
+    releaseMic()
     const sn = s.snapshot
     const now = Date.now()
     if (sn.elapsed >= 20 && sn.lines.some((l) => l.who === 'me')) {
@@ -177,7 +190,7 @@ export function Kaiwa() {
         />
       )}
       {phase === 'live' && snap && (
-        <Live snap={snap} scene={scene} rep={rep} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
+        <Live snap={snap} scene={scene} rep={rep} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
       )}
       {phase === 'bilan' && snap && (
         <Bilan snap={snap} scene={scene} rep={rep} cards={cards} acc={finalAcc} left={left} again={replayScene} close={() => setKaiwa(false)} />
@@ -299,7 +312,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 // ═════════ 2 · La conversation ═════════
-export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, notice }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null }) {
+export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, notice, retry }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null; retry?: () => void }) {
   const goals = goalsFor(scene, rep)
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
   const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
@@ -319,7 +332,8 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
       <div className="kw-error">
         <b>La conversation s'est arrêtée</b>
         <p>{snap.error}</p>
-        <button className="kw-go" onClick={end}>Retour</button>
+        {retry && <button className="kw-go" onClick={retry}>Réessayer</button>}
+        <button className={retry ? 'kw-retour' : 'kw-go'} onClick={end}>Retour</button>
       </div>
     )
   }
