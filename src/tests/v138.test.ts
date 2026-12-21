@@ -8,7 +8,7 @@ const ctx = (p: Partial<PromptCtx> = {}): PromptCtx => ({ scene: VOYAGE[0], rep:
 
 describe('v1.38 — version', () => {
   it('version identique partout', () => {
-    expect(pkg.version).toBe('1.38.0')
+    expect(pkg.version).toMatch(/^1\.(3[89]|[4-9]\d)\./)
     expect(APP_VERSION).toBe(pkg.version)
   })
 })

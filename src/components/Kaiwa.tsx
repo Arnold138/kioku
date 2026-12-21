@@ -16,18 +16,19 @@ import { Icon } from './ui'
 type Display = 'kanji' | 'kana' | 'romaji'
 type Fr = 'off' | 'screen' | 'voice'
 /** v1.38 : fr = traduction française (à l'écran, ou dite à voix haute pour la voiture) ; slow = rythme lent dès le début */
-interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; slow: boolean }
-const LS_PREFS = 'kioku:kaiwa:prefs'
-function loadPrefs(): Prefs {
-  const d: Prefs = { mode: 'strict', ptt: false, display: 'kanji', show: false, fr: 'screen', slow: false }
+interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; slow: boolean; v39?: boolean }
+export const LS_PREFS = 'kioku:kaiwa:prefs'
+export function loadPrefs(): Prefs {
+  // v1.39 : le mode Direct (voix en temps réel, façon ChatGPT) devient le mode par défaut, une fois pour toutes
+  const d: Prefs = { mode: 'fluide', ptt: false, display: 'kanji', show: false, fr: 'screen', slow: false, v39: true }
   try {
     const p = JSON.parse(localStorage.getItem(LS_PREFS) ?? '{}') as Partial<Prefs>
-    return { mode: p.mode === 'fluide' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', slow: !!p.slow }
+    return { v39: true, mode: !p.v39 || p.mode !== 'strict' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', slow: !!p.slow }
   } catch {
     return d
   }
 }
-const savePrefs = (p: Prefs) => { try { localStorage.setItem(LS_PREFS, JSON.stringify(p)) } catch { /* navigation privée */ } }
+const savePrefs = (p: Prefs) => { try { localStorage.setItem(LS_PREFS, JSON.stringify({ ...p, v39: true })) } catch { /* navigation privée */ } }
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.max(0, t) % 60).padStart(2, '0')}`
 const mins = (sec: number) => Math.max(0, Math.floor(sec / 60))
@@ -82,18 +83,38 @@ export function Kaiwa() {
 
   const left = status ? status.capSec - status.usedSec : 0
 
-  const start = async () => {
-    // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
-    setMicAudioSession(true)
+  const [notice, setNotice] = useState<string | null>(null)
+  // v1.39 : le mode réellement utilisé (Direct si Gemini Live est dispo pour sa clé, sinon Pas à pas)
+  const liveOk = !status || !!status.models.live
+  const mode: KaiwaMode = prefs.mode === 'fluide' && liveOk ? 'fluide' : 'strict'
+  const [usedMode, setUsedMode] = useState<KaiwaMode>(mode)
+
+  const open = async (m: KaiwaMode) => {
     const base = startLevel(mem.level).level
     const level = (prefs.slow ? Math.min(base, 2) : base) as typeof base
     const voiceHelp = prefs.fr === 'voice'
-    const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: prefs.mode, now: Date.now(), voiceHelp, slow: prefs.slow })
-    const s = new KaiwaSession({ mode: prefs.mode, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, onUpdate: (x) => setSnap(x) })
+    const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
+    setUsedMode(m)
     setSnap(s.snapshot)
-    setPhase('live')
     await s.start()
+    return s
+  }
+
+  const start = async () => {
+    // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
+    setMicAudioSession(true)
+    setNotice(null)
+    setPhase('live')
+    const s = await open(mode)
+    // v1.39 : si le mode Direct ne se connecte pas, on bascule tout seul en Pas à pas (la séance ne s'arrête jamais là)
+    if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login') {
+      session.current = null
+      void s.stop()
+      setNotice('Le mode Direct ne répond pas pour l\'instant : on continue en Pas à pas.')
+      await open('strict')
+    }
   }
 
   const finishing = useRef(false)
@@ -110,7 +131,7 @@ export function Kaiwa() {
       add.forEach((c) => addCustom(c))
       setCards(add)
       setFinalAcc(accuracy(sn.lines, sn.errors))
-      const m = applyToMemory(mem, sn, scene.id, prefs.mode, now)
+      const m = applyToMemory(mem, sn, scene.id, usedMode, now)
       setMem(m)
       void saveMemory(m)
       setPhase('bilan')
@@ -156,7 +177,7 @@ export function Kaiwa() {
         />
       )}
       {phase === 'live' && snap && (
-        <Live snap={snap} scene={scene} rep={rep} prefs={prefs} setPrefs={setPrefs} session={session.current} end={finish} known={vocab.known.slice(0, 400).join('、')} />
+        <Live snap={snap} scene={scene} rep={rep} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
       )}
       {phase === 'bilan' && snap && (
         <Bilan snap={snap} scene={scene} rep={rep} cards={cards} acc={finalAcc} left={left} again={replayScene} close={() => setKaiwa(false)} />
@@ -171,7 +192,8 @@ export function Setup(p: {
   errs: string[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void
 }) {
   const blocked = p.statusErr || (p.status && !p.status.ready)
-  const canGo = !!p.status?.ready && p.left >= 60 && !(p.prefs.mode === 'fluide' && !p.status.models.live)
+  const canGo = !!p.status?.ready && p.left >= 60
+  const noLive = !!p.status?.ready && !p.status.models.live
   return (
     <>
       <div className="lis-top">
@@ -217,8 +239,8 @@ export function Setup(p: {
 
         <div className="kw-opts">
           <div className="kw-opt">
-            <span>Mode<small>{p.prefs.mode === 'strict' ? 'Chaque phrase vérifiée, 2-3 s d\'attente' : 'Réponse immédiate, comme un appel'}</small></span>
-            <Seg value={p.prefs.mode} options={[['strict', 'Strict'], ['fluide', 'Fluide']]} onChange={(mode) => p.setPrefs({ mode })} />
+            <span>Mode<small>{p.prefs.mode === 'strict' ? 'Chaque phrase vérifiée, quelques secondes d\'attente' : noLive ? 'Indisponible pour l\'instant : Pas à pas à la place' : 'Comme un appel : elle répond tout de suite, tu peux la couper'}</small></span>
+            <Seg value={p.prefs.mode} options={[['fluide', 'Direct'], ['strict', 'Pas à pas']]} onChange={(mode) => p.setPrefs({ mode })} />
           </div>
           <div className="kw-opt">
             <span>Parole<small>{p.prefs.ptt ? 'Tu tiens le bouton pendant que tu parles' : 'Tu parles quand tu veux'}</small></span>
@@ -236,7 +258,7 @@ export function Setup(p: {
         <p className="kw-fine">Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
       </div>
       <button className="kw-go" onClick={p.go} disabled={!canGo}>
-        {p.status && p.left < 60 ? 'Plus de minutes ce mois-ci' : p.prefs.mode === 'fluide' && p.status?.ready && !p.status.models.live ? 'Mode Fluide indisponible' : 'Commencer à parler'}
+        {p.status && p.left < 60 ? 'Plus de minutes ce mois-ci' : 'Commencer à parler'}
       </button>
     </>
   )
@@ -277,7 +299,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 // ═════════ 2 · La conversation ═════════
-export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string }) {
+export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, notice }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null }) {
   const goals = goalsFor(scene, rep)
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
   const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
@@ -316,6 +338,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known }:
           return <span key={i} className={'kw-goal' + (done ? ' done' : '')}><i>{done ? '✓' : i + 1}</i>{g}</span>
         })}
       </div>
+      {notice && <p className="kw-notice" role="status">{notice}</p>}
 
       <div className={'kw-stage' + (snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
         <div className={'kw-orb ' + snap.status} style={{ transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>

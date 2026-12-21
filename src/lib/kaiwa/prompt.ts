@@ -88,6 +88,8 @@ function outputBlock(c: PromptCtx): string {
 Tu disposes de ces fonctions, à appeler en silence (ne les mentionne jamais) : ${TOOLS_FLUIDE}.
 - remember : chaque fois qu'il te raconte un fait durable sur lui (« il court des semi-marathons », « son chat s'appelle Yuki »).
 - success : chaque fois qu'il emploie juste un de ses points faibles.
+
+C'est un vrai appel, en direct, comme avec un ami (façon ChatGPT voix) : réponds tout de suite, en 1 ou 2 phrases courtes, avec de la vie dans la voix (rire léger, « えー！ », « へぇ〜 », « なるほど »). S'il te coupe la parole, arrête-toi aussitôt et réponds à ce qu'il vient de dire, sans reprendre ta phrase. Ne fais jamais de monologue.
 Commence la séance tout de suite, en jouant ton rôle, au palier ${c.level}. Les messages écrits que tu reçois (« [Kioku] … », « (Début de la séance…) ») sont des consignes de l'application : tu ne les dis jamais à voix haute.`
   }
   return `### 8. Format de ta réponse (mode écrit vérifié)

@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.39 — 会話 en direct, comme un appel
+
+- **Mode Direct par défaut** : Sora t'écoute et te répond **en voix directe** (Gemini Live), sans passer par l'écrit. Plus d'attente de plusieurs secondes entre chaque réplique : c'est **comme un appel** avec ChatGPT voix.
+- **Tu peux lui couper la parole** : si tu parles pendant qu'elle parle, elle **se tait tout de suite** et répond à ce que tu viens de dire.
+- **Le micro s'ouvre pendant la connexion** : la séance démarre plus vite.
+- **Fin de ta phrase** : 1,4 seconde de silence (au lieu de 1,8 s), pour qu'elle réponde plus vite sans te couper quand tu cherches tes mots.
+- **Rien ne casse** : si le mode Direct ne répond pas, Kioku **passe tout seul en « Pas à pas »** (l'ancien mode Strict, chaque phrase vérifiée) et te le dit.
+- Les **scènes**, la **traduction FR**, le **mode voiture** et les **idées de réponse** marchent dans les deux modes.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.39` à la première ouverture.
+
 ## Nouveautés de la version 1.38 — 会話 façon Praktika
 
 - **Sora est un vrai coach** : quand tu dis que tu ne comprends pas (「わからない」, « je comprends pas », un silence), il **redit la même idée autrement, plus simple**, ou te propose un choix ; si ça bloque encore, il le dit **en français** puis redonne la version japonaise simple. Il **te rassure en français** quand il faut (« Pas de souci, tu y es presque ! »), encourage avant de corriger, **fête tes réussites**, et t'aide à **construire ta phrase pas à pas**.
