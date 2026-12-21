@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.41 — Accueil épuré
+
+- **Accueil beaucoup plus simple** : il ne reste que **Révisions du jour** (Réviser + Apprendre) et **Examens**.
+- **Ton niveau en petit en haut à droite**, à la place de la série de jours. Un toucher ouvre **Progrès**.
+- **Parler avec Sora** devient une **petite icône blanche en bas du bloc Révisions du jour**.
+- Retirés de l'accueil : **Ta pile de livres**, la carte **Niveau + Route du JLPT** (la route reste dans **Progrès**) et la fenêtre **Aujourd'hui** (objectif, défis, série). **Les défis continuent de compter** et de donner leur XP ; ils s'affichent toujours en fin de séance.
+- **Accueil plus rapide** : en mode chambre, le village n'est plus calculé du tout.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`), rien n'est supprimé des données. Copie `kioku:backup:avant-v1.41` à la première ouverture.
+
 ## Nouveautés de la version 1.40.1 — 会話 épuré et sans erreur de relance
 
 - **Relancer une conversation marche** : sur iPhone, la 2e séance affichait « The request is not allowed by the user agent… ». Le micro est maintenant demandé **au moment où tu touches « Commencer »**, et gardé pour toute la séance.
