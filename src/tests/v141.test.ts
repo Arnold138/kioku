@@ -7,14 +7,14 @@ import { challengeProgress } from '../lib/rewards'
 import home from '../components/Home.tsx?raw'
 import progress from '../components/Progress.tsx?raw'
 
-describe('v1.39 — version', () => {
+describe('v1.41 — version', () => {
   it('version identique partout', () => {
-    expect(pkg.version).toBe('1.39.0')
+    expect(pkg.version).toBe('1.41.0')
     expect(APP_VERSION).toBe(pkg.version)
   })
 })
 
-describe('v1.39 — accueil épuré', () => {
+describe('v1.41 — accueil épuré', () => {
   it('plus de pile de livres, de route du JLPT, de série ni de fenêtre des défis sur l\'accueil', () => {
     expect(home).not.toContain('Ta pile de livres')
     expect(home).not.toContain('Route du JLPT')
@@ -42,7 +42,7 @@ describe('v1.39 — accueil épuré', () => {
   })
 })
 
-describe('v1.39 — compatibilité', () => {
+describe('v1.41 — compatibilité', () => {
   it('les défis existent toujours et se calculent sur une sauvegarde vide', () => {
     const s = emptyState()
     expect(challengeProgress(s, '2026-12-21').length).toBe(3)

@@ -114,6 +114,7 @@ export class KaiwaSession {
   private helped = false
   private busy = false
   private slowAlways = false
+  private live = false
 
   constructor(o: SessionOpts) {
     this.o = o
@@ -215,6 +216,16 @@ export class KaiwaSession {
 
   // ═════════ Mode Fluide : Gemini Live ═════════
   private async startLive() {
+    // v1.40 : le micro s'ouvre pendant que le jeton arrive (gain de temps, et Safari l'accepte mieux près du tap)
+    const micP = openMic((pcm, peak) => {
+      this.set({ peak })
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
+      if (this.o.ptt && !this.streaming) return
+      this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }))
+      if (!this.o.ptt && peak > 0.06) this.clearSilence()
+    }, this.micCtx)
+    // le micro est rangé dès qu'il est prêt : stop() le fermera même si la connexion échoue
+    micP.then((m) => { if (this.closed) m.stop(); else this.mic = m }).catch(() => {})
     const t = await call<{ wsUrl: string; setup: unknown; maxSec: number }>('token', { system: this.o.system, voice: this.o.voice ?? 'Puck', ptt: this.o.ptt })
     this.set({ maxSec: Math.max(60, t.maxSec || DEFAULT_MAX) })
     await new Promise<void>((resolve, reject) => {
@@ -242,13 +253,8 @@ export class KaiwaSession {
         this.onLive(msg)
       }
     })
-    this.mic = await openMic((pcm, peak) => {
-      this.set({ peak })
-      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
-      if (this.o.ptt && !this.streaming) return
-      this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }))
-      if (!this.o.ptt && peak > 0.06) this.clearSilence()
-    }, this.micCtx)
+    this.mic = await micP
+    this.live = true
     this.set({ status: 'thinking', hearing: !this.o.ptt })
     this.sendText('(Début de la séance. Ouvre la scène en jouant ton rôle.)', true)
   }
@@ -276,7 +282,13 @@ export class KaiwaSession {
         this.appendTo('me', inp)
         this.clearSilence()
       }
-      if (sc.interrupted) this.player.stop()
+      if (sc.interrupted) {
+        // v1.40 : il a coupé la parole à Sora, comme dans un vrai appel → elle se tait tout de suite et l'écoute
+        this.player.stop()
+        const last = this.s.lines[this.s.lines.length - 1]
+        if (last && last.who === 'sora' && !last.done) this.updateLine(last.id, { done: true })
+        this.set({ status: 'listening' })
+      }
       if (sc.turnComplete) this.onLiveTurnDone()
     }
     const tc = msg.toolCall as { functionCalls?: Array<{ id: string; name: string; args?: Record<string, unknown> }> } | undefined

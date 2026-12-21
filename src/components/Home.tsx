@@ -60,7 +60,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const exoCount = useMemo(() => (modeOpen ? exerciseQueue(state, items, now).length : 0), [state, items, modeOpen]) // eslint-disable-line
   const dueBy = useMemo(() => (modeOpen ? { words: countDue(state, items, { ...REVIEW, kind: 'words' }, now).total, sentences: countDue(state, items, { ...REVIEW, kind: 'sentences' }, now).total } : { words: 0, sentences: 0 }), [state, items, modeOpen]) // eslint-disable-line
   const prog = useMemo(() => computeProgress(state, items), [state, items])
-  // v1.39 : le village n'est calculé que s'il est affiché (accueil plus rapide en mode chambre)
+  // v1.41 : le village n'est calculé que s'il est affiché (accueil plus rapide en mode chambre)
   const village = useMemo(() => {
     if (roomMode) return null
     const city = currentCity(cityStatuses(state, items))
@@ -150,7 +150,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
               {due.total > 0 && <button onClick={() => startSession({ ...REVIEW, cap: QUICK }, 0)}>2 minutes</button>}
               {due.total > 0 && due.deferred > 0 && <button onClick={() => startSession({ ...REVIEW, moreReviews: 10 }, 0)}>+10 révisions</button>}
             </div>
-            {/* v1.39 : 会話 — Parler avec Sora, en petite icône dans le même bloc */}
+            {/* v1.41 : 会話 — Parler avec Sora, en petite icône dans le même bloc */}
             <motion.button whileTap={{ scale: 0.92 }} className="kw-mini" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)} aria-label="Parler avec Sora">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4h13c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.2 3.4c-.5.4-1.3 0-1.3-.6V16h-.5C4.7 16 4 15.3 4 14.5z" /></svg>
               <span>Sora</span>

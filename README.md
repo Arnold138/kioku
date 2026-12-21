@@ -4,7 +4,7 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
-## Nouveautés de la version 1.39 — Accueil épuré
+## Nouveautés de la version 1.41 — Accueil épuré
 
 - **Accueil beaucoup plus simple** : il ne reste que **Révisions du jour** (Réviser + Apprendre) et **Examens**.
 - **Ton niveau en petit en haut à droite**, à la place de la série de jours. Un toucher ouvre **Progrès**.
@@ -12,7 +12,18 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 - Retirés de l'accueil : **Ta pile de livres**, la carte **Niveau + Route du JLPT** (la route reste dans **Progrès**) et la fenêtre **Aujourd'hui** (objectif, défis, série). **Les défis continuent de compter** et de donner leur XP ; ils s'affichent toujours en fin de séance.
 - **Accueil plus rapide** : en mode chambre, le village n'est plus calculé du tout.
 
-**Sécurité** : format de sauvegarde inchangé (`kioku:v1`), rien n'est supprimé des données. Copie `kioku:backup:avant-v1.39` à la première ouverture.
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`), rien n'est supprimé des données. Copie `kioku:backup:avant-v1.41` à la première ouverture.
+
+## Nouveautés de la version 1.40 — 会話 en direct, comme un appel
+
+- **Mode Direct par défaut** : Sora t'écoute et te répond **en voix directe** (Gemini Live), sans passer par l'écrit. Plus d'attente de plusieurs secondes entre chaque réplique : c'est **comme un appel** avec ChatGPT voix.
+- **Tu peux lui couper la parole** : si tu parles pendant qu'elle parle, elle **se tait tout de suite** et répond à ce que tu viens de dire.
+- **Le micro s'ouvre pendant la connexion** : la séance démarre plus vite.
+- **Fin de ta phrase** : 1,4 seconde de silence (au lieu de 1,8 s), pour qu'elle réponde plus vite sans te couper quand tu cherches tes mots.
+- **Rien ne casse** : si le mode Direct ne répond pas, Kioku **passe tout seul en « Pas à pas »** (l'ancien mode Strict, chaque phrase vérifiée) et te le dit.
+- Les **scènes**, la **traduction FR**, le **mode voiture** et les **idées de réponse** marchent dans les deux modes.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.40` à la première ouverture.
 
 ## Nouveautés de la version 1.38 — 会話 façon Praktika
 
