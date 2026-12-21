@@ -45,13 +45,34 @@ export const newAudioContext = (): AudioContext => {
   return new Ctx()
 }
 
+const MIC_OPTS: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }
+
+/**
+ * v1.40.1 : demande le micro TOUT DE SUITE, pendant le tap (sans aucun « await » avant).
+ * Sur iPhone, un getUserMedia lancé après une attente n'est plus rattaché au geste : à la 2e séance
+ * Safari refusait (« The request is not allowed by the user agent… »).
+ */
+export function requestMicStream(): Promise<MediaStream> {
+  setMicAudioSession(true) // iPhone : sinon Safari refuse le micro
+  const p = navigator.mediaDevices.getUserMedia(MIC_OPTS)
+  p.catch(() => {})
+  return p
+}
+
+/** Coupe pour de bon un micro demandé avec requestMicStream. */
+export function releaseMicStream(p: Promise<MediaStream> | null | undefined) {
+  if (p) void p.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {})
+}
+
 /**
  * Ouvre le micro et envoie des morceaux de 100 ms en PCM 16 bits 16 kHz, avec leur niveau (0 → 1).
  * `ctx` : un AudioContext créé pendant le tap (obligatoire sur iPhone pour qu'il tourne).
  */
-export async function openMic(onChunk: (pcm: ArrayBuffer, peak: number) => void, ctx: AudioContext = newAudioContext()): Promise<Mic> {
+export async function openMic(onChunk: (pcm: ArrayBuffer, peak: number) => void, ctx: AudioContext = newAudioContext(), given?: Promise<MediaStream>): Promise<Mic> {
   setMicAudioSession(true) // iPhone : sinon Safari refuse le micro
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
+  // un micro déjà demandé pendant le tap appartient à l'écran 会話 : on ne le coupe pas ici
+  const stream = await (given ?? navigator.mediaDevices.getUserMedia(MIC_OPTS))
+  if (stream.getAudioTracks().every((t) => t.readyState === 'ended')) throw new Error('Micro coupé. Touche « Réessayer ».')
   if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
   const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))
   await ctx.audioWorklet.addModule(url)
@@ -67,7 +88,7 @@ export async function openMic(onChunk: (pcm: ArrayBuffer, peak: number) => void,
   return {
     stop: () => {
       try { node.port.onmessage = null; src.disconnect(); node.disconnect() } catch { /* déjà fermé */ }
-      stream.getTracks().forEach((t) => t.stop())
+      if (!given) stream.getTracks().forEach((t) => t.stop())
       void ctx.close()
     },
   }
@@ -148,8 +169,27 @@ export class Player {
   rate = 1
   onIdle?: () => void
 
+  // v1.40.1 : niveau de la voix de Sora, pour que la sphère bouge avec ce qu'elle dit
+  private out: GainNode
+  private an: AnalyserNode
+  private buf = new Float32Array(512)
+
   constructor() {
     this.ctx = newAudioContext()
+    this.out = this.ctx.createGain()
+    this.an = this.ctx.createAnalyser()
+    this.an.fftSize = 512
+    this.out.connect(this.ctx.destination)
+    this.out.connect(this.an)
+  }
+
+  /** Volume de la voix en cours (0 → 1). */
+  level(): number {
+    if (!this.sources.size) return 0
+    this.an.getFloatTimeDomainData(this.buf)
+    let s = 0
+    for (let i = 0; i < this.buf.length; i++) s += this.buf[i] * this.buf[i]
+    return Math.min(1, Math.sqrt(s / this.buf.length) * 4)
   }
 
   /** À appeler depuis un tap (iPhone). */
@@ -170,7 +210,7 @@ export class Player {
     const src = this.ctx.createBufferSource()
     src.buffer = buf
     src.playbackRate.value = this.rate
-    src.connect(this.ctx.destination)
+    src.connect(this.out)
     const now = this.ctx.currentTime
     if (this.at < now + 0.03) this.at = now + 0.03
     src.start(this.at)
@@ -192,7 +232,7 @@ export class Player {
       buf.getChannelData(0).set(x)
       const src = this.ctx.createBufferSource()
       src.buffer = buf
-      src.connect(this.ctx.destination)
+      src.connect(this.out)
       const now = this.ctx.currentTime
       if (this.at < now + 0.03) this.at = now + 0.03
       src.start(this.at)

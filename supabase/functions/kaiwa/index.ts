@@ -1,4 +1,4 @@
-// Kioku 会話 (v1.39) — fonction Supabase « kaiwa ».
+// Kioku 会話 (v1.40.1) — fonction Supabase « kaiwa ».
 // Elle garde la clé Gemini côté serveur, compte les minutes du mois (plafond) et parle à Gemini à la place de l'app.
 // Secrets à créer dans Supabase (Edge Functions → Secrets) : GEMINI_API_KEY (obligatoire).
 // Optionnels : KAIWA_CAP_MIN (plafond mensuel, 300 par défaut), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
@@ -104,12 +104,22 @@ const gone = (e: GeminiError) => e.status === 404 || (e.status === 400 && /not (
 /** Modèle saturé ou limite atteinte (503 « high demand », 429, 500) : passager, on réessaie puis on change de modèle. */
 const busy = (e: GeminiError) => e.status === 503 || e.status === 429 || e.status === 500 || e.status === 504
 
+// v1.40.1 : réponses courtes (traduction, kana, idées) sans « réflexion » du modèle → 1 à 2 s au lieu de 4 à 5 s.
+// Gemini 3 : thinkingLevel « minimal » ; Gemini 2.x : thinkingBudget 0. Si un modèle refuse le réglage, on l'enlève.
+const noThinking = new Set<string>()
+function withFast(model: string, body: Record<string, unknown>) {
+  if (noThinking.has(model)) return body
+  const gc = (body.generationConfig ?? {}) as Record<string, unknown>
+  const thinkingConfig = versionOf(model) >= 3 ? { thinkingLevel: 'minimal' } : { thinkingBudget: 0 }
+  return { ...body, generationConfig: { ...gc, thinkingConfig } }
+}
+
 /**
  * v1.37 : essaie les modèles du plus récent au plus ancien. Un modèle retiré (404) est écarté ;
  * un modèle saturé (503/429) est réessayé 2 fois (0,4 s puis 1,2 s) avant de passer au suivant.
  * La conversation ne s'arrête que si aucun modèle ne répond.
  */
-async function generate(kind: 'text' | 'tts', body: unknown) {
+async function generate(kind: 'text' | 'tts', body: unknown, fast = false) {
   const list = await candidates(kind)
   if (!list.length) throw new Error(kind === 'text' ? 'Aucun modèle texte Gemini disponible.' : 'Aucun modèle de voix Gemini disponible.')
   let last: unknown = null
@@ -117,10 +127,14 @@ async function generate(kind: 'text' | 'tts', body: unknown) {
     for (const wait of [0, 400, 1200]) {
       if (wait) await sleep(wait)
       try {
-        return await gemini(model, body)
+        return await gemini(model, fast ? withFast(model, body as Record<string, unknown>) : body)
       } catch (e) {
         last = e
         if (!(e instanceof GeminiError)) throw e
+        if (fast && e.status === 400 && /think/i.test(e.message) && !noThinking.has(model)) {
+          noThinking.add(model)
+          try { return await gemini(model, body) } catch (e2) { last = e2; if (!(e2 instanceof GeminiError)) throw e2; if (gone(e2)) { dead.add(model); break } if (busy(e2)) continue; throw e2 }
+        }
         if (gone(e)) { dead.add(model); break }
         if (busy(e)) continue
         throw e
@@ -306,7 +320,7 @@ async function hints(b: { lines?: Turn[]; level?: number; known?: string }) {
     systemInstruction: { parts: [{ text: `Tu aides Arnold, un Français de niveau JLPT N4-N3, qui bloque pendant une conversation en japonais avec Sora. Propose exactement 3 débuts de phrase différents qu'il pourrait dire maintenant pour répondre à la dernière réplique de Sora : un très simple, un à son niveau, un un peu plus riche (comparatif, raison avec から, avis avec と思う…). Japonais naturel, parlé, です/ます, seulement des mots courants${b.known ? ` (ses mots : ${String(b.known).slice(0, 1500)})` : ''}. Jamais de rōmaji.` }] },
     contents: [{ role: 'user', parts: [{ text: `Conversation :\n${convo || '(début)'}\n\nPalier actuel : ${b.level ?? 3} sur 5.` }] }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: HINTS_SCHEMA, temperature: 0.8, maxOutputTokens: 2048 },
-  })
+  }, true)
   const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
   return JSON.parse(raw)
 }
@@ -317,7 +331,7 @@ async function translate(b: { text: string }) {
     systemInstruction: { parts: [{ text: "Traduis la réplique japonaise donnée en français naturel et simple, pour un apprenant. Réponds avec la traduction seule, sans guillemets." }] },
     contents: [{ role: 'user', parts: [{ text: String(b.text ?? '').slice(0, 600) }] }],
     generationConfig: { temperature: 0, maxOutputTokens: 1024 },
-  })
+  }, true)
   return { fr: (res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '').trim() }
 }
 
@@ -326,7 +340,7 @@ async function reading(b: { text: string }) {
     systemInstruction: { parts: [{ text: "Réécris le texte japonais donné entièrement en kana (hiragana, katakana pour les mots étrangers), sans rien ajouter ni enlever, ponctuation gardée. Réponds avec le texte seul." }] },
     contents: [{ role: 'user', parts: [{ text: b.text.slice(0, 600) }] }],
     generationConfig: { temperature: 0, maxOutputTokens: 2048 },
-  })
+  }, true)
   return { kana: (res?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim() }
 }
 

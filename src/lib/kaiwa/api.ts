@@ -2,7 +2,7 @@
 import { supabaseClient } from '../sync'
 
 export class KaiwaError extends Error {
-  constructor(message: string, public kind: 'login' | 'setup' | 'capped' | 'network' | 'other' = 'other') {
+  constructor(message: string, public kind: 'login' | 'setup' | 'capped' | 'network' | 'mic' | 'other' = 'other') {
     super(message)
   }
 }
@@ -63,10 +63,14 @@ export async function toKana(text: string): Promise<string> {
 
 const frCache = new Map<string, string>()
 /** v1.38 : la traduction française d'une réplique (mode Fluide). */
+// v1.40.1 : une même phrase n'est demandée qu'une fois, même si l'écran la redemande pendant qu'elle arrive
+const frPending = new Map<string, Promise<string>>()
 export async function toFr(text: string): Promise<string> {
   const hit = frCache.get(text)
   if (hit) return hit
-  const r = await call<{ fr: string }>('translate', { text })
-  frCache.set(text, r.fr)
-  return r.fr
+  const wait = frPending.get(text)
+  if (wait) return wait
+  const p = call<{ fr: string }>('translate', { text }).then((r) => { frCache.set(text, r.fr); return r.fr }).finally(() => frPending.delete(text))
+  frPending.set(text, p)
+  return p
 }

@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.40.1 — 会話 épuré et sans erreur de relance
+
+- **Relancer une conversation marche** : sur iPhone, la 2e séance affichait « The request is not allowed by the user agent… ». Le micro est maintenant demandé **au moment où tu touches « Commencer »**, et gardé pour toute la séance.
+- Si le micro refuse quand même, un message clair en français et un bouton **Réessayer**.
+- **Écran de conversation épuré, façon ChatGPT voix**, en noir et blanc sobre (plus de violet) avec Sora en **sphère blanche nuageuse** : plus d'objectifs à l'écran (ils comptent toujours), **Sora en grand en haut**, les réglages **Texte · 漢字 · かな · rōmaji · FR · ゆっくり** en petit tout en haut, l'en-tête collé en haut de l'écran.
+- **Une seule icône micro** en bas, au centre : touche-la pour **couper / rouvrir le micro** (rouge = coupé). À gauche **Réécouter**, à droite **Plus simple**, collés en bas de l'écran.
+- **Barre du bas de l'app plus basse** : collée juste au-dessus de la barre d'accueil de l'iPhone.
+- **Sora bouge avec sa voix** : la sphère grossit et respire au rythme de ce qu'elle dit.
+- **Traduction FR phrase par phrase**, pendant qu'elle parle (plus besoin d'attendre la fin de sa réplique).
+- **Traduction FR plus rapide** : la traduction (et les kana, les idées de réponse) est demandée sans « réflexion » du modèle, environ 1 à 2 s au lieu de 4 à 5 s.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.40.1` à la première ouverture.
+
 ## Nouveautés de la version 1.40 — 会話 en direct, comme un appel
 
 - **Mode Direct par défaut** : Sora t'écoute et te répond **en voix directe** (Gemini Live), sans passer par l'écrit. Plus d'attente de plusieurs secondes entre chaque réplique : c'est **comme un appel** avec ChatGPT voix.
