@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.42 — Accueil façon Apple
+
+- **Accueil réduit à l'essentiel** : ta **chambre** (ou ton village) au milieu de l'écran, et **tout en bas**, juste au-dessus de la barre, **trois cercles** : **Réviser** à gauche, la **boule Sora** au centre, **Apprendre** à droite.
+- **Réviser** et **Apprendre** sont de petits anneaux : le nombre au centre = ce qui reste aujourd'hui, l'anneau se remplit au fil de la journée, une coche quand c'est fini.
+- **Sora** est une **petite perle blanche** qui respire. Un toucher lance la conversation.
+- **Examens** a déménagé dans l'onglet **Cartes** (petit bouton en haut, à côté du ＋).
+- **« 2 minutes »** et **« +10 révisions »** sont maintenant dans le choix du mode, quand tu touches Réviser.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.42` à la première ouverture.
+
 ## Nouveautés de la version 1.41.1 — Sora te reprend quand tu te trompes
 
 - **Sora ne dit plus que c'est bon quand c'est faux.** Une phrase fausse n'est plus jamais validée, même si Sora a deviné ce que tu voulais dire.

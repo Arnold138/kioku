@@ -64,7 +64,7 @@ export const estMins = (n: number) => Math.max(1, Math.round((n * 25) / 60))
  * v1.28 — Avant la séance : deux tuiles, Normal (livre) ou Lecture en boucle (voiture). Le dernier choix est présélectionné.
  * v1.29 — En mode Normal : Tout / Mots / Phrases, avec le nombre de cartes de chaque. Revient à « Tout » à chaque fois.
  */
-export function ModeSheet({ counts, onPick, onClose }: { counts: Record<What, number> & { exo: number }; onPick: (m: StudyMode, kind?: StudyKind, exo?: ExoKind) => void; onClose: () => void }) {
+export function ModeSheet({ counts, onPick, onClose, onQuick, onMore }: { counts: Record<What, number> & { exo: number }; onPick: (m: StudyMode, kind?: StudyKind, exo?: ExoKind) => void; onClose: () => void; onQuick?: () => void; onMore?: () => void }) {
   const [mode, setMode] = useState<StudyMode>(lastMode)
   const [what, setWhat] = useState<What>('all')
   const [exo, setExo] = useState<ExoKind>(lastExo)
@@ -117,6 +117,13 @@ export function ModeSheet({ counts, onPick, onClose }: { counts: Record<What, nu
             </div>
             <p className="mode-note">Phrases du voyage d'abord, puis pour parler avec les gens. Elles comptent dans tes révisions.</p>
           </>
+        )}
+        {/* v1.42 : les raccourcis de l'ancien accueil */}
+        {mode === 'normal' && (onQuick || onMore) && (
+          <div className="mode-links">
+            {onQuick && counts.all > 0 && <button onClick={onQuick}>2 minutes</button>}
+            {onMore && <button onClick={onMore}>+10 révisions</button>}
+          </div>
         )}
         {talk && <p className="mode-note">Une scène de voyage ou une discussion libre. Sora s'adapte à tes mots, corrige tes particules, et tes erreurs deviennent des cartes.</p>}
         <button className={'mode-go' + (talk ? ' violet' : '')} onClick={go} disabled={!count && !talk}>{talk ? 'Choisir la séance' : 'Commencer'}</button>
