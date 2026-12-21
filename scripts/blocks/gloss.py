@@ -177,6 +177,29 @@ def realign(key, rows):
         out.append(r)
     return out
 out = {k: realign(k, v) for k, v in out.items()}
+# v1.43 : le bon sens quand un mot s'écrit pareil mais ne veut pas dire la même chose (phrases 709 et plus) :
+# (mot, lecture) → (forme de base, lecture de la base, sens). None = on garde ce qui est trouvé.
+SENSE43 = {
+    ('入れない', 'はいれない'): ('入る', 'はいる', 'pouvoir entrer'), ('入れます', 'はいれます'): ('入る', 'はいる', 'pouvoir entrer'),
+    ('取った', 'とった'): ('取る', 'とる', 'enlever ; prendre'), ('取り', 'とり'): ('取る', 'とる', 'prendre, récupérer'), ('取る', 'とる'): (None, None, 'prendre'),
+    ('行った', 'いった'): ('行く', 'いく', 'aller'), ('まけて', 'まけて'): (None, None, 'baisser le prix'), ('うまく', 'うまく'): (None, None, 'bien (réussir)'),
+    ('きれない', 'きれない'): (None, None, 'ne pas arriver à finir (après un verbe)'), ('しまった', 'しまった'): ('しまう', 'しまう', '(〜てしまう : faire complètement / par mégarde)'),
+    ('いけません', 'いけません'): (None, None, 'ne pas aller (〜てはいけません : interdit ; 〜ないといけません : il faut)'),
+    ('かかりません', 'かかりません'): (None, None, 'se fermer (鍵がかかる : se verrouiller)'), ('借りて', 'かりて'): (None, None, 'emprunter, louer'), ('借りたい', 'かりたい'): (None, None, 'louer, emprunter'),
+    ('生', 'なま'): (None, None, 'cru'), ('方', 'かた'): (None, None, 'personne (poli)'), ('空いて', 'すいて'): ('空く', 'すく', 'se vider, être peu fréquenté'), ('空いて', 'あいて'): ('空く', 'あく', 'être libre'),
+}
+def fix43(key, rows):
+    if key[0] != 's' or int(key[1:]) < 709: return rows
+    res = []
+    for r in rows:
+        f = SENSE43.get((r[0], r[1]))
+        if f:
+            r = list(r) + [''] * (5 - len(r))
+            if f[0]: r[2], r[3] = f[0], f[1]
+            r[4] = f[2]
+        res.append(r)
+    return res
+out = {k: fix43(k, v) for k, v in out.items()}
 json.dump(out, open('src/data/gloss.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 audit = {}
 for rows in out.values():

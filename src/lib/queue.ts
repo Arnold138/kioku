@@ -1,5 +1,6 @@
-import { exoOrder } from './exercise'
-import { isOptIn, type Item } from './deck'
+import { exoRank } from './exercise'
+import { blocksFor } from './blocks'
+import { isOptIn, PRIO, type Item } from './deck'
 import type { AppState } from './state'
 import { dayTotal } from './state'
 import { dayKey, dayNumber, isDue, type CardState } from './scheduler'
@@ -164,7 +165,7 @@ export function buildQueue(state: AppState, items: Item[], f: Filter, now: numbe
   }
   // v1.18 : nouvelles cartes : un mot, une phrase, un mot… ; les phrases tournent entre les thèmes
   // v1.33 : par manche, `newSentPerRound` phrases nouvelles et des mots pour compléter (une nouvelle carte sur `newEvery`)
-  newLeft = f.free ? cap : Math.max(0, newLimit(state, review.length, now) + extraNew - dt.nw)
+  newLeft = f.free ? cap : Math.max(0, newLimit(state, review.length, now) + extraNew - (dt.nw - (dt.nx ?? 0)))
   const every = Math.max(2, state.settings.newEvery ?? 3)
   const perRound = scope === 'new' ? NEW_ROUND : Math.max(1, Math.round((state.settings.chunk || 10) / every))
   fresh.push(...withPriority(freshWords, freshSentences, newLeft, state.settings.newSentPerRound ?? 2, perRound).map((it) => `${it.id}:r`))
@@ -474,12 +475,56 @@ export function withUnlimitedReviews(state: AppState, now: number): AppState {
   return { ...state, settings, ach: { ...state.ach, [UNLIMITED_KEY]: 1 } }
 }
 
-/** v1.34 — File du mode Exercice : les phrases dues et des nouvelles phrases (10 de plus que la limite du jour),
- * les phrases du voyage d'abord, puis celles pour parler avec les gens, puis le reste. */
-export const EXO_EXTRA_NEW = 10
-export function exerciseQueue(state: AppState, items: Item[], now: number, exo: ExoKind = 'gap'): string[] {
-  const q = buildQueue(state, items, { ...ALL, kind: 'sentences', exo }, now, EXO_EXTRA_NEW)
-  const byId = new Map(items.map((i) => [i.id, i]))
-  const keys = [...q.learning, ...q.review, ...q.fresh].filter((k) => byId.get(k.slice(0, k.lastIndexOf(':')))?.kind === 'sentence')
-  return exoOrder(keys, (id) => byId.get(id), (k) => !state.cards[k] || state.cards[k].s === 'new')
+/** v1.43 — Mode Exercice en boucle : taille d'un tour, et nombre de phrases jamais vues par tour. */
+export const EXO_ROUND = 10
+export const EXO_NEW = 3
+const EXO_YOUNG = 3 // autant de phrases découvertes ces derniers jours, pour qu'elles reviennent vite
+
+/**
+ * v1.43 — Un tour du mode Exercice. Il y a toujours des phrases, même quand les révisions du jour sont finies :
+ * 1. les phrases dues, 2. celles découvertes ces derniers jours (elles reviennent d'un tour à l'autre),
+ * 3. quelques nouvelles, 4. pour compléter, toutes les autres déjà vues, la plus anciennement vue d'abord.
+ * Dans chaque groupe, le voyage passe avant la conversation, puis le reste.
+ * `avoid` : les phrases du tour précédent, pour ne pas les revoir juste après.
+ */
+export function exerciseRound(state: AppState, items: Item[], now: number, exo: ExoKind = 'gap', avoid: string[] = []): string[] {
+  const today = dayNumber(now)
+  const skip = new Set(avoid)
+  const due: Array<[number, number, string]> = []
+  const young: Array<[number, string]> = []
+  const seen: Array<[number, number, string]> = []
+  const freshItems: Item[] = []
+  for (const it of items) {
+    if (it.kind !== 'sentence' || isOptIn(it.deck)) continue
+    const key = `${it.id}:r`
+    if (skip.has(key)) continue
+    // un seul bloc : rien à remettre dans l'ordre
+    if (exo === 'order' && blocksFor(it.id)?.blocks.length === 1) continue
+    const c = state.cards[key]
+    if (!c || c.s === 'new') freshItems.push(it)
+    else if (isDue(c, now, today)) due.push([exoRank(it), -overdue(c, today), key])
+    else if (c.s !== 'review' || c.i <= 3) young.push([c.t, key])
+    else seen.push([exoRank(it), c.t, key])
+  }
+  due.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  young.sort((a, b) => a[0] - b[0])
+  seen.sort((a, b) => a[1] - b[1] || a[0] - b[0])
+  const lvl = (it: Item) => PRIO[it.lvl] ?? 3
+  const groups = new Map<number, Item[]>()
+  for (const it of freshItems.sort((a, b) => a.order - b.order)) {
+    const g = exoRank(it) * 10 + lvl(it)
+    groups.set(g, [...(groups.get(g) ?? []), it])
+  }
+  const fresh = [...groups.keys()].sort((a, b) => a - b).flatMap((g) => rotateThemes(groups.get(g)!)).map((it) => `${it.id}:r`)
+
+  const news = fresh.splice(0, EXO_NEW)
+  const known = young.splice(0, EXO_YOUNG).map((x) => x[1])
+  const rest = [...due.map((x) => x[2]), ...young.map((x) => x[1]), ...seen.map((x) => x[2])]
+  known.push(...rest.splice(0, EXO_ROUND - news.length - known.length))
+  // pas encore assez de phrases connues : le tour se complète avec des nouvelles
+  news.push(...fresh.splice(0, EXO_ROUND - news.length - known.length))
+  // on alterne : deux phrases connues, une nouvelle
+  const out: string[] = []
+  while (known.length || news.length) out.push(...known.splice(0, 2), ...news.splice(0, 1))
+  return out
 }

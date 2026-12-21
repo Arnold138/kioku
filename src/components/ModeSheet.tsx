@@ -81,7 +81,7 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore }: { counts
         <div className="mode-grab" aria-hidden="true" />
         <div className="mode-head">
           <h2>{mode === 'exo' ? 'Exercice' : talk ? 'Parler' : 'Réviser'}</h2>
-          <span className="tnum">{talk ? 'Avec Sora, à ton niveau · environ 10 min' : `${count} carte${count > 1 ? 's' : ''} · environ ${estMins(count)} min`}</span>
+          <span className="tnum">{talk ? 'Avec Sora, à ton niveau · environ 10 min' : mode === 'exo' ? `En boucle · tours de ${count} phrases` : mode === 'normal' && !count ? 'Tout est révisé pour aujourd\'hui' : `${count} carte${count > 1 ? 's' : ''} · environ ${estMins(count)} min`}</span>
         </div>
         <div className="mode-tiles">
           {MODES.map((m) => (
@@ -115,7 +115,7 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore }: { counts
                 </button>
               ))}
             </div>
-            <p className="mode-note">Phrases du voyage d'abord, puis pour parler avec les gens. Elles comptent dans tes révisions.</p>
+            <p className="mode-note">Tes phrases de voyage tournent en boucle : celles que tu apprends reviennent, avec quelques nouvelles à chaque tour. Tu arrêtes quand tu veux.</p>
           </>
         )}
         {/* v1.42 : les raccourcis de l'ancien accueil */}
@@ -126,7 +126,7 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore }: { counts
           </div>
         )}
         {talk && <p className="mode-note">Une scène de voyage ou une discussion libre. Sora s'adapte à tes mots, corrige tes particules, et tes erreurs deviennent des cartes.</p>}
-        <button className={'mode-go' + (talk ? ' violet' : '')} onClick={go} disabled={!count && !talk}>{talk ? 'Choisir la séance' : 'Commencer'}</button>
+        <button className={'mode-go' + (talk ? ' violet' : '')} onClick={go} disabled={!count && !talk && mode !== 'loop'}>{talk ? 'Choisir la séance' : 'Commencer'}</button>
       </motion.div>
     </div>,
     document.body,

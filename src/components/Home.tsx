@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { preloadKaiwa } from './KaiwaLazy'
 import { useStore } from '../lib/store'
-import { countDue, ALL, exerciseQueue, type ExoKind, type StudyKind, type Filter } from '../lib/queue'
+import { countDue, ALL, exerciseRound, type ExoKind, type StudyKind, type Filter } from '../lib/queue'
 import { computeProgress, dayTotal, levelFromXp, levelTitle, streaks, totalXp } from '../lib/state'
 import { dayKey, dayNumber } from '../lib/scheduler'
 import { buildingsFor, cityStatuses, currentCity, skyFor, type Sky } from '../lib/village'
@@ -53,7 +53,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const due = useMemo(() => countDue(state, items, REVIEW, now), [state, items]) // eslint-disable-line
   const fresh = useMemo(() => countDue(state, items, NEW, now).fresh, [state, items]) // eslint-disable-line
   // Comptes du choix du mode : calculés seulement quand on l'ouvre (démarrage plus rapide)
-  const exoCount = useMemo(() => (modeOpen ? exerciseQueue(state, items, now).length : 0), [state, items, modeOpen]) // eslint-disable-line
+  const exoCount = useMemo(() => (modeOpen ? exerciseRound(state, items, now).length : 0), [state, items, modeOpen]) // eslint-disable-line
   const dueBy = useMemo(() => (modeOpen ? { words: countDue(state, items, { ...REVIEW, kind: 'words' }, now).total, sentences: countDue(state, items, { ...REVIEW, kind: 'sentences' }, now).total } : { words: 0, sentences: 0 }), [state, items, modeOpen]) // eslint-disable-line
   const village = useMemo(() => {
     if (roomMode) return null
@@ -74,9 +74,8 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const learnedToday = Math.max(0, dt.n - done)
 
   const onReview = () => {
-    if (due.total > 0) setModeOpen(true)
-    else if (due.deferred > 0) startSession({ ...REVIEW, moreReviews: 10 }, 0)
-    else setLoop(true)
+    // v1.43 : le choix du mode s'ouvre toujours ; les exercices et l'écoute marchent même quand les révisions sont finies
+    setModeOpen(true)
   }
 
   return (
@@ -105,7 +104,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
         <button className="dock-btn" onClick={onReview}>
           <DockRing left={due.total} pct={done + due.total > 0 ? done / (done + due.total) : 1} color="#0a84ff"
             label={due.total > 0 ? `${due.total} carte${due.total > 1 ? 's' : ''} à réviser` : 'Révisions finies'} />
-          <span>{due.total > 0 || due.deferred === 0 ? 'Réviser' : '+10'}</span>
+          <span>Réviser</span>
         </button>
         <button className="dock-btn dock-sora" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)} aria-label="Parler avec Sora">
           <span className="sora-pearl" aria-hidden="true"><i className="m1" /><i className="m2" /><i className="m3" /><b /></span>

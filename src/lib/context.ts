@@ -37,8 +37,16 @@ function stemOf(it: Item): { jp: string; kana: string } {
   return { jp: it.jp, kana: it.kana }
 }
 
+/** v1.43 : les mots de chaque phrase, découpés une seule fois (sinon la première carte met plusieurs secondes à s'afficher). */
+const tokenCache = new WeakMap<Item, string[]>()
+function tokensOf(sentence: Item): string[] {
+  let tokens = tokenCache.get(sentence)
+  if (!tokens) tokenCache.set(sentence, (tokens = sentence.kana.split(/\s+/).filter(Boolean)))
+  return tokens
+}
+
 export function matchesWord(word: Item, sentence: Item): boolean {
-  const tokens = sentence.kana.split(/\s+/).filter(Boolean)
+  const tokens = tokensOf(sentence)
   // 1. le mot exact, en kana, comme mot entier de la phrase
   if (word.kana.length >= 2 && tokens.includes(word.kana)) return true
   const stem = stemOf(word)

@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, emptyState } from '../lib/state'
-import { baseItems } from '../lib/deck'
-import { exerciseQueue, buildQueue, ALL } from '../lib/queue'
 import { checkWritten, editDistance, exoRank, writeRating, EXO_XP } from '../lib/exercise'
 import { APP_VERSION } from '../lib/store'
 import sentences from '../data/sentences.json'
@@ -9,9 +6,6 @@ import blocks from '../data/blocks.json'
 import gloss from '../data/gloss.json'
 import pkg from '../../package.json'
 
-const NOW = Date.UTC(2026, 11, 16, 8)
-const byId = new Map(baseItems.map((i) => [i.id, i]))
-const itemOf = (k: string) => byId.get(k.slice(0, k.lastIndexOf(':')))!
 const S = { jp: '駅で待っています。', kana: 'えき で まって います' }
 const T = { jp: '今日は駅へ行きます。', kana: 'きょう は えき へ いきます' }
 
@@ -49,26 +43,9 @@ describe('v1.34 — écrire la phrase', () => {
   })
 })
 
-describe('v1.34 — file du mode Exercice', () => {
-  const st = () => ({ ...emptyState(), settings: { ...DEFAULT_SETTINGS, newAuto: false } })
-  it('seulement des phrases, le voyage d’abord puis la conversation', () => {
-    const q = exerciseQueue(st(), baseItems, NOW)
-    expect(q.length).toBeGreaterThanOrEqual(30)
-    const its = q.map(itemOf)
-    expect(its.every((i) => i.kind === 'sentence')).toBe(true)
-    const ranks = its.map(exoRank)
-    for (let i = 1; i < ranks.length; i++) expect(ranks[i]).toBeGreaterThanOrEqual(ranks[i - 1])
-    expect(ranks[0]).toBe(0)
-  })
-  it('10 nouvelles phrases de plus que la séance normale', () => {
-    const n = buildQueue(st(), baseItems, { ...ALL, kind: 'sentences' }, NOW).fresh.length
-    expect(exerciseQueue(st(), baseItems, NOW).length).toBe(n + 10)
-  })
-})
-
 describe('v1.34 — 100 phrases voyage et conversation', () => {
   const raw = sentences as Array<{ id: number; jp: string; kana: string; theme: string; g?: string }>
-  const added = raw.filter((s) => s.id >= 609)
+  const added = raw.filter((s) => s.id >= 609 && s.id < 709)
   it('100 phrases, avec blocs, mots à toucher et point clé', () => {
     expect(added.length).toBe(100)
     expect(added.filter((s) => exoRank({ note: s.theme }) === 0).length).toBeGreaterThanOrEqual(70)

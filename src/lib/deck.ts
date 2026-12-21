@@ -75,7 +75,7 @@ interface RawVideo { id: string; jp: string; kana: string; fr: string }
 
 /** v1.32 : les phrases à partir du n° 309 passent avant les nouveaux mots (N5, puis N4, puis N3). */
 export const FIRST_V132 = 309
-const PRIO: Record<string, number> = { N5: 1, N4: 2, N3: 3 }
+export const PRIO: Record<string, number> = { N5: 1, N4: 2, N3: 3 }
 
 // Les phrases sont réparties parmi les mots (N5 avec N5, N4 avec N4) pour varier les séances.
 const SENT_RANGE: Record<string, [number, number]> = { N5: [0, 677], N4: [677, 638] }

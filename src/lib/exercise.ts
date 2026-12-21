@@ -14,21 +14,14 @@ export const EXO_LABEL: Record<ExoKind, string> = { gap: 'Trous', order: 'Blocs'
 /** Points en plus : remettre les blocs dans l'ordre rapporte plus que les trous, écrire la phrase encore plus. */
 export const EXO_XP: Record<ExoKind, number> = { gap: 1, order: 1.5, write: 2 }
 
-const TRAVEL = ['Hôtel', 'Gare', 'Commander', 'Voyage', 'Demander', 'Courses', 'Achats', 'Nourriture']
+const TRAVEL = ['Hôtel', 'Gare', 'Commander', 'Voyage', 'Demander', 'Courses', 'Achats', 'Nourriture',
+  // v1.43
+  'Aéroport', 'Transports', 'Visites', 'Onsen', 'Santé', 'Problèmes']
 const TALK = ['Rencontre', 'Salutations', 'Présentation', 'Rendez-vous', 'Oral', 'Opinions', 'Sentiments']
 /** 0 = voyage, 1 = parler avec les gens, 2 = le reste */
 export function exoRank(it: Pick<Item, 'note'>): number {
   const t = it.note ?? ''
   return TRAVEL.includes(t) ? 0 : TALK.includes(t) ? 1 : 2
-}
-
-/** Ordre de la séance : voyage, puis conversation, puis le reste ; dans chaque groupe, les cartes dues avant les nouvelles. */
-export function exoOrder(keys: string[], byId: (id: string) => Item | undefined, isNew: (key: string) => boolean): string[] {
-  const rank = (k: string) => {
-    const it = byId(k.slice(0, k.lastIndexOf(':')))
-    return (it ? exoRank(it) : 3) * 2 + (isNew(k) ? 1 : 0)
-  }
-  return keys.map((k, i) => [rank(k), i, k] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2])
 }
 
 // ───────── Écrire la phrase ─────────
