@@ -1,4 +1,4 @@
-// Kioku 会話 (v1.38) — fonction Supabase « kaiwa ».
+// Kioku 会話 (v1.39) — fonction Supabase « kaiwa ».
 // Elle garde la clé Gemini côté serveur, compte les minutes du mois (plafond) et parle à Gemini à la place de l'app.
 // Secrets à créer dans Supabase (Edge Functions → Secrets) : GEMINI_API_KEY (obligatoire).
 // Optionnels : KAIWA_CAP_MIN (plafond mensuel, 300 par défaut), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
@@ -210,7 +210,7 @@ function liveConfig(o: { system: string; voice: string; ptt: boolean }) {
     contextWindowCompression: { slidingWindow: {} },
     realtimeInputConfig: o.ptt
       ? { automaticActivityDetection: { disabled: true } }
-      : { automaticActivityDetection: { silenceDurationMs: 1800, prefixPaddingMs: 300, endOfSpeechSensitivity: 'END_SENSITIVITY_LOW' } },
+      : { automaticActivityDetection: { silenceDurationMs: 1400, prefixPaddingMs: 300, endOfSpeechSensitivity: 'END_SENSITIVITY_LOW' } },
   }
 }
 
