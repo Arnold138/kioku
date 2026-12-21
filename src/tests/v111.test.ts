@@ -126,7 +126,7 @@ describe('v1.11 — village', () => {
     expect(useStore.getState().understandVillager('x3')).toBe(0) // plafond du jour
     expect(villagerCount(useStore.getState().state.ach, day)).toBe(VILLAGER_PER_DAY + 1)
     expect(totalXp(useStore.getState().state) - xp0).toBeGreaterThanOrEqual(30)
-  })
+  }, 20_000) // calcul complet de l'XP sur tout le deck : ~3 s en local, plus de 5 s sur le serveur de publication
 
   it('trophées du village : ids uniques et présents', () => {
     const ids = ACHIEVEMENTS.filter((a) => a.family === 'village').map((a) => a.id)

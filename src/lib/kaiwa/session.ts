@@ -52,6 +52,8 @@ export interface Snapshot {
   maxSec: number
   /** le micro capte (mode Appuyer : bouton tenu ; Strict : écoute en cours) */
   hearing: boolean
+  /** v1.40.1 : micro coupé à la main (icône micro, comme ChatGPT) */
+  muted?: boolean
   /** niveau sonore du micro, 0 → 1 */
   peak: number
   error?: string
@@ -68,6 +70,8 @@ export interface Snapshot {
 }
 
 export interface SessionOpts {
+  /** v1.40.1 : micro demandé pendant le tap (iPhone) */
+  micStream?: Promise<MediaStream>
   mode: KaiwaMode
   ptt: boolean
   system: string
@@ -132,7 +136,9 @@ export class KaiwaSession {
   }
 
   private fail(e: unknown) {
-    const err = e instanceof KaiwaError ? e : new KaiwaError(e instanceof Error ? e.message : String(e))
+    // v1.40.1 : refus du micro par Safari → un message clair en français, avec « Réessayer »
+    const denied = e instanceof Error && (e.name === 'NotAllowedError' || /not allowed by the user agent|denied permission/i.test(e.message))
+    const err = e instanceof KaiwaError ? e : denied ? new KaiwaError('Le micro ne s\'est pas ouvert. Touche « Réessayer » (si ça revient, autorise le micro pour Kioku dans Réglages → Safari).', 'mic') : new KaiwaError(e instanceof Error ? e.message : String(e))
     this.set({ status: 'error', error: err.message, errorKind: err.kind })
   }
 
@@ -218,12 +224,13 @@ export class KaiwaSession {
   private async startLive() {
     // v1.40 : le micro s'ouvre pendant que le jeton arrive (gain de temps, et Safari l'accepte mieux près du tap)
     const micP = openMic((pcm, peak) => {
+      if (this.s.muted) { if (this.s.peak) this.set({ peak: 0 }); return }
       this.set({ peak })
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
       if (this.o.ptt && !this.streaming) return
       this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }))
       if (!this.o.ptt && peak > 0.06) this.clearSilence()
-    }, this.micCtx)
+    }, this.micCtx, this.o.micStream)
     // le micro est rangé dès qu'il est prêt : stop() le fermera même si la connexion échoue
     micP.then((m) => { if (this.closed) m.stop(); else this.mic = m }).catch(() => {})
     const t = await call<{ wsUrl: string; setup: unknown; maxSec: number }>('token', { system: this.o.system, voice: this.o.voice ?? 'Puck', ptt: this.o.ptt })
@@ -347,11 +354,12 @@ export class KaiwaSession {
 
   // ═════════ Mode Strict : réplique écrite, vérifiée, puis lue ═════════
   private async startStrict() {
-    this.mic = await openMic((pcm, peak) => this.onStrictAudio(pcm, peak), this.micCtx)
+    this.mic = await openMic((pcm, peak) => this.onStrictAudio(pcm, peak), this.micCtx, this.o.micStream)
     await this.strictTurn({})
   }
 
   private onStrictAudio(pcm: ArrayBuffer, peak: number) {
+    if (this.s.muted) { if (this.s.peak) this.set({ peak: 0 }); return }
     this.set({ peak })
     if (!this.recOn) return
     this.rec.push(pcm)
@@ -549,6 +557,15 @@ export class KaiwaSession {
   }
 
   /** « Plus simple » : Sora redit sa dernière réplique plus simplement, un palier plus bas. */
+  /** v1.40.1 : volume de la voix de Sora (0 → 1), lu par l'écran à chaque image. */
+  voiceLevel(): number { return this.player.level() }
+
+  /** v1.40.1 : couper / rouvrir le micro (Sora n'entend plus rien tant qu'il est coupé). */
+  setMuted(muted: boolean) {
+    this.set({ muted, peak: 0 })
+    if (muted) this.clearSilence()
+  }
+
   async simpler() {
     const level = clampLevel(this.s.level - 1)
     this.lv = { level, streak: 0, misses: 0 }

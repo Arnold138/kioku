@@ -58,7 +58,7 @@ input, textarea, select { font: inherit; color: inherit; }
 
 /* ───────── Structure ───────── */
 .app { height: 100%; max-width: 640px; margin: 0 auto; position: relative; overflow: hidden; }
-.screen { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--safe-t) + 22px) 16px calc(96px + var(--safe-b)); -webkit-overflow-scrolling: touch; overscroll-behavior-y: none; }
+.screen { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--safe-t) + 22px) 16px calc(84px + var(--safe-b)); -webkit-overflow-scrolling: touch; overscroll-behavior-y: none; }
 .large-title { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; margin: 6px 4px 2px; }
 .subtitle { color: var(--muted); margin: 0 4px 16px; font-size: 15px; }
 .row { display: flex; align-items: center; gap: 12px; }
@@ -88,7 +88,7 @@ input, textarea, select { font: inherit; color: inherit; }
 
 /* ───────── Tab bar ───────── */
 .tabbar {
-  position: absolute; left: 12px; right: 12px; bottom: calc(10px + var(--safe-b)); z-index: 20;
+  position: absolute; left: 12px; right: 12px; bottom: max(6px, calc(var(--safe-b) - 14px)); z-index: 20;
   display: flex; justify-content: space-around; padding: 8px 6px;
   background: var(--glass); backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px);
   border-radius: 28px; box-shadow: var(--shadow-lg); border: 1px solid var(--line);
@@ -610,7 +610,8 @@ a { color: var(--accent); }
 .glass-card.row-card { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 14px 16px; }
 
 /* barre d'onglets en verre */
-.tabbar { left: 16px; right: 16px; bottom: calc(14px + var(--safe-b)); padding: 6px; border-radius: 26px; background: var(--glass); border: 1px solid var(--card-border); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+/* v1.40.1 : barre du bas collée en bas (juste au-dessus de la barre d'accueil de l'iPhone) */
+.tabbar { left: 16px; right: 16px; bottom: max(6px, calc(var(--safe-b) - 14px)); padding: 6px; border-radius: 26px; background: var(--glass); border: 1px solid var(--card-border); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
 .tab { border-radius: 18px; padding: 8px 0 7px; color: var(--muted); }
 .tab.active { background: var(--accent-soft); color: var(--accent); }
 
@@ -658,7 +659,7 @@ a { color: var(--accent); }
 .rev-links button { padding: 10px 4px; font-size: 14px; font-weight: 600; color: #9cc6ff; }
 /* v1.41 : pied du bloc Révisions — raccourcis à gauche, petite icône Sora à droite */
 .rev-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-.kw-mini { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 9px; margin-left: auto; border-radius: 999px; background: linear-gradient(180deg, #b57bff, #8a4cf0); color: #fff; font-size: 13px; font-weight: 700; font-family: inherit; box-shadow: 0 4px 14px rgba(138, 76, 240, 0.35); flex: none; }
+.kw-mini { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 9px; margin-left: auto; border-radius: 999px; background: #fff; color: #0a0a18; font-size: 13px; font-weight: 700; font-family: inherit; box-shadow: 0 4px 14px rgba(255, 255, 255, 0.18); flex: none; }
 /* v1.41 : niveau en petit en haut à droite (à la place de la série) */
 .lvl-chip { gap: 4px; font-family: inherit; cursor: pointer; }
 .lvl-chip-k { font-size: 12px; font-weight: 600; opacity: 0.75; }
@@ -1393,3 +1394,70 @@ a { color: var(--accent); }
 .kw-stage.small .kw-orb { width: 56px; height: 56px; flex: none; }
 .kw-stage.small .kw-orb span { width: 46px; height: 46px; box-shadow: 0 0 22px #3dffa255; }
 .kw-orb { flex: none; }
+.kw-retour { margin-top: 10px; background: none; border: 0; color: #b9a8e8; font-size: 15px; padding: 10px; }
+
+/* v1.40.1 — écran 会話 épuré façon ChatGPT voix */
+.kaiwa.kw-live { gap: 6px; padding: calc(var(--safe-t) + 2px) 14px max(8px, calc(var(--safe-b) - 16px)); }
+.kw-live .kw-top { padding: 0; min-height: 40px; }
+.kw-live .kw-top .icon-btn { width: 36px; height: 36px; }
+.kw-live .kw-title { font-size: 15px; }
+.kw-live .kw-title small { font-size: 11px; }
+.kw-toolbar { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; flex: none; }
+.kw-mini-chip { height: 26px; padding: 0 10px; border-radius: 99px; background: #ffffff10; color: #b9b5dd; font: inherit; font-size: 11.5px; font-weight: 600; }
+.kw-mini-chip.on { background: #9a5cf6; color: #fff; }
+.kw-mini-chip:disabled { opacity: 1; }
+.kw-stage.top > :first-child { margin-top: 18px; }
+.kw-stage.top .kw-orb { width: 176px; height: 176px; }
+.kw-stage.top .kw-orb span { width: 150px; height: 150px; box-shadow: 0 0 70px #b57bff77; }
+.kw-stage.top.small .kw-orb { width: 64px; height: 64px; }
+.kw-stage.top.small .kw-orb span { width: 54px; height: 54px; box-shadow: 0 0 24px #b57bff55; }
+.kw-orb.muted span { background: radial-gradient(circle at 35% 30%, #d9d7ea 0%, #7b7896 50%, #34324a 100%); box-shadow: 0 0 30px #7b789644; }
+.kw-controls.bottom { justify-content: space-between; padding: 2px 6px 0; margin-top: auto; }
+.kw-mic { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; flex: none; background: #f1efff; color: #160f2c; box-shadow: 0 6px 24px rgba(181, 123, 255, 0.35); transition: transform 0.12s, background 0.2s; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.kw-mic:active { transform: scale(0.94); }
+.kw-mic.on { background: var(--green); box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 25%, transparent), 0 6px 24px rgba(61, 255, 162, 0.35); }
+.kw-mic.off { background: #ff5a6e; color: #fff; box-shadow: 0 6px 24px rgba(255, 90, 110, 0.35); }
+
+/* v1.40.1 — palette sobre (noir profond + blanc), Sora = sphère blanche nuageuse, sans violet */
+.neon.kaiwa.kw-live { --t: #ffffff; --accent: #ffffff; background: #0b0b0e; }
+.kw-live .kw-level { background: #ffffff14; color: #e9e9ef; }
+.kw-live .kw-title small { color: #8e8e98; }
+.kw-live .kw-mini-chip { background: #ffffff0f; color: #a9a9b3; }
+.kw-live .kw-mini-chip.on { background: #f4f4f6; color: #0b0b0e; }
+.kw-live .kw-state { color: #a9a9b3; }
+.kw-live .kw-sora-fr { color: #a9a9b3; }
+.kw-live .kw-sora.fr { color: #e9e9ef; }
+.kw-live .kw-orb span,
+.kw-live .kw-orb.listening span,
+.kw-live .kw-stage.top .kw-orb span {
+  position: relative; overflow: hidden;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f2f7ff 30%, #c9ddff 62%, #8fb8f5 100%);
+  box-shadow: 0 0 60px rgba(200, 222, 255, 0.28), inset -10px -14px 30px rgba(90, 130, 200, 0.25);
+}
+/* nuages qui tournent doucement dans la sphère */
+.kw-live .kw-orb span::before {
+  content: ''; position: absolute; inset: -30%;
+  background:
+    radial-gradient(40% 30% at 30% 60%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(35% 25% at 70% 35%, rgba(255, 255, 255, 0.7), transparent 70%),
+    radial-gradient(30% 22% at 55% 80%, rgba(175, 205, 255, 0.55), transparent 70%);
+  animation: kw-clouds 14s linear infinite;
+}
+.kw-live .kw-orb.speaking span::before { animation-duration: 4s; }
+.kw-live .kw-orb.listening span { box-shadow: 0 0 70px rgba(220, 235, 255, 0.42), inset -10px -14px 30px rgba(90, 130, 200, 0.22); }
+.kw-live .kw-orb.thinking span, .kw-live .kw-orb.connecting span { opacity: 0.75; }
+.kw-live .kw-orb.muted span { background: radial-gradient(circle at 32% 28%, #e6e6ea 0%, #a8a8b2 60%, #5d5d68 100%); box-shadow: none; }
+.kw-live .kw-orb.muted span::before { animation-play-state: paused; opacity: 0.35; }
+@keyframes kw-clouds { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kw-live .kw-orb span::before { animation: none; } }
+.kw-live .kw-mic { background: #f4f4f6; color: #0b0b0e; box-shadow: 0 6px 24px rgba(255, 255, 255, 0.12); }
+.kw-live .kw-mic.on { background: #ffffff; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.16), 0 6px 24px rgba(255, 255, 255, 0.18); }
+.kw-live .kw-mic.off { background: #ff4d5e; color: #fff; box-shadow: 0 6px 24px rgba(255, 77, 94, 0.3); }
+.kw-live .kw-round { background: #ffffff12; color: #d9d9e0; }
+.kw-live .kw-idea-btn { color: #e9e9ef; background: #ffffff12; box-shadow: none; }
+.kw-live .kw-hints { background: #ffffff0a; box-shadow: inset 0 0 0 1px #ffffff1a; }
+.kw-live .kw-hints-h, .kw-live .kw-hint-main small, .kw-live .kw-hint-main em { color: #a9a9b3; }
+.kw-live .kw-hint-main { color: #f4f4f6; background: #ffffff0d; }
+.kw-live .kw-hint-add { background: #f4f4f6; color: #0b0b0e; }
+.kw-live .kw-me { background: #ffffff0a; }
+.kw-live .kw-notice { background: #ffffff10; color: #d9d9e0; }

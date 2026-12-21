@@ -11,6 +11,7 @@ import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory } f
 import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repOf, sceneById, sceneOfDay, type Scene } from '../lib/kaiwa/scenes'
 import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
+import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
 import { Icon } from './ui'
 
 type Display = 'kanji' | 'kana' | 'romaji'
@@ -69,6 +70,7 @@ export function Kaiwa() {
     return () => {
       alive = false
       void session.current?.stop()
+      releaseMicStream(micStream.current)
       setMicAudioSession(false) // on rend à Kioku le son « lecture » (marche même en mode silencieux)
     }
   }, [])
@@ -89,12 +91,16 @@ export function Kaiwa() {
   const mode: KaiwaMode = prefs.mode === 'fluide' && liveOk ? 'fluide' : 'strict'
   const [usedMode, setUsedMode] = useState<KaiwaMode>(mode)
 
+  // v1.40.1 : le micro est demandé pendant le tap, et gardé pour toute la séance (repli Pas à pas compris)
+  const micStream = useRef<Promise<MediaStream> | null>(null)
+  const releaseMic = () => { releaseMicStream(micStream.current); micStream.current = null }
+
   const open = async (m: KaiwaMode) => {
     const base = startLevel(mem.level).level
     const level = (prefs.slow ? Math.min(base, 2) : base) as typeof base
     const voiceHelp = prefs.fr === 'voice'
     const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     setUsedMode(m)
     setSnap(s.snapshot)
@@ -105,11 +111,17 @@ export function Kaiwa() {
   const start = async () => {
     // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
     setMicAudioSession(true)
+    // une séance précédente (ou en erreur) est fermée sans bruit
+    const prev = session.current
+    session.current = null
+    if (prev) void prev.stop()
+    releaseMic()
+    micStream.current = requestMicStream() // tout de suite, pendant le tap
     setNotice(null)
     setPhase('live')
     const s = await open(mode)
     // v1.40 : si le mode Direct ne se connecte pas, on bascule tout seul en Pas à pas (la séance ne s'arrête jamais là)
-    if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login') {
+    if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login' && s.snapshot.errorKind !== 'mic') {
       session.current = null
       void s.stop()
       setNotice('Le mode Direct ne répond pas pour l\'instant : on continue en Pas à pas.')
@@ -124,6 +136,7 @@ export function Kaiwa() {
     if (finishing.current) return
     finishing.current = true
     await s.stop()
+    releaseMic()
     const sn = s.snapshot
     const now = Date.now()
     if (sn.elapsed >= 20 && sn.lines.some((l) => l.who === 'me')) {
@@ -158,7 +171,7 @@ export function Kaiwa() {
   }
 
   return (
-    <motion.div className="study neon kaiwa" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.div className={'study neon kaiwa' + (phase === 'live' ? ' kw-live' : '')} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
       {phase === 'setup' && (
         <Setup
           close={() => setKaiwa(false)}
@@ -177,7 +190,7 @@ export function Kaiwa() {
         />
       )}
       {phase === 'live' && snap && (
-        <Live snap={snap} scene={scene} rep={rep} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
+        <Live snap={snap} scene={scene} rep={rep} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
       )}
       {phase === 'bilan' && snap && (
         <Bilan snap={snap} scene={scene} rep={rep} cards={cards} acc={finalAcc} left={left} again={replayScene} close={() => setKaiwa(false)} />
@@ -299,7 +312,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 // ═════════ 2 · La conversation ═════════
-export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, notice }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null }) {
+export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, notice, retry }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null; retry?: () => void }) {
   const goals = goalsFor(scene, rep)
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
   const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
@@ -313,41 +326,53 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
   }, [snap.stuck]) // eslint-disable-line react-hooks/exhaustive-deps
   const label = snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
   const orbScale = snap.status === 'listening' && snap.hearing ? 1 + Math.min(0.25, snap.peak * 1.6) : 1
+  // v1.40.1 : la sphère respire avec la voix de Sora (lu à chaque image, sans re-rendu React)
+  const orbRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (snap.status !== 'speaking' || !session) return
+    let raf = 0
+    let smooth = 0
+    const loop = () => {
+      smooth = smooth * 0.7 + session.voiceLevel() * 0.3
+      if (orbRef.current) orbRef.current.style.transform = `scale(${1 + Math.min(0.18, smooth * 0.5)})`
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => { cancelAnimationFrame(raf); if (orbRef.current) orbRef.current.style.transform = '' }
+  }, [snap.status, session])
 
   if (snap.status === 'error') {
     return (
       <div className="kw-error">
         <b>La conversation s'est arrêtée</b>
         <p>{snap.error}</p>
-        <button className="kw-go" onClick={end}>Retour</button>
+        {retry && <button className="kw-go" onClick={retry}>Réessayer</button>}
+        <button className={retry ? 'kw-retour' : 'kw-go'} onClick={end}>Retour</button>
       </div>
     )
   }
 
   return (
     <>
-      <div className="lis-top">
+      {/* v1.40.1 : écran épuré façon ChatGPT voix — en-tête collé en haut, réglages en petit, Sora en grand */}
+      <div className="lis-top kw-top">
         <button className="icon-btn" onClick={end} aria-label="Terminer la conversation">{Icon.close()}</button>
-        <span className="lis-t kw-title">{scene.title}<small>{scene.kind === 'voyage' ? `Répétition ${rep} / 3 · ` : ''}{fmt(snap.elapsed)}</small></span>
+        <span className="lis-t kw-title" title={goals.join(' · ')}>{scene.title}<small>{scene.kind === 'voyage' ? `Répétition ${rep}/3 · ` : ''}{fmt(snap.elapsed)}</small></span>
         <span className="kw-level" title="Palier de difficulté">{LEVEL_NAME[snap.level]}</span>
       </div>
-
-      <div className="kw-mission compact">
-        {goals.map((g, i) => {
-          const done = snap.goals.includes(i + 1)
-          return <span key={i} className={'kw-goal' + (done ? ' done' : '')}><i>{done ? '✓' : i + 1}</i>{g}</span>
-        })}
+      <div className="kw-toolbar">
+        <button className={'kw-mini-chip' + (prefs.show ? ' on' : '')} onClick={() => setPrefs({ show: !prefs.show })} aria-pressed={prefs.show}>Texte</button>
+        {prefs.show && (['kanji', 'kana', 'romaji'] as const).map((d) => (
+          <button key={d} className={'kw-mini-chip' + (prefs.display === d ? ' on' : '')} onClick={() => setPrefs({ display: d })} aria-pressed={prefs.display === d}>{d === 'kanji' ? '漢字' : d === 'kana' ? 'かな' : 'rōmaji'}</button>
+        ))}
+        <button className={'kw-mini-chip' + (prefs.fr !== 'off' ? ' on' : '')} onClick={() => setPrefs({ fr: prefs.fr === 'off' ? 'screen' : 'off' })} aria-pressed={prefs.fr !== 'off'}>FR</button>
+        <button className={'kw-mini-chip' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow} aria-label="Plus lentement">ゆっくり</button>
       </div>
       {notice && <p className="kw-notice" role="status">{notice}</p>}
 
-      <div className={'kw-stage' + (snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
-        <div className={'kw-orb ' + snap.status} style={{ transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
-        <span className="kw-state" aria-live="polite">{label}</span>
-        <div className="kw-textbar">
-          <button className="kw-chip" onClick={() => setPrefs({ show: !prefs.show })} aria-pressed={prefs.show}>{prefs.show ? 'Cacher le texte' : 'Afficher le texte'}</button>
-          {prefs.show && <Seg value={prefs.display} options={[['kanji', 'Kanji'], ['kana', 'Kana'], ['romaji', 'Rōmaji']]} onChange={(display) => setPrefs({ display })} />}
-          <button className={'kw-chip' + (prefs.fr !== 'off' ? ' on' : '')} onClick={() => setPrefs({ fr: prefs.fr === 'off' ? 'screen' : 'off' })} aria-pressed={prefs.fr !== 'off'}>FR</button>
-        </div>
+      <div className={'kw-stage top' + (snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
+        <div ref={orbRef} className={'kw-orb ' + (snap.muted ? 'muted' : snap.status)} style={snap.status === 'speaking' ? undefined : { transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
+        <span className="kw-state" aria-live="polite">{snap.muted ? 'Micro coupé' : label}</span>
         {prefs.show && soraLine && <SoraText line={soraLine} display={prefs.display} newWord={snap.newWord?.word} />}
         {prefs.fr !== 'off' && soraLine && <SoraFr line={soraLine} />}
         {snap.newWord && <span className="kw-new"><b className="jp">{snap.newWord.word}</b>（{snap.newWord.reading}）· {snap.newWord.meaning}</span>}
@@ -373,14 +398,13 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
         <button className="kw-idea-btn" onClick={() => session?.hints(known)}>💡 Des idées pour répondre</button>
       )}
 
-      <div className="kw-controls">
+      <div className="kw-controls bottom">
         <button className="kw-round" onClick={() => session?.replay()} aria-label="Réécouter">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /></svg>
         </button>
         <MainButton snap={snap} prefs={prefs} session={session} />
         <button className="kw-round txt" onClick={() => session?.simpler()} aria-label="Plus simple">Plus<br />simple</button>
       </div>
-      <button className={'kw-slow' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow}>{slow ? 'Sora parle plus lentement' : 'ゆっくり · Plus lentement'}</button>
     </>
   )
 }
@@ -424,31 +448,46 @@ function MainButton({ snap, prefs, session }: { snap: Snapshot; prefs: Prefs; se
     const down = (e: React.PointerEvent) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); session?.pressStart() }
     const up = () => session?.pressEnd()
     return (
-      <button className={'kw-main' + (snap.hearing ? ' on' : '')} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} disabled={snap.status === 'connecting'}>
-        <Mic />{snap.hearing ? 'Je t\'écoute… relâche' : 'Maintenir pour parler'}
+      <button className={'kw-mic' + (snap.hearing ? ' on' : '')} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} disabled={snap.status === 'connecting'} aria-label="Maintenir pour parler">
+        <Mic size={28} />
       </button>
     )
   }
-  if (prefs.mode === 'strict' && snap.status === 'listening' && snap.hearing) {
-    return <button className="kw-main on" onClick={() => session?.doneSpeaking()}><Mic />J'ai fini</button>
+  // Pas à pas : quand il a fini sa phrase, un tap sur ✓ l'envoie tout de suite
+  if (prefs.mode === 'strict' && snap.status === 'listening' && snap.hearing && !snap.muted) {
+    return <button className="kw-mic on" onClick={() => session?.doneSpeaking()} aria-label="J'ai fini"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></button>
   }
-  return <div className={'kw-main idle' + (snap.hearing ? ' on' : '')}><Mic />{prefs.mode === 'fluide' ? 'Micro ouvert · parle quand tu veux' : snap.status === 'speaking' ? 'Écoute Sora…' : 'Patiente…'}</div>
+  // v1.40.1 : une seule icône micro, ouvert ou coupé, comme sur ChatGPT
+  const muted = !!snap.muted
+  return (
+    <button className={'kw-mic' + (muted ? ' off' : snap.hearing && snap.peak > 0.05 ? ' on' : '')} onClick={() => session?.setMuted(!muted)} aria-pressed={muted} aria-label={muted ? 'Rouvrir le micro' : 'Couper le micro'}>
+      {muted ? <MicOff /> : <Mic size={28} />}
+    </button>
+  )
 }
 
-const Mic = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" /><path d="M6 11a6 6 0 0 0 12 0" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+const Mic = ({ size = 18 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" /><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+)
+const MicOff = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 10V6a3 3 0 0 0-5.7-1.3" /><path d="M6 11a6 6 0 0 0 9.5 4.9M18 11a6 6 0 0 1-.6 2.6M12 17v4M4 4l16 16" /></svg>
 )
 
 /** v1.38 : la traduction française de la réplique de Sora (donnée en mode Strict, demandée en mode Fluide). */
 function SoraFr({ line }: { line: Line }) {
   const [fr, setFr] = useState<string | null>(line.fr ?? null)
+  // v1.40.1 : traduit phrase par phrase pendant que Sora parle (plus d'attente à la fin de sa réplique)
+  const sentences = line.fr || line.lang === 'fr' ? [] : (line.text.match(/[^。？！?!]+[。？！?!]+/g) ?? []).map((x) => x.trim()).filter(Boolean)
+  const rest = line.text.replace(/[^。？！?!]+[。？！?!]+/g, '').trim()
+  const parts = line.done && rest ? [...sentences, rest] : sentences
+  const key = parts.join('|')
   useEffect(() => {
-    setFr(line.fr ?? null)
-    if (line.fr || line.lang === 'fr' || !line.done || !line.text.trim()) return
+    if (line.fr) { setFr(line.fr); return }
+    if (line.lang === 'fr' || !parts.length) { setFr(null); return }
     let alive = true
-    toFr(line.text).then((t) => alive && setFr(t)).catch(() => {})
+    void Promise.all(parts.map((p) => toFr(p).catch(() => ''))).then((t) => alive && setFr(t.filter(Boolean).join(' ')))
     return () => { alive = false }
-  }, [line.id, line.done]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [line.id, key, line.fr]) // eslint-disable-line react-hooks/exhaustive-deps
   if (line.lang === 'fr') return null
   return <p className="kw-sora-fr">{fr ?? (line.done ? '…' : '')}</p>
 }
