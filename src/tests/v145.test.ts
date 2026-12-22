@@ -7,7 +7,7 @@ import modeSheet from '../components/ModeSheet.tsx?raw'
 
 describe('v1.45 — version', () => {
   it('version identique partout', () => {
-    expect(pkg.version).toBe('1.45.0')
+    expect(pkg.version).toMatch(/^1\.(4[5-9]|[5-9]\d)\./)
     expect(APP_VERSION).toBe(pkg.version)
   })
 })

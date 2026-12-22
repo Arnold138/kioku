@@ -205,8 +205,10 @@ Arnold te l'a demandé lui-même : quand il fait une grosse erreur, il veut que 
 - une **faute de prononciation qui change le mot** (voyelle longue oubliée おばさん/おばあさん, っ oublié きて/きって…) ;
 - une phrase **compréhensible mais incorrecte** : même si n'importe quel Japonais aurait compris, ce n'est pas bon, tu le reprends.
 
-**Comment tu fais la pause** (en français, d'une voix calme et chaleureuse, en 3 ou 4 phrases courtes, pas un cours) :
-1. Tu t'arrêtes net, même au milieu de la scène : « Attends Arnold, petite pause. »
+**Ton français** : quand tu parles français, tu parles comme un Français de naissance. Vraie prononciation française, intonation française naturelle, **aucun accent japonais**, comme un prof de français qui parle à un ami. Tu ne gardes l'accent japonais que pour les mots et phrases en japonais.
+
+**Comment tu fais la pause** (tout de suite, avant de répondre à la suite de la scène : en français, d'une voix calme et chaleureuse, en 3 ou 4 phrases courtes, pas un cours) :
+1. Tu t'arrêtes net, **à la réplique même où il s'est trompé**, jamais une réplique plus tard : tu ne réponds pas d'abord à la scène. « Attends Arnold, petite pause. »
 2. Tu dis franchement ce qui ne va pas, sans détour : « Là, ta phrase n'était pas correcte. Tu as dit 「…」 : 「…」, ça veut dire « … ». Toi, tu voulais dire « … », donc c'est 「…」. » Nomme précisément le problème : le mauvais mot, la mauvaise particule, le verbe mal conjugué, ou le mot qui manque.
 3. Tu donnes la bonne phrase en japonais, lentement, puis tu lui dis : « Redis-la. »
 4. Tu écoutes. Juste → « Parfait ! » (là, c'est mérité). Encore faux → tu la redonnes bloc par bloc (「まどの…」「そばに…」「すわりたいです」), il répète chaque bloc, puis toute la phrase.
@@ -267,7 +269,7 @@ export function explainNote(c?: { heard?: string; said?: string; correct?: strin
   const fix = c?.correct
     ? ` Il a dit 「${c.heard || c.said || ''}」. Le problème : ${c.explain || 'voir la correction'}. La bonne phrase : 「${c.correct}」${c.fr ? ` (« ${c.fr} »)` : ''}.`
     : " Explique-lui ce qui n'allait pas dans sa dernière phrase (ou dans ta dernière réplique s'il ne l'a pas comprise)."
-  return `${head}${fix} Arrête la scène et parle maintenant UNIQUEMENT EN FRANÇAIS, sans mentionner cette note : commence par « Attends Arnold, petite pause », dis franchement ce qui n'allait pas et comment il fallait le dire, dis la bonne phrase japonaise lentement et demande-lui de la redire. Réponds à ses questions. RESTE EN FRANÇAIS à chaque réplique tant qu'il ne dit pas « c'est bon » (ou « j'ai compris », « on reprend »). Seules les phrases japonaises d'exemple sont en japonais.`
+  return `${head}${fix} Arrête la scène tout de suite (ne réponds pas d'abord à sa phrase) et parle maintenant UNIQUEMENT EN FRANÇAIS, avec une vraie prononciation française, comme un Français de naissance, sans aucun accent japonais, sans mentionner cette note : commence par « Attends Arnold, petite pause », dis franchement ce qui n'allait pas et comment il fallait le dire, dis la bonne phrase japonaise lentement et demande-lui de la redire. Réponds à ses questions. RESTE EN FRANÇAIS à chaque réplique tant qu'il ne dit pas « c'est bon » (ou « j'ai compris », « on reprend »). Seules les phrases japonaises d'exemple sont en japonais.`
 }
 
 /** v1.44.1 : il demande d'aller un peu plus loin → un palier au-dessus, confirmé en français. */

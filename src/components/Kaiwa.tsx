@@ -214,7 +214,8 @@ export function Setup(p: {
       <div className="lis-top">
         <button className="icon-btn" onClick={p.close} aria-label="Fermer">{Icon.close()}</button>
         <span className="lis-t">会話 · Parler</span>
-        <span className="lis-left tnum">{p.status ? `${mins(p.left)} min` : ''}</span>
+        {/* v1.44.2 : plus de compteur de minutes à l'écran (il ne s'affiche que quand il en reste moins de 30) */}
+        <span className="lis-left tnum">{p.status && p.left < 1800 ? `${mins(p.left)} min` : ''}</span>
       </div>
       <div className="kw-scroll">
         <h2 className="kw-h">On parle de quoi ?</h2>
@@ -616,7 +617,7 @@ export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { sn
         {snap.summary && <p className="kw-fine">{snap.summary}</p>}
       </div>
       {nextRep && <button className="kw-go" onClick={again}>Rejouer la scène ({rep + 1} / 3)</button>}
-      <button className="kw-quit" onClick={close}>Terminer · {mins(left)} min restantes ce mois</button>
+      <button className="kw-quit" onClick={close}>Terminer</button>
     </>
   )
 }

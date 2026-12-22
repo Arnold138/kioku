@@ -128,6 +128,19 @@ export class KaiwaSession {
   private turnAudio: ArrayBuffer[] = []
   private meTurnText = ''
   private turnChecked = false
+  // v1.44.2 : la vérification part dès qu'il se tait, et la réponse de Sora attend son verdict (2,5 s au plus)
+  private checkSeq = 0
+  private pending: { seq: number; done: boolean; result: CheckResult | null } | null = null
+  private lastVoice = 0
+  private spoke = false
+  private modelStarted = false
+  private gated: Array<{ buf: ArrayBuffer; rate: number }> | null = null
+  private gateTimer?: ReturnType<typeof setTimeout>
+  private dropOld = false
+  private dropTimer?: ReturnType<typeof setTimeout>
+  // v1.44.2 : idées « que dire » préparées en avance, pour arriver tout de suite
+  private prefetch: { seq: number; p: Promise<Hint[]> } | null = null
+  private known?: string
   private turnActed = false
   private lastCheck: CheckResult | null = null
   private explainAt = 0
@@ -247,6 +260,15 @@ export class KaiwaSession {
       // v1.44.1 : on garde l'audio de sa réplique (15 s max) pour le correcteur
       this.turnAudio.push(pcm)
       if (this.turnAudio.length > 150) this.turnAudio.shift()
+      // v1.44.2 : il se tait depuis 1 s après avoir parlé → le correcteur part tout de suite (avant que Sora réponde)
+      if (this.s.status === 'listening' && !this.s.explaining && !this.turnActed) {
+        const now = Date.now()
+        if (peak > 0.06) {
+          this.lastVoice = now
+          this.spoke = true
+          if (this.pending) this.pending = null // il reprend la parole : on revérifiera sa phrase entière
+        } else if (this.spoke && !this.pending && now - this.lastVoice > 1000) this.startCheck()
+      }
       this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }))
       if (!this.o.ptt && peak > 0.06) this.clearSilence()
     }, this.micCtx, this.o.micStream)
@@ -296,12 +318,22 @@ export class KaiwaSession {
       const parts = ((sc.modelTurn as { parts?: Array<{ inlineData?: { data: string; mimeType?: string } }> } | undefined)?.parts) ?? []
       for (const p of parts) {
         if (p.inlineData?.data) {
-          if (this.meTurnText.trim() && !this.turnChecked) {
-            // Sora commence à répondre : sa réplique à lui est finie → on la fait vérifier en parallèle
-            this.turnChecked = true
-            void this.runCheck(this.turnAudio.slice(), this.meTurnText.trim())
+          // v1.44.2 : la fin d'une réponse coupée pour une correction ne doit pas s'entendre
+          if (this.dropOld) continue
+          if (!this.modelStarted) {
+            this.modelStarted = true
+            if ((this.spoke || this.meTurnText.trim()) && !this.pending && !this.s.explaining && !this.turnActed) this.startCheck()
+            // la réponse de Sora attend le verdict du correcteur : une faute est reprise avant qu'elle enchaîne
+            if (this.pending && !this.pending.done) {
+              this.gated = []
+              clearTimeout(this.gateTimer)
+              this.gateTimer = setTimeout(() => this.releaseGate(), 2500)
+            }
           }
-          this.player.push(fromBase64(p.inlineData.data), rateOf(p.inlineData.mimeType ?? ''))
+          const buf = fromBase64(p.inlineData.data)
+          const rate = rateOf(p.inlineData.mimeType ?? '')
+          if (this.gated) { this.gated.push({ buf, rate }); continue }
+          this.player.push(buf, rate)
           if (this.s.status !== 'speaking') this.set({ status: 'speaking' })
           this.clearSilence()
         }
@@ -324,6 +356,7 @@ export class KaiwaSession {
         this.meTurnText = ''
         this.turnChecked = false
         this.turnActed = false
+        this.endModelTurn()
       }
       if (sc.turnComplete) this.onLiveTurnDone()
     }
@@ -365,6 +398,10 @@ export class KaiwaSession {
     this.meTurnText = ''
     this.turnChecked = false
     this.turnActed = false
+    this.spoke = false
+    this.modelStarted = false
+    if (this.dropOld) { this.dropOld = false; clearTimeout(this.dropTimer) }
+    if (!this.s.explaining) this.prefetchHints()
     // v1.37 : Sora attend qu'il ait fini de chercher ses mots. Après 7 s sans rien dire, les idées de début
     // de phrase apparaissent ; Sora ne relance (plus simplement) qu'après 40 s, et seulement en mode Libre.
     const wait = (ms: number, then: () => void) => {
@@ -375,7 +412,7 @@ export class KaiwaSession {
         then()
       }, ms)
     }
-    wait(7000, () => {
+    wait(4000, () => {
       this.set({ stuck: true })
       // v1.38 : aide à voix haute → Sora lui souffle en français ce qu'il pourrait dire
       if (this.o.voiceHelp && !this.helped) {
@@ -416,7 +453,7 @@ export class KaiwaSession {
     if (this.speechSeen >= 2 && this.quiet >= 22) void this.finishListening(false)
     else if (this.speechSeen < 2) {
       this.waitQuiet++
-      if (this.waitQuiet === 70) { this.set({ stuck: true }); if (this.o.voiceHelp) void this.voiceHint() }
+      if (this.waitQuiet === 40) { this.set({ stuck: true }); if (this.o.voiceHelp) void this.voiceHint() }
       if (this.waitQuiet >= 450) void this.finishListening(true)
     }
     if (this.rec.length >= 400) void this.finishListening(false) // 40 s au plus
@@ -429,6 +466,7 @@ export class KaiwaSession {
     this.waitQuiet = 0
     this.recOn = !this.o.ptt
     this.set({ status: 'listening', hearing: this.recOn })
+    if (!this.s.explaining) this.prefetchHints()
     // mode Appuyer : il réfléchit tranquillement, les idées viennent au bout de 7 s
     if (this.o.ptt) {
       this.clearSilence()
@@ -436,7 +474,7 @@ export class KaiwaSession {
         if (this.s.status !== 'listening' || this.s.hearing) return
         this.set({ stuck: true })
         if (this.o.voiceHelp) void this.voiceHint()
-      }, 7000)
+      }, 4000)
     }
   }
 
@@ -581,12 +619,13 @@ export class KaiwaSession {
     const seq = this.hintSeq
     this.set({ hintsState: 'loading', stuck: true })
     try {
-      const lines = this.s.lines.filter((l) => l.text.trim()).slice(-8).map((l) => ({ role: l.who === 'sora' ? 'model' : 'user', text: l.text }))
-      const r = await call<{ hints?: Hint[] }>('hints', { lines, level: this.s.level, known })
+      if (known) this.known = known
+      if (this.prefetch?.seq !== seq) this.prefetchHints()
+      const hs = await this.prefetch!.p
       if (seq !== this.hintSeq) return // la conversation a avancé entre-temps
-      const hs = (r.hints ?? []).filter((h) => h.start && h.full).slice(0, 3)
       this.set({ hints: hs, hintsState: undefined, allHints: [...(this.s.allHints ?? []), ...hs] })
     } catch {
+      this.prefetch = null
       if (seq === this.hintSeq) this.set({ hintsState: 'error' })
     }
   }
@@ -651,20 +690,72 @@ export class KaiwaSession {
     }
   }
 
-  /** Le correcteur écoute sa dernière phrase (Direct). Phrase fausse → Sora s'arrête et explique en français. */
-  private async runCheck(chunks: ArrayBuffer[], heard: string) {
-    if (this.s.explaining || this.turnActed || /[a-zàâçéèêîôûù]{4,}/i.test(heard) && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(heard)) return
+  /** v1.44.2 : le correcteur écoute sa dernière phrase (Direct) dès qu'il se tait. */
+  private startCheck() {
+    const p = { seq: ++this.checkSeq, done: false, result: null as CheckResult | null }
+    this.pending = p
+    void this.check(this.turnAudio.slice(), this.meTurnText.trim()).then((c) => {
+      p.done = true
+      p.result = c
+      if (this.pending === p) this.onCheck(p.result)
+    })
+  }
+
+  private async check(chunks: ArrayBuffer[], heard: string): Promise<CheckResult | null> {
+    if (this.s.explaining || this.turnActed || (/[a-zàâçéèêîôûù]{4,}/i.test(heard) && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(heard))) return null
+    if (chunks.length < 5 && !heard) return null
     const sora = [...this.s.lines].reverse().find((l) => l.who === 'sora' && l.done)?.text ?? ''
-    let c: CheckResult | null = null
     try {
-      c = await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level })
-    } catch { return }
-    if (this.closed || this.s.explaining || this.turnActed) return
+      return await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level })
+    } catch { return null }
+  }
+
+  /** Verdict : phrase fausse → Sora s'arrête tout de suite et explique en français ; sinon sa réponse part. */
+  private onCheck(c: CheckResult | null) {
+    if (this.closed) return
     this.noteCheck(c)
-    if (needsPause(c)) {
+    if (needsPause(c) && !this.s.explaining && !this.turnActed) {
       this.turnActed = true
+      clearTimeout(this.gateTimer)
+      this.gated = null
+      if (this.modelStarted) {
+        // la réponse en cours de Sora est jetée jusqu'à ce que Gemini la coupe
+        this.dropOld = true
+        clearTimeout(this.dropTimer)
+        this.dropTimer = setTimeout(() => { this.dropOld = false }, 3000)
+      }
       this.enterExplain(c, false)
-    }
+    } else this.releaseGate()
+  }
+
+  private releaseGate() {
+    clearTimeout(this.gateTimer)
+    const g = this.gated
+    this.gated = null
+    if (!g?.length) return
+    for (const x of g) this.player.push(x.buf, x.rate)
+    this.set({ status: 'speaking' })
+    this.clearSilence()
+  }
+
+  /** Fin (ou coupure) d'une réponse de Sora. */
+  private endModelTurn() {
+    this.modelStarted = false
+    this.gated = null
+    clearTimeout(this.gateTimer)
+    if (this.dropOld) { this.dropOld = false; clearTimeout(this.dropTimer) }
+  }
+
+  /** v1.44.2 : les idées « que dire » sont préparées dès que Sora a parlé, pour s'afficher tout de suite. */
+  private prefetchHints() {
+    const known = this.known
+    const seq = this.hintSeq
+    if (this.prefetch?.seq === seq || this.closed) return
+    const lines = this.s.lines.filter((l) => l.text.trim()).slice(-8).map((l) => ({ role: l.who === 'sora' ? 'model' : 'user', text: l.text }))
+    if (!lines.length) return
+    const p = call<{ hints?: Hint[] }>('hints', { lines, level: this.s.level, known }).then((r) => (r.hints ?? []).filter((h) => h.start && h.full).slice(0, 3))
+    p.catch(() => {})
+    this.prefetch = { seq, p }
   }
 
   /** La correction va dans le bilan (et s'affiche à l'écran), sans doublon avec ce que Sora a noté. */
