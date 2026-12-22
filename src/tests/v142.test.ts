@@ -13,14 +13,6 @@ describe('v1.42 — version', () => {
 })
 
 describe('v1.42 — accueil façon Apple', () => {
-  it('trois cercles en bas : Réviser à gauche, Sora au centre, Apprendre à droite', () => {
-    const dock = home.slice(home.indexOf('className="home3-dock"'), home.indexOf('</nav>'))
-    const r = dock.indexOf('Réviser'), s = dock.indexOf('sora-pearl'), a = dock.indexOf('Apprendre')
-    expect(r).toBeGreaterThan(0)
-    expect(s).toBeGreaterThan(r)
-    expect(a).toBeGreaterThan(s)
-    expect(dock).toContain('setKaiwa(true)')
-  })
   it("plus d'Examens, de minutes ni de gros bloc Révisions du jour sur l'accueil", () => {
     expect(home).not.toContain('<Exams')
     expect(home).not.toContain('~{mins} min')

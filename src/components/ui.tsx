@@ -10,6 +10,13 @@ export const Icon = {
       <path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
     </svg>
   ),
+  /** v1.45 : onglet Révision — un livre ouvert, très simple (deux pages, le dos en creux) */
+  book: (a?: boolean) => (
+    <svg viewBox="0 0 24 24" {...S} fill={a ? 'currentColor' : 'none'}>
+      <path d="M11 6.4C9.3 5.2 7 4.7 3.8 5v13.2c3.1-.2 5.3.2 7.2 1.4z" />
+      <path d="M13 6.4c1.7-1.2 4-1.7 7.2-1.4v13.2c-3.1-.2-5.3.2-7.2 1.4z" />
+    </svg>
+  ),
   cards: (a?: boolean) => (
     <svg viewBox="0 0 24 24" {...S}>
       <rect x="4" y="5" width="16" height="14" rx="3" fill={a ? 'currentColor' : 'none'} />
