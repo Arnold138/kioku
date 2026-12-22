@@ -1,9 +1,9 @@
-import { exoRank } from './exercise'
+import { exoRank, inSituation, SITUATIONS, type Situation } from './exercise'
 import { blocksFor } from './blocks'
 import { isOptIn, PRIO, type Item } from './deck'
 import type { AppState } from './state'
 import { dayTotal } from './state'
-import { dayKey, dayNumber, isDue, type CardState } from './scheduler'
+import { dayKey, dayNumber, isDue, isKnown, type CardState } from './scheduler'
 import { inTheme } from './themes'
 import { isNaturalId, naturalSentences } from './natural'
 import { clozeFor } from './cloze'
@@ -31,6 +31,8 @@ export interface Filter {
   kind?: StudyKind
   /** v1.34 : mode Exercice (phrases seulement) : trous, blocs à remettre dans l'ordre, ou écrire */
   exo?: ExoKind
+  /** v1.44 : mode Exercice, la situation choisie (hôtel, gare…) ; absent = tout le voyage */
+  sit?: Situation
 }
 export type StudyKind = 'words' | 'sentences'
 export type ExoKind = 'gap' | 'order' | 'write'
@@ -485,9 +487,10 @@ const EXO_YOUNG = 3 // autant de phrases découvertes ces derniers jours, pour q
  * 1. les phrases dues, 2. celles découvertes ces derniers jours (elles reviennent d'un tour à l'autre),
  * 3. quelques nouvelles, 4. pour compléter, toutes les autres déjà vues, la plus anciennement vue d'abord.
  * Dans chaque groupe, le voyage passe avant la conversation, puis le reste.
+ * `sit` : seulement les phrases de cette situation (v1.44).
  * `avoid` : les phrases du tour précédent, pour ne pas les revoir juste après.
  */
-export function exerciseRound(state: AppState, items: Item[], now: number, exo: ExoKind = 'gap', avoid: string[] = []): string[] {
+export function exerciseRound(state: AppState, items: Item[], now: number, exo: ExoKind = 'gap', avoid: string[] = [], sit: Situation = 'all'): string[] {
   const today = dayNumber(now)
   const skip = new Set(avoid)
   const due: Array<[number, number, string]> = []
@@ -495,7 +498,7 @@ export function exerciseRound(state: AppState, items: Item[], now: number, exo: 
   const seen: Array<[number, number, string]> = []
   const freshItems: Item[] = []
   for (const it of items) {
-    if (it.kind !== 'sentence' || isOptIn(it.deck)) continue
+    if (it.kind !== 'sentence' || isOptIn(it.deck) || !inSituation(it, sit)) continue
     const key = `${it.id}:r`
     if (skip.has(key)) continue
     // un seul bloc : rien à remettre dans l'ordre
@@ -527,4 +530,13 @@ export function exerciseRound(state: AppState, items: Item[], now: number, exo: 
   const out: string[] = []
   while (known.length || news.length) out.push(...known.splice(0, 2), ...news.splice(0, 1))
   return out
+}
+
+/** v1.44 — Pour chaque situation : combien de phrases en tout, et combien sont déjà retenues. */
+export function situationCounts(state: AppState, items: Item[]): Record<Situation, { known: number; total: number }> {
+  const sentences = items.filter((it) => it.kind === 'sentence' && !isOptIn(it.deck))
+  return Object.fromEntries(SITUATIONS.map(({ id }) => {
+    const mine = sentences.filter((it) => inSituation(it, id))
+    return [id, { total: mine.length, known: mine.filter((it) => { const c = state.cards[`${it.id}:r`]; return !!c && isKnown(c) }).length }]
+  })) as Record<Situation, { known: number; total: number }>
 }

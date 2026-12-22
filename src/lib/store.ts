@@ -41,7 +41,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.43.0'
+export const APP_VERSION = '1.44.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -87,6 +87,7 @@ const LS_BACKUP41 = 'kioku:backup:avant-v1.41'
 const LS_BACKUP411 = 'kioku:backup:avant-v1.41.1'
 const LS_BACKUP42 = 'kioku:backup:avant-v1.42'
 const LS_BACKUP43 = 'kioku:backup:avant-v1.43'
+const LS_BACKUP44 = 'kioku:backup:avant-v1.44'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -209,9 +210,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP42)) safeSet(LS_BACKUP42, raw)
   // copie avant la v1.43 (500 phrases de voyage, exercices en boucle)
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP43)) safeSet(LS_BACKUP43, raw)
+  // copie avant la v1.44 (nouvel écran de lancement)
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP44)) safeSet(LS_BACKUP44, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)
@@ -647,7 +650,7 @@ export const useStore = create<Store>((set, get) => {
         queue = buildPractice(state, items, f, extra)
       } else if (f.exo) {
         // v1.43 : mode Exercice, un premier tour ; les suivants sont choisis au fur et à mesure (continueRound)
-        queue = exerciseRound(state, items, now, f.exo)
+        queue = exerciseRound(state, items, now, f.exo, [], f.sit)
       } else {
         const q = buildQueue(state, items, f, now, extra)
         // phrases d'échauffement : en tête de séance, retirées du reste de la file pour ne pas les voir deux fois
@@ -707,7 +710,7 @@ export const useStore = create<Store>((set, get) => {
       if (!s || !s.pause) return
       const now = Date.now()
       // v1.43 : tour suivant du mode Exercice (la barre repart de zéro à chaque tour)
-      const next = s.loop ? exerciseRound(get().state, get().items, now, s.filter.exo, s.loop) : null
+      const next = s.loop ? exerciseRound(get().state, get().items, now, s.filter.exo, s.loop, s.filter.sit) : null
       const left = Math.max(1, s.rounds - s.round)
       const size = Math.ceil(s.later.length / left)
       const ns: Session = {

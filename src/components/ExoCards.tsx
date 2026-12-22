@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import type { Item } from '../lib/deck'
 import { canSpeak, speak } from '../lib/tts'
@@ -45,55 +45,63 @@ export function OrderCard({ it, sb, seed, onDone, noRo }: { it: Item; sb: Senten
     }
     return shuffle([...real, ...traps], seed + 7)
   }, [sb, seed])
-  const [placed, setPlaced] = useState<string[]>([])
-  const [bad, setBad] = useState<string[]>([])
-  const [errs, setErrs] = useState(0)
-  const [shake, setShake] = useState<string | null>(null)
-  const done = placed.length === sb.blocks.length
+  // v1.44 : on pose les blocs librement et on peut en enlever ; la phrase est vérifiée quand elle est complète
+  const [slots, setSlots] = useState<Array<string | null>>(() => sb.blocks.map(() => null))
+  const [checked, setChecked] = useState<'ok' | 'no' | null>(null)
+  const [tries, setTries] = useState(0)
+  const timer = useRef(0)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const chipOf = (k: string) => chips.find((c) => c.key === k)!
+  const right = (k: string, i: number) => clean(chipOf(k).b.jp) === clean(sb.blocks[i].jp)
 
-  const pick = (c: Chip) => {
-    if (done || placed.includes(c.key) || bad.includes(c.key)) return
-    const want = sb.blocks[placed.length]
-    if (c.ok && clean(c.b.jp) === clean(want.jp)) {
-      const n = [...placed, c.key]
-      setPlaced(n)
-      if (n.length === sb.blocks.length) {
-        say(it.kana || it.jp)
-        window.setTimeout(() => onDone({ rating: gapRating(errs), note: errs ? `Blocs : ${errs} erreur${errs > 1 ? 's' : ''}` : 'Blocs sans erreur ✓' }), 650)
-      }
+  const place = (c: Chip) => {
+    if (checked || slots.includes(c.key)) return
+    const n = [...slots]
+    n[n.indexOf(null)] = c.key
+    setSlots(n)
+    if (n.includes(null)) return
+    if (n.every((k, i) => right(k!, i))) {
+      setChecked('ok')
+      say(it.kana || it.jp)
+      timer.current = window.setTimeout(() => onDone({ rating: gapRating(tries), note: tries ? `Juste au ${tries + 1}e essai` : 'Juste' }), 700)
     } else {
-      setErrs((e) => e + 1)
-      if (!c.ok) setBad((b) => [...b, c.key])
-      setShake(c.key)
-      window.setTimeout(() => setShake(null), 420)
+      // les blocs mal placés deviennent rouges puis retournent en bas ; les bons restent
+      setChecked('no')
+      setTries((t) => t + 1)
+      timer.current = window.setTimeout(() => {
+        setSlots(n.map((k, i) => (right(k!, i) ? k : null)))
+        setChecked(null)
+      }, 1100)
     }
   }
+  const remove = (i: number) => {
+    if (!checked) setSlots((s) => s.map((k, j) => (j === i ? null : k)))
+  }
+  const next = slots.indexOf(null)
+  // on montre les blocs posés, les trous entre eux et la prochaine place
+  const shown = slots.slice(0, Math.max(next, slots.reduce((m, k, i) => (k ? i : m), -1)) + 1)
 
   return (
-    <div className="face front blk-face gap-face exo-face" onClick={(e) => e.stopPropagation()}>
-      <div className="blk-body">
-        <div className="exo-tag">Remets les blocs dans l'ordre</div>
-        <div className="meaning long">{it.fr}</div>
-        <div className={'blk-line exo-line' + (done ? ' gap-ok' : '')}>
-          {placed.length === 0 && <span className="blk-slot next" aria-label="premier bloc">？</span>}
-          {placed.map((k) => {
-            const c = chips.find((x) => x.key === k)!
-            return <span key={k} className="blk in gap-fill"><span className="jp">{clean(c.b.jp)}</span><Ro kana={c.b.sp ?? c.b.kana} off={noRo} /></span>
-          })}
-          {placed.length > 0 && !done && <span className="blk-slot next" aria-label="bloc suivant">？</span>}
-        </div>
-        <div className="blk-pool">
-          {chips.map((c) => (
-            <motion.div key={c.key} animate={shake === c.key ? { x: [0, -8, 8, -5, 5, 0] } : { x: 0 }} transition={{ duration: 0.35 }}>
-              <button type="button" className={'blk choice' + (placed.includes(c.key) ? ' used' : '') + (bad.includes(c.key) ? ' bad' : '')} disabled={done || placed.includes(c.key) || bad.includes(c.key)} onClick={() => pick(c)}>
-                <span className="jp">{clean(c.b.jp)}</span>
-                <Ro kana={c.b.sp ?? c.b.kana} off={noRo} />
-              </button>
-            </motion.div>
-          ))}
-        </div>
-        {!done && <button type="button" className="known-btn" onClick={() => onDone({ rating: gapRating(errs, true), note: 'Pas trouvée cette fois' })}>Je ne sais pas — voir la réponse</button>}
+    <div className="face front exo-order" onClick={(e) => e.stopPropagation()}>
+      <div className="exo-slots" aria-live="polite">
+        {shown.map((k, i) => {
+          if (!k) return <span key={i} className={'exo-hole' + (i === next ? ' next' : '')} aria-label="place libre" />
+          const c = chipOf(k)
+          return (
+            <button key={k} type="button" className={'exo-blk' + (checked ? (right(k, i) ? ' ok' : ' no') : '')} onClick={() => remove(i)} aria-label={`Enlever ${clean(c.b.jp)}`}>
+              <span className="jp">{clean(c.b.jp)}</span><Ro kana={c.b.sp ?? c.b.kana} off={noRo} />
+            </button>
+          )
+        })}
       </div>
+      <div className="exo-pool">
+        {chips.filter((c) => !slots.includes(c.key)).map((c) => (
+          <button key={c.key} type="button" className="exo-blk" onClick={() => place(c)}>
+            <span className="jp">{clean(c.b.jp)}</span><Ro kana={c.b.sp ?? c.b.kana} off={noRo} />
+          </button>
+        ))}
+      </div>
+      <button type="button" className="exo-quiet" disabled={!!checked} onClick={() => onDone({ rating: gapRating(tries, true), note: 'À revoir' })}>Voir la réponse</button>
     </div>
   )
 }
@@ -134,8 +142,6 @@ export function WriteCard({ it, onDone }: { it: Item; onDone: (r: GapResult) => 
   return (
     <div className="face front blk-face exo-face" onClick={(e) => e.stopPropagation()}>
       <div className="blk-body">
-        <div className="exo-tag">Écris la phrase en japonais</div>
-        <div className="meaning long">{it.fr}</div>
         {hint && <div className="exo-hint">Ça commence par <b className="jp">{firstBlock}</b></div>}
         <motion.div animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : { x: 0 }} transition={{ duration: 0.35 }}>
           <textarea
@@ -157,7 +163,7 @@ export function WriteCard({ it, onDone }: { it: Item; onDone: (r: GapResult) => 
           {!hint && tries === 0 && <button type="button" className="known-btn" onClick={() => setHint(true)}>Indice</button>}
           <button type="button" className="exo-check" disabled={!text.trim()} onClick={check}>Vérifier</button>
         </div>
-        <button type="button" className="known-btn" onClick={() => onDone({ rating: 1, note: 'Pas trouvée cette fois' })}>Je ne sais pas — voir la réponse</button>
+        <button type="button" className="known-btn" onClick={() => onDone({ rating: 1, note: 'Pas trouvée cette fois' })}>Voir la réponse</button>
       </div>
     </div>
   )

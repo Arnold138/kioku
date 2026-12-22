@@ -10,7 +10,6 @@ import { canon } from './typing'
  */
 export type ExoKind = 'gap' | 'order' | 'write'
 
-export const EXO_LABEL: Record<ExoKind, string> = { gap: 'Trous', order: 'Blocs', write: 'Écrire' }
 /** Points en plus : remettre les blocs dans l'ordre rapporte plus que les trous, écrire la phrase encore plus. */
 export const EXO_XP: Record<ExoKind, number> = { gap: 1, order: 1.5, write: 2 }
 
@@ -22,6 +21,26 @@ const TALK = ['Rencontre', 'Salutations', 'Présentation', 'Rendez-vous', 'Oral'
 export function exoRank(it: Pick<Item, 'note'>): number {
   const t = it.note ?? ''
   return TRAVEL.includes(t) ? 0 : TALK.includes(t) ? 1 : 2
+}
+
+/** v1.44 — Les situations au choix du mode Exercice. `all` = tout le voyage, mélangé. */
+export type Situation = 'all' | 'hotel' | 'resto' | 'gare' | 'chemin' | 'achats' | 'visites' | 'sante' | 'gens' | 'reste'
+export const SITUATIONS: Array<{ id: Situation; label: string; themes: string[] }> = [
+  { id: 'all', label: 'Tout le voyage', themes: [...TRAVEL, ...TALK] },
+  { id: 'hotel', label: 'Hôtel', themes: ['Hôtel'] },
+  { id: 'resto', label: 'Restaurant', themes: ['Commander', 'Nourriture'] },
+  { id: 'gare', label: 'Gare et transports', themes: ['Gare', 'Transports', 'Aéroport'] },
+  { id: 'chemin', label: 'Demander', themes: ['Demander'] },
+  { id: 'achats', label: 'Courses et achats', themes: ['Courses', 'Achats'] },
+  { id: 'visites', label: 'Visites et onsen', themes: ['Visites', 'Onsen'] },
+  { id: 'sante', label: 'Santé et problèmes', themes: ['Santé', 'Problèmes'] },
+  { id: 'gens', label: 'Rencontres', themes: TALK },
+  { id: 'reste', label: 'Vie de tous les jours', themes: [] },
+]
+/** La phrase fait-elle partie de cette situation ? « Vie de tous les jours » prend tout ce qui n'est pas du voyage. */
+export function inSituation(it: Pick<Item, 'note'>, sit: Situation = 'all'): boolean {
+  if (sit === 'reste') return exoRank(it) === 2
+  return SITUATIONS.find((s) => s.id === sit)!.themes.includes(it.note ?? '')
 }
 
 // ───────── Écrire la phrase ─────────

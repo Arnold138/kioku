@@ -3,7 +3,7 @@ import { dayNumber, newCard } from '../lib/scheduler'
 import { DEFAULT_SETTINGS, emptyState, mergeStates, sanitize, type AppState } from '../lib/state'
 import { baseItems } from '../lib/deck'
 import { ALL, buildQueue, countDue, passes } from '../lib/queue'
-import { estMins, lastMode } from '../components/ModeSheet'
+import { estMins } from '../components/ModeSheet'
 import { APP_VERSION } from '../lib/store'
 import pkg from '../../package.json'
 
@@ -91,11 +91,6 @@ describe('v1.29 — compatibilité', () => {
     expect(Object.keys(back.cards).length).toBe(Object.keys(st.cards).length)
     const merged = mergeStates(back, st)
     expect(merged.cards).toEqual(back.cards)
-  })
-
-  it('le mode préféré (Normal / En boucle) est toujours retenu', () => {
-    store['kioku:mode'] = 'loop'
-    expect(lastMode()).toBe('loop')
   })
 
   it('version au moins 1.29', () => {

@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.44 — Lancer une séance, en plus simple
+
+- **Réviser : trois lignes** au lieu des quatre tuiles : **Mes révisions** (Tout, Mots ou Phrases), **Construire des phrases**, **Écouter**. Un toucher et ça démarre. Sora garde sa boule sur l'accueil.
+- **« 2 minutes »** (ou **« +10 révisions »** quand tout est fait) est en haut à droite de cette fiche.
+- **Construire des phrases : tu choisis la situation** : tout le voyage, hôtel, restaurant, gare et transports, demander, courses et achats, visites et onsen, santé et problèmes, rencontres, vie de tous les jours. Avec le nombre de phrases déjà retenues. Tes derniers choix restent sélectionnés.
+- **Nouvel écran d'exercice** : la phrase française en haut, **les blocs en bas, sous le pouce**. Tu poses les blocs librement, tu touches un bloc posé pour l'enlever, et la phrase est vérifiée quand elle est complète. Les blocs mal placés deviennent rouges et redescendent.
+- **Un seul bouton « Suivant »** après la réponse : dans les exercices, c'est l'app qui note. Du premier coup = Bien, au 2ᵉ essai = Hésitant, plus = Difficile, réponse regardée = Oublié. Les révisions normales gardent leurs cinq notes.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`), rien de nouveau dans la sauvegarde. Copie `kioku:backup:avant-v1.44` à la première ouverture.
+
 ## Nouveautés de la version 1.43 — 521 phrases de voyage, en boucle
 
 - **521 nouvelles phrases de voyage**, découpées en blocs, avec leur traduction et une petite explication : **aéroport, hôtel, gare, bus et taxi, demander son chemin, restaurant, konbini, achats, visites, onsen, santé, problèmes, rencontres**. Certaines sont des phrases qu'**on te dira** (à la caisse, à l'hôtel, dans le train).

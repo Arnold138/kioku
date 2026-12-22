@@ -13,7 +13,7 @@ import { RoundMemory } from './RoundMemory'
 import { contextFor } from '../lib/context'
 import { blocksFor, useBlocksReady } from '../lib/blocks'
 import { GapCard, type GapResult as BlockResult } from './GapCard'
-import { OrderCard, WriteCard } from './ExoCards'
+import { ExoScreen } from './ExoScreen'
 import { TapSentence } from './TapSentence'
 import { ALL } from '../lib/queue'
 import { LEECH_AT } from '../lib/insights'
@@ -340,16 +340,19 @@ export function Study() {
   const lapses = misses(card ?? undefined)
   // v1.17 : phrase en blocs (nouvelle : 4 étapes ; révision : Reconstruis ou De mémoire)
   const blocksReady = useBlocksReady()
+  const exo = s?.filter.exo
   const sb = useMemo(
-    () => (blocksReady && item && item.kind === 'sentence' && parsed?.dir === 'r' && (state.settings.sentenceBlocks ?? true) ? blocksFor(item.id) : null),
-    [blocksReady, item, parsed?.dir, state.settings.sentenceBlocks],
+    () => (blocksReady && item && item.kind === 'sentence' && parsed?.dir === 'r' && (exo || (state.settings.sentenceBlocks ?? true)) ? blocksFor(item.id) : null),
+    [blocksReady, item, parsed?.dir, state.settings.sentenceBlocks, exo],
   )
   const [blockRes, setBlockRes] = useState<BlockResult | null>(null)
+  // v1.44 : en mode Exercice, c'est l'app qui note (sans réponse trouvée : Oublié)
+  const exoRating = useRef<Rating>(1)
+  exoRating.current = blockRes?.rating ?? 1
   const blockOn = useRef(false)
   blockOn.current = !!sb
   // v1.21 : 1 phrase sur 3 (déjà vue) se dit de mémoire au lieu des trous
   // v1.34 : en mode Exercice, pas de carte « Dis-la de mémoire » (c'est l'exercice choisi qui compte)
-  const exo = s?.filter.exo
   const sayOn = !exo && !!sb && !!item && isSayCard(item.id, state.cards[cardKey ?? '']?.r ?? 0)
   const sayRef = useRef(false)
   sayRef.current = sayOn
@@ -432,7 +435,8 @@ export function Study() {
       }
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault()
-        if (!st.revealed && (!blockOn.current || sayRef.current)) reveal()
+        if (st.filter.exo && st.revealed) rate(exoRating.current)
+        else if (!st.revealed && (!blockOn.current || sayRef.current)) reveal()
       } else if (st.revealed && '12345'.includes(e.key) && e.key.length === 1) rate(Number(e.key) as Rating)
       else if (e.key.toLowerCase() === 'z') undo()
       else if (e.key === 'Escape') endSession()
@@ -582,12 +586,24 @@ export function Study() {
     )
   }
 
+  // v1.44 — mode Exercice : son propre écran, et un seul bouton « Suivant » après la réponse
+  if (exo && (sb || !blocksReady))
+    return (
+      <ExoScreen
+        it={item} sb={sb} exo={exo} cardKey={cardKey!} seed={(state.cards[cardKey!]?.r ?? 0) + hashId(item.id)}
+        noRo={noRo} pct={pct} round={s.round} result={s.revealed ? blockRes ?? { rating: 1, note: 'À revoir' } : null}
+        onAnswer={(r) => { setBlockRes(r); reveal() }}
+        onNext={() => rate(exoRating.current)}
+        onClose={endSession}
+      />
+    )
+
   const isNew = card!.s === 'new'
   const shiny = shinyBefore(state.ach, cardKey!, dayKey(today), isNew)
   const stageLabel = s.practice ? 'Entraînement' : isNew ? 'Nouvelle' : card!.s === 'review' ? 'Révision' : 'En cours'
   const posName = item.kind === 'word' ? POS_LABEL[item.pos] ?? item.pos : 'Phrase'
   const eyebrow = sayOn ? 'Dis-la de mémoire'
-    : sb ? (s.revealed ? `Phrase · ${item.lvl}` : exo === 'order' ? 'Exercice · Blocs' : exo === 'write' ? 'Exercice · Écrire' : exo ? 'Exercice · Trous' : 'Phrase à trous')
+    : sb ? (s.revealed ? `Phrase · ${item.lvl}` : 'Phrase à trous')
     : s.revealed ? `${posName} · ${item.lvl}`
     : parsed!.dir === 'p' ? `Dis-le en japonais${item.kind === 'word' ? ' · ' + posName : ''}`
     : `${item.kind === 'sentence' ? 'Phrase' : 'Mot'} · ${stageLabel}`
@@ -608,7 +624,6 @@ export function Study() {
       </div>
       <div className="study-meta">
         {s.warm.includes(cardKey!) && <span className="chip accent">📝 Échauffement</span>}
-        {s.loop && <span className="chip accent tnum">Tour {s.round}</span>}
         {s.rounds > 1 && <span className="chip accent tnum">Manche {s.round}/{s.rounds}</span>}
         {lapses > 0 && <span className={'chip tnum ' + (lapses >= 3 ? 'warn' : 'miss-chip')}>🔥 raté {lapses} fois</span>}
         <ComboBadge combo={s.combo ?? 0} extra={cardComboBonus((s.combo ?? 0) + 1) ? `+${cardComboBonus((s.combo ?? 0) + 1)} XP` : undefined} />
@@ -662,8 +677,6 @@ export function Study() {
             ) : sb ? (
               <>
                 {s.revealed ? <div className="face front" />
-                  : exo === 'order' ? <OrderCard key={cardKey} it={item} sb={sb} noRo={noRo} seed={(state.cards[cardKey!]?.r ?? 0) + hashId(item.id)} onDone={(r) => { setBlockRes(r); reveal() }} />
-                  : exo === 'write' ? <WriteCard key={cardKey} it={item} onDone={(r) => { setBlockRes(r); reveal() }} />
                   : <GapCard key={cardKey} it={item} sb={sb} noRo={noRo} seed={(state.cards[cardKey!]?.r ?? 0) + hashId(item.id)} onDone={(r) => { setBlockRes(r); reveal() }} />}
                 <Back it={item} dir="r" typed={null} tr={null} banner={blockRes} noRo={noRo} extras={<Extras it={item} cardKey={`${item.id}:r`} ctx={ctx} lapses={lapses} />} />
               </>

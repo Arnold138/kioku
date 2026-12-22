@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { preloadKaiwa } from './KaiwaLazy'
 import { useStore } from '../lib/store'
-import { countDue, ALL, exerciseRound, type ExoKind, type StudyKind, type Filter } from '../lib/queue'
+import { countDue, ALL, situationCounts, type Filter } from '../lib/queue'
 import { computeProgress, dayTotal, levelFromXp, levelTitle, streaks, totalXp } from '../lib/state'
 import { dayKey, dayNumber } from '../lib/scheduler'
 import { buildingsFor, cityStatuses, currentCity, skyFor, type Sky } from '../lib/village'
@@ -9,7 +9,7 @@ import { VillageScene } from './VillageScene'
 import { earnedDecorations } from '../lib/festivals'
 import { VillageSheet } from './Village'
 import { RoomScene } from './RoomScene'
-import { ModeSheet, type StudyMode } from './ModeSheet'
+import { ModeSheet, type Launch } from './ModeSheet'
 import { roomBase, roomBooks, roomPoints } from '../lib/room'
 
 const REVIEW: Filter = { ...ALL, scope: 'review' }
@@ -53,7 +53,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const due = useMemo(() => countDue(state, items, REVIEW, now), [state, items]) // eslint-disable-line
   const fresh = useMemo(() => countDue(state, items, NEW, now).fresh, [state, items]) // eslint-disable-line
   // Comptes du choix du mode : calculés seulement quand on l'ouvre (démarrage plus rapide)
-  const exoCount = useMemo(() => (modeOpen ? exerciseRound(state, items, now).length : 0), [state, items, modeOpen]) // eslint-disable-line
+  const situations = useMemo(() => (modeOpen ? situationCounts(state, items) : null), [state, items, modeOpen])
   const dueBy = useMemo(() => (modeOpen ? { words: countDue(state, items, { ...REVIEW, kind: 'words' }, now).total, sentences: countDue(state, items, { ...REVIEW, kind: 'sentences' }, now).total } : { words: 0, sentences: 0 }), [state, items, modeOpen]) // eslint-disable-line
   const village = useMemo(() => {
     if (roomMode) return null
@@ -117,18 +117,18 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
         </button>
       </nav>
 
-      {modeOpen && (
+      {modeOpen && situations && (
         <ModeSheet
-          counts={{ all: due.total, ...dueBy, exo: exoCount }}
+          counts={{ all: due.total, ...dueBy }}
+          situations={situations}
           onClose={() => setModeOpen(false)}
           onQuick={() => { setModeOpen(false); startSession({ ...REVIEW, cap: QUICK }, 0) }}
           onMore={due.deferred > 0 ? () => { setModeOpen(false); startSession({ ...REVIEW, moreReviews: 10 }, 0) } : undefined}
-          onPick={(m: StudyMode, kind?: StudyKind, exo?: ExoKind) => {
+          onPick={(l: Launch) => {
             setModeOpen(false)
-            if (m === 'loop') setLoop(true)
-            else if (m === 'kaiwa') setKaiwa(true)
-            else if (m === 'exo') startSession({ ...ALL, kind: 'sentences', exo: exo ?? 'gap' }, 0)
-            else startSession(kind ? { ...REVIEW, kind } : REVIEW, 0, { warm })
+            if (l.mode === 'listen') setLoop(true)
+            else if (l.mode === 'exo') startSession({ ...ALL, kind: 'sentences', exo: l.exo, sit: l.sit }, 0)
+            else startSession(l.kind ? { ...REVIEW, kind: l.kind } : REVIEW, 0, { warm })
           }}
         />
       )}
