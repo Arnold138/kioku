@@ -10,6 +10,20 @@ import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, asksHarde
 
 /** v1.45.2 : la limite gratuite de Google (quota, 429) */
 export const QUOTA_RE = /quota|exhaust|rate.?limit|429|too many/i
+/** v1.45.4 : du silence (PCM 16 bits à zéro), pour garder le flux audio de Gemini Live continu quand le micro est coupé. */
+const silenceCache = new Map<number, string>()
+function silenceB64(bytes: number): string {
+  let s = silenceCache.get(bytes)
+  if (!s) { s = toBase64(new ArrayBuffer(bytes)); silenceCache.set(bytes, s) }
+  return s
+}
+function joinPcm(chunks: ArrayBuffer[]): ArrayBuffer {
+  const out = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0))
+  let at = 0
+  for (const c of chunks) { out.set(new Uint8Array(c), at); at += c.byteLength }
+  return out.buffer
+}
+
 export const DROPPED_MSG = "La conversation s'est coupée pendant que tu étais sorti de l'app. Touche « Reprendre » pour continuer."
 export const QUOTA_MSG = "Tu as atteint la limite gratuite de Google pour l'instant. Elle se recharge toute seule : réessaie un peu plus tard."
 
@@ -141,6 +155,10 @@ export class KaiwaSession {
   private pending: { seq: number; done: boolean; result: CheckResult | null } | null = null
   private lastVoice = 0
   private spoke = false
+  /** v1.45.4 : début de sa phrase, dernière réaction de Gemini, phrase déjà renvoyée une fois */
+  private speechAt = 0
+  private lastServer = 0
+  private resent = false
   private modelStarted = false
   private gated: Array<{ buf: ArrayBuffer; rate: number }> | null = null
   private gateTimer?: ReturnType<typeof setTimeout>
@@ -263,7 +281,13 @@ export class KaiwaSession {
   private async startLive() {
     // v1.40 : le micro s'ouvre pendant que le jeton arrive (gain de temps, et Safari l'accepte mieux près du tap)
     const micP = openMic((pcm, peak) => {
-      if (this.s.muted) { if (this.s.peak) this.set({ peak: 0 }); return }
+      if (this.s.muted) {
+        if (this.s.peak) this.set({ peak: 0 })
+        // v1.45.4 : micro coupé → on envoie du silence au lieu de rien. Gemini Live a besoin d'un flux audio
+        // continu : quand il s'arrête net, sa détection de parole reste bloquée et Sora ne l'entend plus après.
+        if (!this.o.ptt && this.ws && this.ws.readyState === WebSocket.OPEN && this.live) this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: silenceB64(pcm.byteLength), mimeType: 'audio/pcm;rate=16000' } } }))
+        return
+      }
       this.set({ peak })
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
       if (this.o.ptt && !this.streaming) return
@@ -274,10 +298,14 @@ export class KaiwaSession {
       if (this.s.status === 'listening' && !this.s.explaining && !this.turnActed) {
         const now = Date.now()
         if (peak > 0.06) {
+          if (!this.spoke) this.speechAt = now
           this.lastVoice = now
           this.spoke = true
           if (this.pending) this.pending = null // il reprend la parole : on revérifiera sa phrase entière
         } else if (this.spoke && !this.pending && now - this.lastVoice > 1000) this.startCheck()
+        // v1.45.4 : il a parlé, mais Gemini n'a rien entendu (ni transcription ni réponse) 4 s après → on lui
+        // renvoie sa phrase en entier, une seule fois, pour que Sora réponde quand même
+        if (this.spoke && !this.resent && this.lastServer < this.speechAt && this.lastVoice - this.speechAt > 600 && now - this.lastVoice > 4000) this.resendTurn()
       }
       this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }))
       if (!this.o.ptt && peak > 0.06) this.clearSilence()
@@ -323,6 +351,15 @@ export class KaiwaSession {
     this.sendText('(Début de la séance. Ouvre la scène en jouant ton rôle.)', true)
   }
 
+  /** v1.45.4 : Gemini n'a pas réagi à sa phrase → on la lui renvoie comme un tour complet. */
+  private resendTurn() {
+    this.resent = true
+    const chunks = this.turnAudio.slice()
+    if (chunks.length < 5 || !this.ws || this.ws.readyState !== WebSocket.OPEN) return
+    this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }))
+    this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/pcm;rate=16000', data: toBase64(joinPcm(chunks)) } }] }], turnComplete: true } }))
+  }
+
   private sendText(text: string, turnComplete: boolean) {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
     this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete } }))
@@ -331,6 +368,7 @@ export class KaiwaSession {
   private onLive(msg: Record<string, unknown>) {
     const sc = msg.serverContent as Record<string, unknown> | undefined
     if (sc) {
+      if (sc.inputTranscription || sc.modelTurn || sc.turnComplete || sc.interrupted) this.lastServer = Date.now()
       const parts = ((sc.modelTurn as { parts?: Array<{ inlineData?: { data: string; mimeType?: string } }> } | undefined)?.parts) ?? []
       for (const p of parts) {
         if (p.inlineData?.data) {
@@ -417,6 +455,7 @@ export class KaiwaSession {
     this.turnChecked = false
     this.turnActed = false
     this.spoke = false
+    this.resent = false
     this.modelStarted = false
     if (this.dropOld) { this.dropOld = false; clearTimeout(this.dropTimer) }
     if (!this.s.explaining) this.prefetchHints()
@@ -697,6 +736,14 @@ export class KaiwaSession {
   setMuted(muted: boolean) {
     this.set({ muted, peak: 0 })
     if (muted) this.clearSilence()
+    // v1.45.4 : en rouvrant le micro, on repart d'une réplique propre (rien d'à moitié entendu avant la coupure)
+    else if (this.o.mode === 'fluide' && this.s.status === 'listening') {
+      this.turnAudio = []
+      this.spoke = false
+      this.pending = null
+      this.resent = false
+      void this.wake()
+    }
   }
 
   // ───────── v1.44.1 : correcteur et mode explication ─────────

@@ -4,6 +4,13 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.45.4 — Le micro rouvert marche à nouveau
+
+- **Couper puis rouvrir le micro** pendant 会話 ne bloque plus Sora. Avant, quand le micro était coupé, l'app n'envoyait plus rien à Gemini et sa détection de parole restait bloquée : Sora ne t'entendait plus après. Maintenant, l'app envoie du **silence** pendant la coupure, et repart d'une réplique propre quand tu rouvres.
+- **Filet de sécurité** : si tu as parlé et que Gemini n'a rien entendu au bout de 4 secondes, l'app lui renvoie ta phrase une fois, pour que Sora réponde quand même.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.45.4` prise au premier lancement.
+
 ## Nouveautés de la version 1.45.3 — Sora t'écoute vraiment
 
 - **Le son revient tout seul** : si tu sors de l'app puis reviens pendant 会話, la voix de Sora et le micro repartent. Si la connexion a sauté pendant ton absence, un bouton **Reprendre** relance la conversation.
