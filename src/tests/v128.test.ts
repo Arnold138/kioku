@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LOOP, PENDING_LIST_MAX, buildLoop, canResume, loadLoopPrefs, loadPending, resumePoint, saveLoopPrefs, savePending } from '../lib/loop'
 import { SPEED_MAX, SPEED_MIN, clampSpeed, speedLabel, timeStretch } from '../lib/stretch'
 import { OLD_VOICE_CACHES, VOICE_CACHE, clipUrl } from '../lib/voicecache'
-import { lastMode } from '../components/ModeSheet'
 import { APP_VERSION } from '../lib/store'
 import { baseItems } from '../lib/deck'
 import { dayNumber } from '../lib/scheduler'
@@ -105,13 +104,6 @@ describe('v1.28 — nouvelle voix et mode voiture retiré', () => {
     expect(clipUrl('fr', 'abc')).toMatch(/\/fr\/abc\.m4a$/)
     expect(VOICE_CACHE.ja).not.toBe('kioku-voix-ja')
     expect(OLD_VOICE_CACHES).toContain('kioku-voix-ja')
-  })
-
-  it('un ancien choix « voiture » redevient « normal » ; « boucle » est gardé', () => {
-    store['kioku:mode'] = 'car'
-    expect(lastMode()).toBe('normal')
-    store['kioku:mode'] = 'loop'
-    expect(lastMode()).toBe('loop')
   })
 
   it('version au moins 1.28', () => {

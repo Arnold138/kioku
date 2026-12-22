@@ -17,7 +17,7 @@ const Ro0 = ({ kana }: { kana: string }) => <small className="gap-ro">({toRomaji
  * v1.19 — Phrase à trous par blocs : la traduction, la phrase avec 1 ou 2 blocs manquants, et des blocs à choisir.
  * Rapide : on touche les bons blocs, la carte se retourne toute seule.
  */
-export function GapCard({ it, sb, seed, onDone, noRo }: { it: Item; sb: SentenceBlocks; seed: number; onDone: (r: GapResult) => void; noRo?: boolean }) {
+export function GapCard({ it, sb, seed, onDone, noRo, bare }: { it: Item; sb: SentenceBlocks; seed: number; onDone: (r: GapResult) => void; noRo?: boolean; bare?: boolean }) {
   const Ro = noRo ? () => null : Ro0
   const pz = useMemo(() => gapPuzzle(sb, seed, blockPool(it.id)), [sb, seed, it.id])
   const [filled, setFilled] = useState(0)
@@ -50,7 +50,7 @@ export function GapCard({ it, sb, seed, onDone, noRo }: { it: Item; sb: Sentence
   return (
     <div className="face front blk-face gap-face" onClick={(e) => e.stopPropagation()}>
       <div className="blk-body">
-        <div className="meaning long">{it.fr}</div>
+        {!bare && <div className="meaning long">{it.fr}</div>}
         <div className={'blk-line' + (done ? ' gap-ok' : '')}>
           {sb.blocks.map((b, i) => {
             const g = pz.gaps.indexOf(i)
@@ -69,7 +69,7 @@ export function GapCard({ it, sb, seed, onDone, noRo }: { it: Item; sb: Sentence
             </motion.div>
           ))}
         </div>
-        {!done && <button type="button" className="known-btn" onClick={() => onDone({ rating: gapRating(errs, true), note: 'Pas trouvée cette fois' })}>Je ne sais pas — voir la réponse</button>}
+        {!done && <button type="button" className="known-btn" onClick={() => onDone({ rating: gapRating(errs, true), note: 'Pas trouvée cette fois' })}>Voir la réponse</button>}
       </div>
     </div>
   )

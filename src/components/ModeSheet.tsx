@@ -1,134 +1,139 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { unlockSpeech } from '../lib/tts'
+import { SITUATIONS, type Situation } from '../lib/exercise'
 import type { ExoKind, StudyKind } from '../lib/queue'
 
-// v1.28 : le mode voiture est retiré ; il reste Normal et Lecture en boucle.
-export type StudyMode = 'normal' | 'loop' | 'exo' | 'kaiwa'
-const LS_MODE = 'kioku:mode'
-/** Dernier mode choisi (un ancien « voiture » redevient « normal »). */
-export function lastMode(): StudyMode {
-  try {
-    const m = localStorage.getItem(LS_MODE)
-    return m === 'loop' || m === 'exo' || m === 'kaiwa' ? m : 'normal'
-  } catch {
-    return 'normal'
-  }
-}
+/** Ce qu'on lance : les révisions, l'écoute en boucle, ou un exercice sur une situation. */
+export type Launch =
+  | { mode: 'review'; kind?: StudyKind }
+  | { mode: 'listen' }
+  | { mode: 'exo'; exo: ExoKind; sit: Situation }
 
-// Icônes pleines, dans un carré arrondi de couleur (comme les réglages de l'iPhone)
-const BOOK = <><path d="M11 5.6C9.1 4.3 6.5 3.8 3.9 4.1c-.5.1-.9.5-.9 1v12.2c0 .6.5 1.1 1.1 1 2.5-.2 4.8.3 6.9 1.5z" /><path d="M13 5.6c1.9-1.3 4.5-1.8 7.1-1.5.5.1.9.5.9 1v12.2c0 .6-.5 1.1-1.1 1-2.5-.2-4.8.3-6.9 1.5z" /></>
-const CAR = <path fillRule="evenodd" d="M5.3 10.1 6.7 6.5C7.1 5.5 8 4.9 9.1 4.9h5.8c1.1 0 2 .6 2.4 1.6l1.4 3.6c1.4.3 2.3 1.5 2.3 2.9v3.4c0 .6-.4 1-1 1h-.8v1.3c0 .7-.6 1.3-1.3 1.3h-1c-.7 0-1.3-.6-1.3-1.3v-1.3H8.4v1.3c0 .7-.6 1.3-1.3 1.3h-1c-.7 0-1.3-.6-1.3-1.3v-1.3H4c-.6 0-1-.4-1-1V13c0-1.4.9-2.6 2.3-2.9zM7.6 9.9h8.8l-1-2.6c-.2-.5-.6-.8-1.1-.8H9.7c-.5 0-.9.3-1.1.8zM5.6 13.7a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0zM15.8 13.7a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0z" />
-
-// v1.34 : crayon pour le mode Exercice
-const PEN = <path d="M16.9 3.6a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L9.3 18.2l-4.6 1.3c-.5.1-1-.3-.8-.8l1.3-4.6zM4.5 21h15c.6 0 1-.4 1-1s-.4-1-1-1h-15c-.6 0-1 .4-1 1s.4 1 1 1z" />
-
-// v1.36 : bulle de conversation pour 会話
-const TALK = <path d="M4 5.5C4 4.7 4.7 4 5.5 4h13c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H10l-4.2 3.4c-.5.4-1.3 0-1.3-.6V16h-.5C4.7 16 4 15.3 4 14.5z" />
-
-const MODES: Array<{ id: StudyMode; title: string; text: string; icon: JSX.Element; tone: string }> = [
-  { id: 'normal', title: 'Normal', text: 'Mots et phrases', icon: BOOK, tone: 'blue' },
-  { id: 'loop', title: 'En boucle', text: 'Audio, mains libres', icon: CAR, tone: 'green' },
-  { id: 'exo', title: 'Exercice', text: 'Construire des phrases', icon: PEN, tone: 'orange' },
-  { id: 'kaiwa', title: '会話 Parler', text: 'Conversation vocale', icon: TALK, tone: 'violet' },
+const EXOS: Array<{ id: ExoKind; label: string }> = [
+  { id: 'gap', label: 'Trous' },
+  { id: 'order', label: 'Blocs' },
+  { id: 'write', label: 'Écrire' },
 ]
 
-/** v1.34 : les trois exercices, du plus simple au plus dur */
-const EXOS: Array<{ id: ExoKind; label: string; sub: string }> = [
-  { id: 'gap', label: 'Trous', sub: '×1' },
-  { id: 'order', label: 'Blocs', sub: '×1,5' },
-  { id: 'write', label: 'Écrire', sub: '×2' },
-]
-
-type What = 'all' | StudyKind
-const WHAT: Array<{ id: What; label: string }> = [
-  { id: 'all', label: 'Tout' },
-  { id: 'words', label: 'Mots' },
-  { id: 'sentences', label: 'Phrases' },
-]
+// Derniers choix, gardés sur cet appareil
 const LS_EXO = 'kioku:exo'
-function lastExo(): ExoKind {
+const LS_SIT = 'kioku:situation'
+function stored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   try {
-    const v = localStorage.getItem(LS_EXO)
-    return v === 'order' || v === 'write' ? v : 'gap'
+    const v = localStorage.getItem(key) as T | null
+    return v && allowed.includes(v) ? v : fallback
   } catch {
-    return 'gap'
+    return fallback
   }
 }
+export const lastExo = () => stored(LS_EXO, EXOS.map((x) => x.id), 'order')
+export const lastSituation = () => stored(LS_SIT, SITUATIONS.map((x) => x.id), 'all')
 
 /** Temps estimé d'une séance (≈ 25 s par carte). */
 export const estMins = (n: number) => Math.max(1, Math.round((n * 25) / 60))
 
+const Line = ({ children }: { children: ReactNode }) => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+)
+const CARDS = <Line><rect x="4" y="7" width="13" height="13" rx="3" /><path d="M8 4h9a3 3 0 0 1 3 3v9" /></Line>
+const BLOCKS = <Line><path d="M4 7h7M14 7h6M4 12h4M11 12h9M4 17h9M16 17h4" /></Line>
+const PHONES = <Line><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4.5" height="6" rx="2" /><rect x="16.5" y="14" width="4.5" height="6" rx="2" /></Line>
+
+function Row({ icon, title, text, onClick, disabled }: { icon: JSX.Element; title: string; text: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button className="go-row" onClick={onClick} disabled={disabled}>
+      {icon}
+      <span><b>{title}</b><small className="tnum">{text}</small></span>
+      {!disabled && <i aria-hidden="true">›</i>}
+    </button>
+  )
+}
+
 /**
- * v1.28 — Avant la séance : deux tuiles, Normal (livre) ou Lecture en boucle (voiture). Le dernier choix est présélectionné.
- * v1.29 — En mode Normal : Tout / Mots / Phrases, avec le nombre de cartes de chaque. Revient à « Tout » à chaque fois.
+ * v1.44 — Avant la séance : trois lignes, un toucher et ça démarre. Sora a déjà sa boule sur l'accueil.
+ * « Construire des phrases » ouvre le choix de la situation.
  */
-export function ModeSheet({ counts, onPick, onClose, onQuick, onMore }: { counts: Record<What, number> & { exo: number }; onPick: (m: StudyMode, kind?: StudyKind, exo?: ExoKind) => void; onClose: () => void; onQuick?: () => void; onMore?: () => void }) {
-  const [mode, setMode] = useState<StudyMode>(lastMode)
-  const [what, setWhat] = useState<What>('all')
-  const [exo, setExo] = useState<ExoKind>(lastExo)
-  const count = mode === 'normal' ? counts[what] : mode === 'exo' ? counts.exo : counts.all
-  const talk = mode === 'kaiwa'
-  const go = () => {
-    try { localStorage.setItem(LS_MODE, mode); localStorage.setItem(LS_EXO, exo) } catch { /* navigation privée */ }
+export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations }: {
+  counts: { all: number } & Record<StudyKind, number>
+  onPick: (l: Launch) => void
+  onClose: () => void
+  onQuick: () => void
+  onMore?: () => void
+  situations: Record<Situation, { known: number; total: number }>
+}) {
+  const [build, setBuild] = useState(false)
+  const pick = (l: Launch) => {
     unlockSpeech()
-    onPick(mode, mode === 'normal' && what !== 'all' ? what : undefined, mode === 'exo' ? exo : undefined)
+    onPick(l)
   }
+  if (build) return <SituationPicker situations={situations} onBack={() => setBuild(false)} onGo={(exo, sit) => pick({ mode: 'exo', exo, sit })} />
+  const n = counts.all
+  const kinds: Array<{ label: string; n: number; kind?: StudyKind }> = [
+    { label: 'Tout', n },
+    { label: 'Mots', n: counts.words, kind: 'words' },
+    { label: 'Phrases', n: counts.sentences, kind: 'sentences' },
+  ]
   return createPortal(
     <div className="mode-veil" onClick={onClose}>
-      <motion.div className="mode-sheet" role="dialog" aria-label="Choisir le mode" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 30 }} onClick={(e) => e.stopPropagation()}>
+      <motion.div className="mode-sheet" role="dialog" aria-label="Réviser" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 30 }} onClick={(e) => e.stopPropagation()}>
         <div className="mode-grab" aria-hidden="true" />
         <div className="mode-head">
-          <h2>{mode === 'exo' ? 'Exercice' : talk ? 'Parler' : 'Réviser'}</h2>
-          <span className="tnum">{talk ? 'Avec Sora, à ton niveau · environ 10 min' : mode === 'exo' ? `En boucle · tours de ${count} phrases` : mode === 'normal' && !count ? 'Tout est révisé pour aujourd\'hui' : `${count} carte${count > 1 ? 's' : ''} · environ ${estMins(count)} min`}</span>
+          <h2>Réviser</h2>
+          {n > 0 ? <button onClick={onQuick}>2 minutes</button> : onMore && <button onClick={onMore}>+10 révisions</button>}
         </div>
-        <div className="mode-tiles">
-          {MODES.map((m) => (
-            <button key={m.id} className={'mode-tile' + (mode === m.id ? ' on' : '')} onClick={() => setMode(m.id)} aria-pressed={mode === m.id}>
-              <span className={'mode-ic ' + m.tone}><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">{m.icon}</svg></span>
-              <b>{m.title}</b>
-              <span>{m.text}</span>
-              <i className="mode-check" aria-hidden="true">
-                {mode === m.id && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
-              </i>
+        <div className="go-list">
+          <div>
+            <Row icon={CARDS} title="Mes révisions" text={n ? `${n} carte${n > 1 ? 's' : ''}, environ ${estMins(n)} min` : 'Tout est fait pour aujourd\'hui'} disabled={!n} onClick={() => pick({ mode: 'review' })} />
+            {n > 0 && (
+              <div className="go-mini">
+                {kinds.map((k) => (
+                  <button key={k.label} disabled={!k.n} onClick={() => pick({ mode: 'review', kind: k.kind })}>{k.label}<small className="tnum">{k.n}</small></button>
+                ))}
+              </div>
+            )}
+          </div>
+          <Row icon={BLOCKS} title="Construire des phrases" text="Voyage, en boucle" onClick={() => setBuild(true)} />
+          <Row icon={PHONES} title="Écouter" text="En voiture, mains libres" onClick={() => pick({ mode: 'listen' })} />
+        </div>
+      </motion.div>
+    </div>,
+    document.body,
+  )
+}
+
+/** v1.44 — La situation (tout le voyage, hôtel, gare…) et l'exercice, puis « Commencer ». Les derniers choix sont gardés. */
+function SituationPicker({ situations, onBack, onGo }: { situations: Record<Situation, { known: number; total: number }>; onBack: () => void; onGo: (exo: ExoKind, sit: Situation) => void }) {
+  const [exo, setExo] = useState<ExoKind>(lastExo)
+  const [sit, setSit] = useState<Situation>(lastSituation)
+  const go = () => {
+    try { localStorage.setItem(LS_EXO, exo); localStorage.setItem(LS_SIT, sit) } catch { /* navigation privée */ }
+    onGo(exo, sit)
+  }
+  return createPortal(
+    <motion.div className="situ" role="dialog" aria-label="Quelle situation ?" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
+      <div className="situ-body">
+        <button className="situ-back" onClick={onBack} aria-label="Retour">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
+        </button>
+        <h2>Quelle situation{'\u00a0'}?</h2>
+        <div className="situ-grid" role="radiogroup" aria-label="Situation">
+          {SITUATIONS.map((s) => (
+            <button key={s.id} role="radio" aria-checked={sit === s.id} className={(s.id === 'all' || s.id === 'reste' ? 'wide ' : '') + (sit === s.id ? 'on' : '')} onClick={() => setSit(s.id)}>
+              <b>{s.label}</b>
+              <small className="tnum">{situations[s.id].known} sur {situations[s.id].total}</small>
             </button>
           ))}
         </div>
-        {mode === 'normal' && (
-          <div className="mode-what" role="radiogroup" aria-label="Quoi réviser">
-            {WHAT.map((w) => (
-              <button key={w.id} role="radio" aria-checked={what === w.id} className={what === w.id ? 'on' : ''} disabled={!counts[w.id]} onClick={() => setWhat(w.id)}>
-                {w.label}
-                <small className="tnum">{counts[w.id]}</small>
-              </button>
-            ))}
-          </div>
-        )}
-        {mode === 'exo' && (
-          <>
-            <div className="mode-what" role="radiogroup" aria-label="Quel exercice">
-              {EXOS.map((x) => (
-                <button key={x.id} role="radio" aria-checked={exo === x.id} className={exo === x.id ? 'on' : ''} onClick={() => setExo(x.id)}>
-                  {x.label}
-                  <small className="tnum">{x.sub} pts</small>
-                </button>
-              ))}
-            </div>
-            <p className="mode-note">Tes phrases de voyage tournent en boucle : celles que tu apprends reviennent, avec quelques nouvelles à chaque tour. Tu arrêtes quand tu veux.</p>
-          </>
-        )}
-        {/* v1.42 : les raccourcis de l'ancien accueil */}
-        {mode === 'normal' && (onQuick || onMore) && (
-          <div className="mode-links">
-            {onQuick && counts.all > 0 && <button onClick={onQuick}>2 minutes</button>}
-            {onMore && <button onClick={onMore}>+10 révisions</button>}
-          </div>
-        )}
-        {talk && <p className="mode-note">Une scène de voyage ou une discussion libre. Sora s'adapte à tes mots, corrige tes particules, et tes erreurs deviennent des cartes.</p>}
-        <button className={'mode-go' + (talk ? ' violet' : '')} onClick={go} disabled={!count && !talk && mode !== 'loop'}>{talk ? 'Choisir la séance' : 'Commencer'}</button>
-      </motion.div>
-    </div>,
+      </div>
+      <div className="situ-foot">
+        <div className="situ-seg" role="radiogroup" aria-label="Exercice">
+          {EXOS.map((x) => <button key={x.id} role="radio" aria-checked={exo === x.id} className={exo === x.id ? 'on' : ''} onClick={() => setExo(x.id)}>{x.label}</button>)}
+        </div>
+        <button className="mode-go" onClick={go}>Commencer</button>
+      </div>
+    </motion.div>,
     document.body,
   )
 }
