@@ -66,3 +66,45 @@ describe('v1.44.1 — correcteur côté serveur', () => {
     expect(src).toMatch(/async function check[\s\S]*?inlineData[\s\S]*?\}, true\)/)
   })
 })
+
+import { asksHarder, asksEasier, EASY_START } from '../lib/kaiwa/struggle'
+import { harderNote } from '../lib/kaiwa/prompt'
+
+describe('v1.44.1 — mode facile par défaut, il monte quand il le demande', () => {
+  it('départ en facile', () => {
+    expect(EASY_START).toBe(2)
+    const p = buildPrompt(ctx({ level: 2 }))
+    expect(p).toContain('Tu commences au palier 2 (facile)')
+    expect(p).toContain('une seule phrase courte par réplique')
+    expect(p).toContain('Tu ne montes jamais de palier de toi-même')
+    expect(p).toContain("qui ne va pas avec la situation")
+    expect(p).toContain('une seule phrase courte (deux au maximum aux paliers 4 et 5)')
+  })
+  it('« on va un peu plus loin » et « plus simple » à la voix', () => {
+    for (const t of ['on va un peu plus loin', 'augmente le niveau', 'plus difficile stp']) expect(asksHarder(t)).toBe(true)
+    for (const t of ['plus simple', 'moins vite', "c'est trop dur"]) expect(asksEasier(t)).toBe(true)
+    expect(asksHarder('ピザをください')).toBe(false)
+    expect(asksEasier("c'est bon")).toBe(false)
+  })
+  it('Sora confirme en français quand le niveau monte', () => {
+    expect(harderNote(3)).toContain("j'augmente un peu le niveau")
+    expect(harderNote(3)).toContain('palier 3')
+  })
+  it('le correcteur reprend aussi une formule hors situation', () => {
+    expect(src).toContain('はじめまして à un serveur')
+  })
+})
+
+import { glossFits } from '../lib/kaiwa/api'
+
+describe('v1.44.1 — toucher un mot de Sora', () => {
+  it('les morceaux doivent redonner la phrase, sinon affichage normal', () => {
+    expect(glossFits('ピザですね。', [{ s: 'ピザ', r: 'ぴざ' }, { s: 'です', r: 'です' }, { s: 'ね', r: 'ね' }, { s: '。', r: '' }])).toBe(true)
+    expect(glossFits('ピザですね。', [{ s: 'ピザ', r: 'ぴざ' }])).toBe(false)
+    expect(glossFits('ピザ', [])).toBe(false)
+  })
+  it('action gloss côté serveur, rapide', () => {
+    expect(src).toContain("action === 'gloss'")
+    expect(src).toMatch(/async function gloss[\s\S]*?\}, true\)/)
+  })
+})

@@ -56,3 +56,14 @@ export interface CheckResult {
 /** Une vraie erreur à expliquer tout de suite : phrase en japonais, jugée incorrecte, avec une correction. */
 export const needsPause = (c: CheckResult | null | undefined): c is CheckResult =>
   !!c && c.lang === 'ja' && c.verdict === 'big' && !!c.correct
+
+/** v1.44.1 : « on va un peu plus loin » → il veut que ça monte d'un cran. */
+export const asksHarder = (t: string) =>
+  /(plus loin|plus difficile|plus dur\b|augmente|monte (un peu )?le niveau|niveau au-dessus|plus compliqu)/i.test(t)
+
+/** v1.44.1 : « plus simple », « moins vite », « trop dur » → il veut que ça redescende. */
+export const asksEasier = (t: string) =>
+  /(plus simple|plus facile|moins vite|plus lentement|trop dur|trop compliqu|trop vite|baisse le niveau)/i.test(t)
+
+/** v1.44.1 : chaque séance démarre en facile (palier 2), quoi qu'il se soit passé la dernière fois. */
+export const EASY_START = 2

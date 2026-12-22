@@ -4,8 +4,8 @@ import { call, reportUsage, KaiwaError } from './api'
 import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
 import { checkReply } from './vocab'
 import { clampLevel, nextLevel, type Level, type LevelState } from './level'
-import { tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote } from './prompt'
-import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, type CheckResult } from './struggle'
+import { tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
+import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, asksHarder, asksEasier, type CheckResult } from './struggle'
 
 export type KaiwaMode = 'fluide' | 'strict'
 export type Status = 'connecting' | 'speaking' | 'listening' | 'thinking' | 'ended' | 'error'
@@ -215,7 +215,8 @@ export class KaiwaSession {
   private onTool(name: string, a: Record<string, unknown>) {
     const str = (k: string) => (typeof a[k] === 'string' ? (a[k] as string) : '')
     if (name === 'set_level') {
-      const level = clampLevel(Number(a.level))
+      // v1.44.1 : Sora ne monte jamais d'elle-même ; seulement quand Arnold demande d'aller plus loin
+      const level = clampLevel(Math.min(Number(a.level), this.s.level))
       this.lv = { level, streak: 0, misses: 0 }
       this.set({ level })
     } else if (name === 'log_error') {
@@ -483,7 +484,11 @@ export class KaiwaSession {
         if (heard) this.push('me', heard, { done: true })
         this.history.push({ role: 'user', text: heard || '(silence)' })
         const soraLen = (this.history.filter((h) => h.role === 'model').pop()?.text ?? '').length
-        this.lv = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen, silent: t.silent })
+        const nl = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen, silent: t.silent })
+        // v1.44.1 : pas de montée automatique (il la demande lui-même : « on va un peu plus loin »)
+        this.lv = nl.level > this.lv.level ? { ...nl, level: this.lv.level } : nl
+        if (asksHarder(heard) && !this.s.explaining) { this.lv = { level: clampLevel(this.lv.level + 1), streak: 0, misses: 0 }; this.strictNote = harderNote(this.lv.level) }
+        else if (asksEasier(heard)) this.lv = { level: clampLevel(this.lv.level - 1), streak: 0, misses: 0 }
         // v1.41.1 : deux tours ratés de suite → au prochain tour, Sora fait la pause en français
         if (heard && this.struggle.turn(realErrors(r.errors ?? []), r.lang === 'fr')) this.strictNote = struggleNote(this.lv.level)
       }
@@ -636,6 +641,8 @@ export class KaiwaSession {
   /** Ce qu'il dit, au fil de la transcription : « explique en français » ou « c'est bon ». */
   private onHeard(t: string) {
     if (this.turnActed) return
+    if (!this.s.explaining && asksHarder(t)) { this.turnActed = true; this.harder(); return }
+    if (asksEasier(t)) { this.turnActed = true; void this.simpler(); return }
     if (this.s.explaining) {
       if (saysDone(t) && !asksExplain(t)) { this.turnActed = true; this.done() }
     } else if (asksExplain(t)) {
@@ -705,6 +712,17 @@ export class KaiwaSession {
       this.player.stop()
       void this.strictTurn({ note })
     }
+  }
+
+  /** v1.44.1 : « on va un peu plus loin » → un palier au-dessus, et Sora le confirme en français. */
+  harder() {
+    const level = clampLevel(this.s.level + 1)
+    this.lv = { level, streak: 0, misses: 0 }
+    this.set({ level })
+    if (this.o.mode === 'fluide') {
+      this.player.stop()
+      this.sendText(harderNote(level), true)
+    } else this.strictNote = harderNote(level)
   }
 
   async simpler() {

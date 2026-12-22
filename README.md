@@ -4,13 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
-## Nouveautés de la version 1.44.1 — Sora te corrige vraiment, en français
+## Nouveautés de la version 1.44.1 — Sora te corrige vraiment, en mode facile
 
 - **Un correcteur écoute chacune de tes phrases** pendant la conversation, prononciation comprise. Une phrase **compréhensible mais fausse** n'est plus laissée passer.
 - **Phrase fausse → Sora s'arrête** (« Attends Arnold, petite pause »), t'explique **en français** ce qui n'allait pas et comment il fallait le dire, puis te fait redire la phrase.
 - **Le code** : Sora **reste en français** tant que tu ne dis pas **« c'est bon »** (ou « j'ai compris », « on reprend »). Dès que tu le dis, elle **repasse en japonais** et reprend la scène **au même moment**.
-- Tu peux aussi le demander toi-même : dis **« explique en français »** ou touche **🇫🇷 Explique** en haut. Pendant l'explication, le bouton **C'est bon** remplace « Plus simple » en bas.
+- Tu peux aussi le demander toi-même : dis **« explique en français »** ou touche **Explique** en haut. Pendant l'explication, le bouton **C'est bon** remplace « Plus simple » en bas.
 - Les corrections vont dans ton **bilan de fin de séance**.
+- **Mode facile au départ** : à chaque séance, Sora commence en facile, avec **une seule phrase courte** à la fois, lentement, comme on parle à un étranger dans la vraie vie (« いらっしゃいませ ! », « Vous voulez quoi ? », « Une place près de la fenêtre ? »).
+- **Le niveau ne monte que si tu le demandes** : dis **« on va un peu plus loin »** et Sora répond « OK, j'augmente un peu le niveau ! ». Dis **« plus simple »** ou **« moins vite »** pour redescendre.
+- **Touche un mot** dans la phrase de Sora (quand le texte est affiché) : une bulle te donne son **sens**, sa lecture et sa forme de base. Le découpage se fait en arrière-plan : Sora ne t'attend jamais.
+- Une formule **qui ne va pas avec la situation** (はじめまして à un serveur, こんにちは en partant…) est aussi reprise, et tu refais ta phrase.
 
 **Sécurité** : format de sauvegarde inchangé, copie automatique `kioku:backup:avant-v1.44.1` au premier lancement.
 

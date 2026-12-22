@@ -359,9 +359,42 @@ async function check(b: { audio?: string; mime?: string; heard?: string; sora?: 
   if (b.audio) parts.push({ inlineData: { mimeType: b.mime || 'audio/wav', data: b.audio } })
   parts.push({ text: `Sora (son partenaire) venait de dire : 「${String(b.sora ?? '').slice(0, 300)}」\nTranscription automatique de sa réponse (peut être déjà « corrigée » par erreur, fie-toi d'abord à l'audio) : 「${String(b.heard ?? '').slice(0, 300)}」\nPalier : ${b.level ?? 3} sur 5.` })
   const res = await generate('text', {
-    systemInstruction: { parts: [{ text: "Tu es un correcteur de japonais exigeant mais juste pour Arnold, un Français de niveau JLPT N4-N3, qui parle avec un partenaire japonais. Écoute sa réponse et juge-la. Sois franc : une phrase qu'un Japonais comprendrait mais qui n'est pas correcte est « big » (mauvais mot, mauvaise particule, mauvaise conjugaison, ordre faux, mot qui manque, ou prononciation qui change le mot : voyelle longue oubliée おばさん/おばあさん, っ oublié きて/きって, ん, つ/す, ら行…). Une phrase correcte mais raide ou peu naturelle est « small ». Une phrase correcte et naturelle, ou une simple réponse courte correcte (はい, そうです…), est « ok ». S'il parle français ou ne dit rien de clair, verdict ok et lang fr ou none. Ne corrige que la faute la plus importante. Jamais de rōmaji." }] },
+    systemInstruction: { parts: [{ text: "Tu es un correcteur de japonais exigeant mais juste pour Arnold, un Français de niveau JLPT N4-N3, qui parle avec un partenaire japonais. Écoute sa réponse et juge-la. Sois franc : une phrase qu'un Japonais comprendrait mais qui n'est pas correcte est « big » (mauvais mot, mauvaise particule, mauvaise conjugaison, ordre faux, mot qui manque, ou prononciation qui change le mot : voyelle longue oubliée おばさん/おばあさん, っ oublié きて/きって, ん, つ/す, ら行…). Une formule juste en soi mais qui ne va pas avec la situation est aussi « big » (はじめまして à un serveur, こんにちは en partant, ください tout seul…) : dans explain, dis ce qu'on dit à ce moment-là. Une phrase correcte mais raide ou peu naturelle est « small ». Une phrase correcte et naturelle, ou une simple réponse courte correcte (はい, そうです…), est « ok ». S'il parle français ou ne dit rien de clair, verdict ok et lang fr ou none. Ne corrige que la faute la plus importante. Jamais de rōmaji." }] },
     contents: [{ role: 'user', parts }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: CHECK_SCHEMA, temperature: 0.1, maxOutputTokens: 1024 },
+  }, true)
+  const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
+  return JSON.parse(raw)
+}
+
+// v1.44.1 : toucher un mot d'une réplique de Sora → son sens. La phrase est découpée en mots une seule fois.
+const GLOSS_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    words: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          s: { type: 'STRING', description: 'le morceau tel qu’écrit dans la phrase (mot avec sa terminaison, ou ponctuation)' },
+          r: { type: 'STRING', description: 'sa lecture en kana' },
+          base: { type: 'STRING', description: 'forme du dictionnaire si elle diffère (verbes, adjectifs), sinon vide' },
+          baseR: { type: 'STRING', description: 'lecture en kana de la forme du dictionnaire' },
+          fr: { type: 'STRING', description: 'sens en français, très court ; vide pour la ponctuation' },
+          g: { type: 'STRING', description: 'forme grammaticale ou rôle, très court (« particule : lieu », « passé poli », « 〜たい : vouloir ») ; sinon vide' },
+        },
+        required: ['s', 'r'],
+      },
+    },
+  },
+  required: ['words'],
+}
+
+async function gloss(b: { text: string }) {
+  const res = await generate('text', {
+    systemInstruction: { parts: [{ text: "Découpe la phrase japonaise donnée en mots, dans l'ordre, pour un apprenant francophone : chaque morceau garde exactement l'écriture de la phrase, et mis bout à bout ils redonnent toute la phrase (ponctuation comprise, en morceaux à part). Garde un verbe ou un adjectif avec sa terminaison (食べたい = un seul morceau), et chaque particule à part. Jamais de rōmaji." }] },
+    contents: [{ role: 'user', parts: [{ text: String(b.text ?? '').slice(0, 300) }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: GLOSS_SCHEMA, temperature: 0, maxOutputTokens: 2048 },
   }, true)
   const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
   return JSON.parse(raw)
@@ -451,6 +484,7 @@ Deno.serve(async (req) => {
     if (action === 'hints') return json(await hints(b))
     if (action === 'translate') return json(await translate(b))
     if (action === 'check') return json(await check(b))
+    if (action === 'gloss') return json(await gloss(b))
     return json({ error: 'Action inconnue.' }, 400)
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500)
