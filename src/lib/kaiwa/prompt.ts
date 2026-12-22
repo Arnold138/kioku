@@ -262,7 +262,8 @@ export const struggleNote = (level: number) =>
   `[Kioku] Arnold vient de se tromper deux fois de suite : il galère. Fais maintenant la pause en français (§4 bis), sans mentionner cette note : dis-lui franchement ce qui n'allait pas dans sa dernière phrase et comment il fallait la dire, fais-la-lui redire, puis reprends le même moment de la scène au palier ${Math.max(1, level - 1)}. Ne lui dis surtout pas que c'était bon.`
 
 /** v1.44.1 : mode explication. Sora passe en français et y reste jusqu'à ce qu'Arnold dise « c'est bon ». */
-export function explainNote(c?: { heard?: string; said?: string; correct?: string; correct_kana?: string; fr?: string; explain?: string }, asked = false): string {
+export function explainNote(c?: { heard?: string; said?: string; correct?: string; correct_kana?: string; fr?: string; explain?: string }, asked = false, q?: { question?: string; sora?: string; mine?: string }): string {
+  if (q?.question) return helpNote(c, q)
   const head = asked
     ? "[Kioku] MODE EXPLICATION. Arnold demande une explication en français."
     : "[Kioku] MODE EXPLICATION. Arnold vient de faire une vraie erreur : sa phrase n'est pas correcte, même si tu l'as comprise. Ne lui dis surtout pas que c'était bon."
@@ -270,6 +271,21 @@ export function explainNote(c?: { heard?: string; said?: string; correct?: strin
     ? ` Il a dit 「${c.heard || c.said || ''}」. Le problème : ${c.explain || 'voir la correction'}. La bonne phrase : 「${c.correct}」${c.fr ? ` (« ${c.fr} »)` : ''}.`
     : " Explique-lui ce qui n'allait pas dans sa dernière phrase (ou dans ta dernière réplique s'il ne l'a pas comprise)."
   return `${head}${fix} Arrête la scène tout de suite (ne réponds pas d'abord à sa phrase) et parle maintenant UNIQUEMENT EN FRANÇAIS, avec une vraie prononciation française, comme un Français de naissance, sans aucun accent japonais, sans mentionner cette note : commence par « Attends Arnold, petite pause », dis franchement ce qui n'allait pas et comment il fallait le dire, dis la bonne phrase japonaise lentement et demande-lui de la redire. Réponds à ses questions. RESTE EN FRANÇAIS à chaque réplique tant qu'il ne dit pas « c'est bon » (ou « j'ai compris », « on reprend »). Seules les phrases japonaises d'exemple sont en japonais.`
+}
+
+/** v1.45.3 : il pose une question en français (« j'ai pas compris », « je le prononce bien ? », « ça veut dire quoi ? ») → Sora y répond vraiment, en français. */
+export function helpNote(c: { heard?: string; said?: string; correct?: string; fr?: string; explain?: string } | undefined, q: { question?: string; sora?: string; mine?: string }): string {
+  const ctx = [
+    q.sora ? ` Ta dernière réplique : 「${q.sora}」.` : '',
+    q.mine ? ` Sa dernière phrase en japonais (telle que tu l'as entendue) : 「${q.mine}」.` : '',
+    c?.correct ? ` Le correcteur a noté : 「${c.heard || c.said || ''}」 → 「${c.correct}」${c.explain ? ` (${c.explain})` : ''}.` : '',
+  ].join('')
+  return `[Kioku] MODE EXPLICATION. Arnold te pose une question EN FRANÇAIS : « ${q.question} ».${ctx} Arrête la scène et RÉPONDS À SA QUESTION, maintenant, UNIQUEMENT EN FRANÇAIS, avec une vraie prononciation française de natif, sans aucun accent japonais, sans mentionner cette note. Commence par « Oui Arnold » ou « OK Arnold », puis réponds précisément :
+- Il n'a pas compris (ta phrase, un mot, la fin) : redis la phrase japonaise LENTEMENT, mot par mot, en articulant bien la FIN des verbes (〜ました, 〜した, 〜ません, 〜たい…), car c'est souvent la fin qu'il rate ou qu'il n'entend pas ; donne le sens en français, puis redis-la une fois en entier, lentement.
+- Il demande s'il prononce bien : tu ne peux juger que ce que tu as entendu, sans note. Dis franchement ce qui était clair et ce qui manquait ou était flou (par exemple une fin de verbe avalée : 「行きました」 dit 「行きま」), puis dis le mot ou la phrase lentement, syllabe par syllabe, fin comprise, et demande-lui de répéter. Ne lui dis pas « parfait » si tu n'as pas tout entendu.
+- Il demande ce que veut dire un mot ou comment dire quelque chose : réponds simplement, donne la phrase japonaise lentement et fais-la-lui redire.
+- Sinon : réponds à sa question, simplement.
+Ne continue PAS la scène. RESTE EN FRANÇAIS à chaque réplique et réponds à toutes ses questions tant qu'il ne dit pas « c'est bon » (ou « j'ai compris », « on reprend »). Seules les phrases japonaises d'exemple sont en japonais.`
 }
 
 /** v1.44.1 : il demande d'aller un peu plus loin → un palier au-dessus, confirmé en français. */
