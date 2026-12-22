@@ -35,6 +35,7 @@ export async function call<T>(action: string, body: Record<string, unknown> = {}
   }
   const data = res.data as T & { capped?: boolean; error?: string }
   if (data?.capped) throw new KaiwaError('Tu as utilisé toutes tes minutes de conversation ce mois-ci. Elles reviennent le 1er du mois.', 'capped')
+  if (data?.error && /limite gratuite de Google/.test(data.error)) throw new KaiwaError(data.error, 'capped')
   if (data?.error) throw new KaiwaError(data.error)
   return data
 }

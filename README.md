@@ -4,6 +4,14 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.45.2 — 会話 sans limite de minutes, et une croix au bilan
+
+- **Plus de limite de 5 h par mois dans Kioku** : seule la limite gratuite de Google compte.
+- Si Google te coupe parce que cette limite est atteinte, un **message clair** te le dit (« elle se recharge toute seule, réessaie un peu plus tard »).
+- **Bilan de séance** : une **croix** en haut pour fermer, ou **glisse vers le bas**.
+
+**Sécurité** : format de sauvegarde inchangé, copie automatique `kioku:backup:avant-v1.45.2` au premier lancement.
+
 ## Nouveautés de la version 1.45.1 — Sora corrige tout de suite, en vrai français
 
 - **Correction immédiate** : le correcteur écoute ta phrase **dès que tu te tais**, et la réponse de Sora attend son verdict (2,5 s au plus). Une faute est reprise **tout de suite**, plus une réplique plus tard.

@@ -554,9 +554,14 @@ export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { sn
   const ok = snap.goals.length
   const title = ok === 3 ? 'Mission réussie' : ok > 0 ? 'Bien joué' : 'Séance terminée'
   const nextRep = scene.kind === 'voyage' && rep < 3
+  const swipe = useSwipeDown(close)
   return (
     <>
-      <div className="kw-scroll bilan">
+      {/* v1.45.2 : une croix pour fermer le bilan (ou glisser vers le bas) */}
+      <div className="lis-top kw-top kw-btop">
+        <button className="icon-btn" onClick={close} aria-label="Fermer">{Icon.close()}</button>
+      </div>
+      <div className="kw-scroll bilan" onTouchStart={swipe.start} onTouchMove={swipe.move} onTouchEnd={swipe.end}>
         <div className="kw-bhead">
           <span className="kw-eyebrow">{scene.title}{scene.kind === 'voyage' ? ` · ${rep} / 3` : ''}</span>
           <h2 className="kw-h big">{title}</h2>
@@ -620,6 +625,26 @@ export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { sn
       <button className="kw-quit" onClick={close}>Terminer</button>
     </>
   )
+}
+
+/** v1.45.2 : glisser vers le bas (depuis le haut de la page) ferme le bilan. */
+function useSwipeDown(close: () => void) {
+  const y0 = useRef<number | null>(null)
+  return {
+    start: (e: React.TouchEvent<HTMLDivElement>) => { y0.current = e.currentTarget.scrollTop <= 0 ? e.touches[0].clientY : null },
+    move: (e: React.TouchEvent<HTMLDivElement>) => {
+      if (y0.current == null) return
+      const dy = e.touches[0].clientY - y0.current
+      e.currentTarget.style.transform = dy > 0 ? `translateY(${Math.min(dy, 160) * 0.5}px)` : ''
+    },
+    end: (e: React.TouchEvent<HTMLDivElement>) => {
+      const el = e.currentTarget
+      const dy = y0.current == null ? 0 : (e.changedTouches[0]?.clientY ?? 0) - y0.current
+      y0.current = null
+      el.style.transform = ''
+      if (dy > 110) close()
+    },
+  }
 }
 
 /** v1.37 : au bilan, les phrases proposées quand tu as bloqué, à ajouter en cartes. */
