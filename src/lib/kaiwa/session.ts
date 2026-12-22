@@ -5,11 +5,12 @@ import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, 
 import { checkReply } from './vocab'
 import { clampLevel, nextLevel, type Level, type LevelState } from './level'
 import { tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
-import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, asksHarder, asksEasier, type CheckResult } from './struggle'
+import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, asksHarder, asksEasier, wantsHelp, type CheckResult } from './struggle'
 
 
 /** v1.45.2 : la limite gratuite de Google (quota, 429) */
 export const QUOTA_RE = /quota|exhaust|rate.?limit|429|too many/i
+export const DROPPED_MSG = "La conversation s'est coupée pendant que tu étais sorti de l'app. Touche « Reprendre » pour continuer."
 export const QUOTA_MSG = "Tu as atteint la limite gratuite de Google pour l'instant. Elle se recharge toute seule : réessaie un peu plus tard."
 
 export type KaiwaMode = 'fluide' | 'strict'
@@ -70,6 +71,8 @@ export interface Snapshot {
   stuck?: boolean
   /** v1.44.1 : Sora explique en français et y reste jusqu'à ce qu'il dise « c'est bon » */
   explaining?: boolean
+  /** v1.45.3 : la conversation s'est coupée pendant qu'il était sorti de l'app → bouton « Reprendre » */
+  dropped?: boolean
   /** v1.37 : idées de début de phrase pour la réplique en cours */
   hints?: Hint[]
   hintsState?: 'loading' | 'error'
@@ -147,6 +150,8 @@ export class KaiwaSession {
   private prefetch: { seq: number; p: Promise<Hint[]> } | null = null
   private known?: string
   private turnActed = false
+  /** v1.45.3 : il pose une question en français ; Sora y répond dès qu'il a fini de parler */
+  private helpPending = false
   private lastCheck: CheckResult | null = null
   private explainAt = 0
   private busy = false
@@ -292,7 +297,12 @@ export class KaiwaSession {
         clearTimeout(guard)
         if (!ready) reject(QUOTA_RE.test(ev.reason) ? new KaiwaError(QUOTA_MSG, 'capped') : new KaiwaError(`Gemini a refusé la séance${ev.reason ? ` : ${ev.reason}` : ''}.`))
         // v1.45.2 : Google coupe parce que la limite gratuite est atteinte → on le dit clairement
-        else if (!this.closed) { if (QUOTA_RE.test(ev.reason)) this.fail(new KaiwaError(QUOTA_MSG, 'capped')); else void this.stop() }
+        else if (!this.closed) {
+          if (QUOTA_RE.test(ev.reason)) this.fail(new KaiwaError(QUOTA_MSG, 'capped'))
+          // v1.45.3 : coupée pendant qu'il était sorti de l'app → « Reprendre » au lieu du bilan
+          else if (this.wasAway()) void this.stop(DROPPED_MSG)
+          else void this.stop()
+        }
       }
       ws.onmessage = async (ev) => {
         const txt = typeof ev.data === 'string' ? ev.data : await (ev.data as Blob).text()
@@ -360,6 +370,7 @@ export class KaiwaSession {
         if (last && last.who === 'sora' && !last.done) this.updateLine(last.id, { done: true })
         this.set({ status: 'listening' })
         this.meTurnText = ''
+        this.helpPending = false
         this.turnChecked = false
         this.turnActed = false
         this.endModelTurn()
@@ -402,6 +413,7 @@ export class KaiwaSession {
     // v1.44.1 : nouvelle réplique d'Arnold à venir
     this.turnAudio = []
     this.meTurnText = ''
+    this.helpPending = false
     this.turnChecked = false
     this.turnActed = false
     this.spoke = false
@@ -514,7 +526,13 @@ export class KaiwaSession {
       let r = r0
       const heard = (r.heard ?? '').trim()
       if (this.s.explaining && heard && saysDone(heard) && !asksExplain(heard)) this.set({ explaining: false })
-      if (needsPause(chk) && r.lang !== 'fr') {
+      if (!this.s.explaining && !t.note && heard && wantsHelp(heard)) {
+        // v1.45.3 : il pose une question en français → Sora y répond vraiment, en français
+        this.set({ explaining: true })
+        const r2 = await call<StrictReply>('strict', { system: this.o.system, history: [...this.history, { role: 'user', text: heard }], text: explainNote(this.lastCheck ?? undefined, true, this.helpContext(heard)), sec: 3 })
+        this.lastCheck = null
+        r = { ...r, reply: r2.reply, kana: r2.kana, fr: r2.fr, lang: 'fr' }
+      } else if (needsPause(chk) && r.lang !== 'fr') {
         // phrase fausse que Sora allait laisser passer → elle s'arrête et explique en français
         this.noteCheck(chk)
         this.set({ explaining: true })
@@ -690,16 +708,40 @@ export class KaiwaSession {
     if (asksEasier(t)) { this.turnActed = true; void this.simpler(); return }
     if (this.s.explaining) {
       if (saysDone(t) && !asksExplain(t)) { this.turnActed = true; this.done() }
-    } else if (asksExplain(t)) {
-      this.turnActed = true
-      void this.explain(true)
+    } else if (wantsHelp(t)) {
+      // v1.45.3 : on attend la fin de sa question (1 s de silence) pour que Sora l'entende en entier
+      this.helpPending = true
     }
+  }
+
+  /** v1.45.3 : sa question en français est finie → Sora répond en français, sur ce qu'il demande. */
+  private answerHelp() {
+    this.helpPending = false
+    this.turnActed = true
+    clearTimeout(this.gateTimer)
+    this.gated = null
+    if (this.modelStarted) {
+      this.dropOld = true
+      clearTimeout(this.dropTimer)
+      this.dropTimer = setTimeout(() => { this.dropOld = false }, 3000)
+    }
+    const c = this.lastCheck
+    this.lastCheck = null
+    this.enterExplain(c, true, this.helpContext(this.meTurnText.trim()))
+  }
+
+  private helpContext(question: string) {
+    const done = this.s.lines.filter((l) => l.done && l.text.trim())
+    const sora = [...done].reverse().find((l) => l.who === 'sora' && l.lang !== 'fr')?.text
+    const mine = [...done].reverse().find((l) => l.who === 'me' && /[\u3040-\u30ff\u4e00-\u9fff]/.test(l.text))?.text
+    return { question, sora, mine }
   }
 
   /** v1.44.2 : le correcteur écoute sa dernière phrase (Direct) dès qu'il se tait. */
   private startCheck() {
     const p = { seq: ++this.checkSeq, done: false, result: null as CheckResult | null }
     this.pending = p
+    if (this.helpPending && !this.s.explaining && !this.turnActed) { p.done = true; this.answerHelp(); return }
     void this.check(this.turnAudio.slice(), this.meTurnText.trim()).then((c) => {
       p.done = true
       p.result = c
@@ -773,11 +815,11 @@ export class KaiwaSession {
     this.onTool('log_error', { type, point: c.point ?? '', said: c.said || c.heard || '', correct: c.correct, correct_kana: c.correct_kana ?? '', fr: c.fr ?? '', explain: c.explain ?? '' })
   }
 
-  private enterExplain(c: CheckResult | null, asked: boolean) {
+  private enterExplain(c: CheckResult | null, asked: boolean, q?: { question?: string; sora?: string; mine?: string }) {
     this.set({ explaining: true, stuck: false, hints: undefined, hintsState: undefined })
     this.explainAt = Date.now()
     this.clearSilence()
-    const note = explainNote(c ?? undefined, asked)
+    const note = explainNote(c ?? undefined, asked, q)
     if (this.o.mode === 'fluide') {
       this.player.stop()
       this.sendText(note, true)
@@ -844,7 +886,22 @@ export class KaiwaSession {
   }
 
   /** Fin de la séance (bouton, fin de scène, temps écoulé). */
-  async stop(): Promise<void> {
+  /** v1.45.3 : l'app est revenue au premier plan → on relance le son (iPhone le met en pause, « interrupted ») et on vérifie le micro. */
+  async wake(): Promise<void> {
+    if (this.closed) return
+    await Promise.all([this.player.unlock(), (this.micCtx.state as string) !== 'running' ? this.micCtx.resume().catch(() => {}) : Promise.resolve()])
+    if (this.closed) return
+    const wsDead = this.o.mode === 'fluide' && this.ws !== null && this.ws.readyState > 1
+    if (wsDead || (this.mic && this.mic.alive && !this.mic.alive())) void this.stop(DROPPED_MSG)
+  }
+
+  /** v1.45.3 : l'app vient de passer en arrière-plan (ou en revient à l'instant). */
+  hiddenAt = 0
+  private wasAway() {
+    return (typeof document !== 'undefined' && document.hidden) || Date.now() - this.hiddenAt < 4000
+  }
+
+  async stop(dropped?: string): Promise<void> {
     if (this.closed) return
     this.closed = true
     clearInterval(this.tick)
@@ -862,7 +919,9 @@ export class KaiwaSession {
       if (rest > 0) void reportUsage(rest).catch(() => {})
     }
     const lines = this.s.lines.map((l) => (l.done ? l : { ...l, done: true }))
-    this.s = { ...this.s, lines, elapsed, status: 'ended', hearing: false, peak: 0 }
+    this.s = dropped
+      ? { ...this.s, lines, elapsed, status: 'error', error: dropped, errorKind: 'network', dropped: true, hearing: false, peak: 0 }
+      : { ...this.s, lines, elapsed, status: 'ended', hearing: false, peak: 0 }
     this.o.onUpdate(this.s)
   }
 }

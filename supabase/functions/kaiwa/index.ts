@@ -1,4 +1,4 @@
-// Kioku 会話 (v1.45.2) — fonction Supabase « kaiwa ».
+// Kioku 会話 (v1.45.3) — fonction Supabase « kaiwa ».
 // Elle garde la clé Gemini côté serveur, compte les minutes du mois (plafond) et parle à Gemini à la place de l'app.
 // Secrets à créer dans Supabase (Edge Functions → Secrets) : GEMINI_API_KEY (obligatoire).
 // Optionnels : KAIWA_CAP_MIN (plafond mensuel ; v1.45.2 : aucun par défaut, seule la limite gratuite de Google compte), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
@@ -333,7 +333,7 @@ async function translate(b: { text: string }) {
   const res = await generate('text', {
     systemInstruction: { parts: [{ text: "Traduis la réplique japonaise donnée en français naturel et simple, pour un apprenant. Réponds avec la traduction seule, sans guillemets." }] },
     contents: [{ role: 'user', parts: [{ text: String(b.text ?? '').slice(0, 600) }] }],
-    generationConfig: { temperature: 0, maxOutputTokens: 1024 },
+    generationConfig: { temperature: 0, maxOutputTokens: 400 },
   }, true)
   return { fr: (res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '').trim() }
 }
@@ -452,15 +452,25 @@ async function liveToken(uid: string, b: { system: string; voice?: string; ptt?:
   throw new Error(`Jeton Gemini Live refusé : ${lastErr}`)
 }
 
+const LIGHT = new Set(['translate', 'reading', 'gloss', 'hints', 'check'])
+function jwtUser(jwt: string): string | null {
+  try {
+    const p = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    if (p.role !== 'authenticated' || !p.sub || (p.exp && p.exp * 1000 < Date.now())) return null
+    return String(p.sub)
+  } catch { return null }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-    const { data: u } = await admin.auth.getUser(jwt)
-    const uid = u?.user?.id
-    if (!uid) return json({ error: 'Connecte-toi à ton compte Kioku (Réglages → Synchronisation).' }, 401)
     const b = await req.json().catch(() => ({}))
     const action = String(b.action ?? '')
+    // v1.45.3 : pour les petites actions (traduction, kana, mots, idées, correcteur), la signature du jeton
+    // est déjà vérifiée par Supabase (verify_jwt) : on lit l'utilisateur dans le jeton, sans aller-retour de plus
+    const uid = LIGHT.has(action) ? jwtUser(jwt) : (await admin.auth.getUser(jwt)).data?.user?.id
+    if (!uid) return json({ error: 'Connecte-toi à ton compte Kioku (Réglages → Synchronisation).' }, 401)
 
     if (action === 'status') {
       const used = await usedSec(uid)

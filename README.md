@@ -4,6 +4,15 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.45.3 — Sora t'écoute vraiment
+
+- **Le son revient tout seul** : si tu sors de l'app puis reviens pendant 会話, la voix de Sora et le micro repartent. Si la connexion a sauté pendant ton absence, un bouton **Reprendre** relance la conversation.
+- **Tes questions en français** : « j'ai pas compris », « est-ce que je le prononce bien ? », « ça veut dire quoi ? », « comment on dit… ? » : Sora **s'arrête et te répond en français**. Elle redit la phrase lentement, mot par mot, en articulant bien **la fin des verbes** (〜ました, 〜した), et te dit franchement ce qu'elle a bien entendu ou pas. Elle reste en français jusqu'à ce que tu dises **« c'est bon »**.
+- **Idées plus petites** : le panneau « Tu peux commencer par… » prend moins de place, et tu peux le **rabattre** (glisser vers le bas ou toucher la petite barre) pour voir ce que Sora a dit. Touche « 💡 Idées » pour le rouvrir.
+- **FR coché = tout traduit tout de suite** : la phrase de Sora se traduit au fil de l'eau (plus besoin d'attendre la fin), les idées montrent leur français directement, et **ta propre phrase** est traduite aussi.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.45.3` prise au premier lancement.
+
 ## Nouveautés de la version 1.45.2 — 会話 sans limite de minutes, et une croix au bilan
 
 - **Plus de limite de 5 h par mois dans Kioku** : seule la limite gratuite de Google compte.

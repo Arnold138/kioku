@@ -85,6 +85,31 @@ export function Kaiwa() {
     return () => release()
   }, [phase])
 
+  // v1.45.3 : quand il revient dans l'app, le son de Sora et le micro repartent tout seuls
+  useEffect(() => {
+    if (phase !== 'live') return
+    const back = () => {
+      const s = session.current
+      if (!s) return
+      if (document.hidden) { s.hiddenAt = Date.now(); return }
+      s.hiddenAt = Date.now()
+      setMicAudioSession(true)
+      void s.wake()
+    }
+    // si iPhone refuse de relancer le son sans geste, le premier toucher le relance
+    const tap = () => { if (!document.hidden) void session.current?.wake() }
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('pageshow', back)
+    window.addEventListener('focus', back)
+    window.addEventListener('pointerdown', tap, true)
+    return () => {
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('pageshow', back)
+      window.removeEventListener('focus', back)
+      window.removeEventListener('pointerdown', tap, true)
+    }
+  }, [phase])
+
   const left = status ? status.capSec - status.usedSec : 0
 
   const [notice, setNotice] = useState<string | null>(null)
@@ -317,6 +342,8 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 // ═════════ 2 · La conversation ═════════
 export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, notice, retry }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null; retry?: () => void }) {
   const goals = goalsFor(scene, rep)
+  // v1.45.3 : les idées se rabattent (glisser vers le bas ou toucher la poignée) pour voir ce que Sora a dit
+  const [hintsFolded, setHintsFolded] = useState(false)
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
   const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
   const lastErr = [...snap.errors].reverse().find((e) => e.type !== 'naturel')
@@ -347,9 +374,9 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
   if (snap.status === 'error') {
     return (
       <div className="kw-error">
-        <b>La conversation s'est arrêtée</b>
+        <b>{snap.dropped ? 'La conversation est en pause' : "La conversation s'est arrêtée"}</b>
         <p>{snap.error}</p>
-        {retry && <button className="kw-go" onClick={retry}>Réessayer</button>}
+        {retry && <button className="kw-go" onClick={retry}>{snap.dropped ? 'Reprendre' : 'Réessayer'}</button>}
         <button className={retry ? 'kw-retour' : 'kw-go'} onClick={end}>Retour</button>
       </div>
     )
@@ -374,7 +401,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
       </div>
       {notice && <p className="kw-notice" role="status">{notice}</p>}
 
-      <div className={'kw-stage top' + (snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
+      <div className={'kw-stage top' + (snap.status === 'listening' && !hintsFolded && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
         <div ref={orbRef} className={'kw-orb ' + (snap.muted ? 'muted' : snap.status)} style={snap.status === 'speaking' ? undefined : { transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
         <span className="kw-state" aria-live="polite">{snap.muted ? 'Micro coupé' : label}</span>
         {prefs.show && soraLine && <SoraText line={soraLine} display={prefs.display} newWord={snap.newWord?.word} />}
@@ -383,7 +410,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
       </div>
 
       {meLine && meLine.text.trim() && (
-        <div className="kw-me"><small>Toi</small><span className="jp">{meLine.text}</span></div>
+        <div className="kw-me"><small>Toi</small><span className="jp">{meLine.text}</span>{prefs.fr !== 'off' && <MeFr line={meLine} />}</div>
       )}
       {lastErr && (
         <div className="kw-err">
@@ -396,7 +423,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
       )}
 
       {snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? (
-        <Hints hints={snap.hints} state={snap.hintsState} retry={() => session?.hints(known)} display={prefs.display} />
+        <Hints hints={snap.hints} state={snap.hintsState} retry={() => session?.hints(known)} display={prefs.display} fr={prefs.fr !== 'off'} folded={hintsFolded} setFolded={setHintsFolded} />
       ) : null}
       {snap.status === 'listening' && !snap.explaining && !snap.stuck && !snap.hints && !snap.hintsState && (
         <button className="kw-idea-btn" onClick={() => session?.hints(known)}>💡 Des idées pour répondre</button>
@@ -416,20 +443,26 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
 }
 
 /** v1.37 : idées de début de phrase, et « ＋ » pour en faire une carte dans tes révisions. */
-function Hints({ hints, state, retry, display }: { hints?: Hint[]; state?: 'loading' | 'error'; retry: () => void; display: Display }) {
+function Hints({ hints, state, retry, display, fr, folded, setFolded }: { hints?: Hint[]; state?: 'loading' | 'error'; retry: () => void; display: Display; fr: boolean; folded: boolean; setFolded: (f: boolean) => void }) {
   const { state: app, addCustom } = useStore()
   const [open, setOpen] = useState<number | null>(null)
   const [added, setAdded] = useState<Set<string>>(new Set())
+  const y0 = useRef<number | null>(null)
   if (state === 'loading') return <div className="kw-hints"><span className="kw-hints-h">💡 Je cherche des idées…</span></div>
   if (state === 'error') return <div className="kw-hints"><button className="kw-link" onClick={retry}>💡 Pas d'idées pour l'instant · réessayer</button></div>
   if (!hints?.length) return null
+  if (folded) return <button className="kw-hints-pill" onClick={() => setFolded(false)} aria-expanded={false}>💡 Idées ({hints.length})</button>
+  // glisser vers le bas (≥ 40 px) sur le panneau = le rabattre
+  const down = (e: React.PointerEvent) => { y0.current = e.clientY }
+  const up = (e: React.PointerEvent) => { if (y0.current !== null && e.clientY - y0.current > 40) setFolded(true); y0.current = null }
   const add = (h: Hint) => {
     const c = hintToCard(h, app.custom)
     if (c) addCustom(c)
     setAdded((s) => new Set(s).add(h.full))
   }
   return (
-    <div className="kw-hints">
+    <div className="kw-hints" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { y0.current = null }}>
+      <button className="kw-hints-grip" onClick={() => setFolded(true)} aria-label="Rabattre les idées"><i /></button>
       <span className="kw-hints-h">💡 Tu peux commencer par…</span>
       {hints.map((h, i) => (
         <div key={i} className={'kw-hint' + (open === i ? ' open' : '')}>
@@ -439,7 +472,8 @@ function Hints({ hints, state, retry, display }: { hints?: Hint[]; state?: 'load
             <small>
               {open === i && display === 'kanji' && <span className="jp">{h.kana}</span>}
               {open === i && <span>{toRomaji(h.kana)}</span>}
-              <em>{h.fr}{h.point ? ` · ${h.point}` : ''}</em>
+              {/* v1.45.3 : FR coché → la traduction tout de suite ; sinon en touchant l'idée */}
+              {(fr || open === i) && <em>{h.fr}{h.point && open === i ? ` · ${h.point}` : ''}</em>}
             </small>
           </button>
           <button className="kw-hint-add" onClick={() => add(h)} disabled={added.has(h.full)} aria-label="Ajouter en carte">{added.has(h.full) ? '✓' : '＋'}</button>
@@ -480,22 +514,53 @@ const MicOff = () => (
 )
 
 /** v1.38 : la traduction française de la réplique de Sora (donnée en mode Strict, demandée en mode Fluide). */
-function SoraFr({ line }: { line: Line }) {
-  const [fr, setFr] = useState<string | null>(line.fr ?? null)
-  // v1.40.1 : traduit phrase par phrase pendant que Sora parle (plus d'attente à la fin de sa réplique)
-  const sentences = line.fr || line.lang === 'fr' ? [] : (line.text.match(/[^。？！?!]+[。？！?!]+/g) ?? []).map((x) => x.trim()).filter(Boolean)
-  const rest = line.text.replace(/[^。？！?!]+[。？！?!]+/g, '').trim()
-  const parts = line.done && rest ? [...sentences, rest] : sentences
+/**
+ * v1.45.3 : traduction « instantanée ». Chaque phrase finie part tout de suite, et le bout en cours
+ * part aussi dès qu'il ne bouge plus (0,3 s), sans attendre la fin de la réplique. Les morceaux
+ * s'affichent dès qu'ils arrivent (avant : on attendait toutes les phrases d'un coup).
+ */
+const SENT_RE = /[^。？！?!]+[。？！?!]+/g
+export function useLiveFr(text: string, done: boolean, on: boolean): string | null {
+  const [map, setMap] = useState<Record<string, string>>({})
+  const sentences = on ? (text.match(SENT_RE) ?? []).map((x) => x.trim()).filter(Boolean) : []
+  const rest = on ? text.replace(SENT_RE, '').trim() : ''
+  const [still, setStill] = useState('')
+  useEffect(() => {
+    if (!on || done || rest.length < 4) return
+    const t = setTimeout(() => setStill(rest), 300)
+    return () => clearTimeout(t)
+  }, [rest, done, on])
+  const parts = rest && (done || still === rest) ? [...sentences, rest] : sentences
   const key = parts.join('|')
   useEffect(() => {
-    if (line.fr) { setFr(line.fr); return }
-    if (line.lang === 'fr' || !parts.length) { setFr(null); return }
+    if (!on) return
     let alive = true
-    void Promise.all(parts.map((p) => toFr(p).catch(() => ''))).then((t) => alive && setFr(t.filter(Boolean).join(' ')))
+    for (const p of parts) {
+      if (map[p] !== undefined) continue
+      toFr(p).then((f) => { if (alive && f) setMap((m) => ({ ...m, [p]: f })) }).catch(() => {})
+    }
     return () => { alive = false }
-  }, [line.id, key, line.fr]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, on]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on || !parts.length) return null
+  // un morceau pas encore traduit garde la traduction de son début (pas de clignotement)
+  const shown = parts.map((p) => map[p] ?? Object.keys(map).filter((k) => p.startsWith(k)).sort((a, b) => b.length - a.length).map((k) => map[k])[0] ?? '')
+  const out = shown.filter(Boolean).join(' ')
+  return out || null
+}
+
+function SoraFr({ line }: { line: Line }) {
+  const live = useLiveFr(line.text, !!line.done, !line.fr && line.lang !== 'fr')
   if (line.lang === 'fr') return null
+  const fr = line.fr ?? live
   return <p className="kw-sora-fr">{fr ?? (line.done ? '…' : '')}</p>
+}
+
+/** v1.45.3 : sa propre phrase traduite aussi (FR coché). */
+function MeFr({ line }: { line: Line }) {
+  const ja = /[\u3040-\u30ff\u4e00-\u9fff]/.test(line.text)
+  const fr = useLiveFr(line.text, !!line.done, ja)
+  if (!ja || !fr) return null
+  return <small className="kw-me-fr">{fr}</small>
 }
 
 function SoraText({ line, display, newWord }: { line: Line; display: Display; newWord?: string }) {

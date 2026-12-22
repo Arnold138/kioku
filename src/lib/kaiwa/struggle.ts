@@ -34,7 +34,18 @@ export const realErrors = (errs: Array<{ type?: string }>) => errs.filter((e) =>
  * il dit « c'est bon » → Sora repasse en japonais et reprend la scène là où elle était.
  */
 export const asksExplain = (t: string) =>
-  /(en fran[cç]ais|explique|expliquer|pourquoi|r[ée]{1,2}cri[st]|r[ée]p[èe]te en fran|je (ne )?comprends? pas|j'?ai pas compris|c'est quoi|フランス語)/i.test(t)
+  /(en fran[cç]ais|explique|expliquer|pourquoi|r[ée]{1,2}cri[st]|r[ée]p[èe]te|redis|je (ne )?comprends? pas|j'?ai pas (bien )?compris|je n'ai pas (bien )?compris|pas compris|c'est quoi|prononc|c'est (bien |bon )?(correct|juste)|c'est bien dit|je (le )?dis bien|[çc]a veut dire|veut dire quoi|comment on (le )?dit|comment (je |on )?(le )?dis|comment [çc]a se dit|trop vite|フランス語)/i.test(t)
+
+/** v1.45.3 : une phrase en français (≥ 3 mots, presque pas de japonais) = il pose une question à Sora. */
+export const isFrench = (t: string) => {
+  const s = t.trim()
+  if ((s.match(/[\u3040-\u30ff\u4e00-\u9fff]/g) ?? []).length > 4) return false
+  const words = s.match(/[a-zàâçéèêëîïôûùüœ']+/gi) ?? []
+  return words.length >= 3 && /(^|[^a-zà-ü])(je|j'|tu|est|c'est|que|qu'|pas|le|la|les|une?|des?|du|comment|quoi|pourquoi|[çc]a|il|elle|on|bien|dis|dit|veut|mais|et|moi|toi)(?![a-zà-ü])/i.test(s)
+}
+
+/** v1.45.3 : il demande de l'aide (en français) → Sora s'arrête et répond en français. */
+export const wantsHelp = (t: string) => asksExplain(t) || isFrench(t)
 
 export const saysDone = (t: string) =>
   /(c'?est bon|j'?ai compris|ok(ay)?\b|d'accord|on reprend|on continue|on y retourne|vas-?y|c'?est clair|わかった|わかりました|大丈夫)/i.test(t)

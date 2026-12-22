@@ -38,6 +38,8 @@ registerProcessor('kioku-cap', Cap);
 
 export interface Mic {
   stop: () => void
+  /** v1.45.3 : false si iOS a coupé le micro pendant que l'app était en arrière-plan */
+  alive?: () => boolean
 }
 
 export const newAudioContext = (): AudioContext => {
@@ -86,6 +88,7 @@ export async function openMic(onChunk: (pcm: ArrayBuffer, peak: number) => void,
   mute.gain.value = 0
   node.connect(mute).connect(ctx.destination)
   return {
+    alive: () => stream.getAudioTracks().some((t) => t.readyState === 'live'),
     stop: () => {
       try { node.port.onmessage = null; src.disconnect(); node.disconnect() } catch { /* déjà fermé */ }
       if (!given) stream.getTracks().forEach((t) => t.stop())
@@ -194,7 +197,8 @@ export class Player {
 
   /** À appeler depuis un tap (iPhone). */
   unlock(): Promise<void> {
-    return this.ctx.state === 'suspended' ? this.ctx.resume().catch(() => {}) : Promise.resolve()
+    // v1.45.3 : sur iPhone, au retour dans l'app le son est « interrupted » (ou suspendu) : on le relance
+    return (this.ctx.state as string) !== 'running' ? this.ctx.resume().catch(() => {}) : Promise.resolve()
   }
 
   get playing() {
