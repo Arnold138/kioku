@@ -6,10 +6,12 @@ items = [('s%d' % s['id'], s['jp'], s['kana']) for s in S] + [(v['id'], v['jp'],
 GR = set('は が を に で と も の か ね よ へ や から まで より って じゃ ば し です ます でした ました ません でしょう だ だった じゃない ない た て ください ですか ますか ね な な の よね けど けれど ので のに たら ても でも って'.split())
 def k2h(s): return ''.join(chr(ord(c) - 0x60) if 'ァ' <= c <= 'ヶ' else c for c in s)
 PUNCT = set('、。，．,.!?！？「」『』（）()・…〜~ー　 ：:；;"\'“”')
-def chunks(kana):
+def chunks(kana, solo=False):
     t = kana.split()
     out = []
-    for w in t:
+    for q, w in enumerate(t):
+        # v1.43 : 気を, 手を, 歯が… commencent un bloc (nom d'une seule syllabe suivi de sa particule)
+        if solo and q and w in ('き', 'て', 'は', 'ち') and t[q + 1:q + 2] in (['を'], ['が']): out.append(w); continue
         if out and (w in GR or (len(w) == 1 and w != 'ー')): out[-1] += w
         else: out.append(w)
     while len(out) > 7:
@@ -77,7 +79,7 @@ def align(jp, kana, ends=()):
     return r
 out = {}; fail = []
 for iid, jp, kana in items:
-    ch = chunks(kana)
+    ch = chunks(kana, iid[0] == 's' and int(iid[1:]) >= 709)
     ends = []; s = 0
     for c in ch: s += len(c); ends.append(s)
     a = align(jp, ''.join(ch), tuple(ends))

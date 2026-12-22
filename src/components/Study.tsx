@@ -459,7 +459,7 @@ export function Study() {
           <button className="icon-btn" onClick={undo} disabled={!s.undo} aria-label="Annuler">{Icon.undo()}</button>
         </div>
         <div className="summary rm-summary">
-          <span className="rm-caps tnum">Manche {s.round} sur {s.rounds}</span>
+          <span className="rm-caps tnum">{s.loop ? `Tour ${s.round}` : `Manche ${s.round} sur ${s.rounds}`}</span>
           <RoundMemory before={s.roundFrom.known} roundKeys={(s.answeredKeys ?? []).slice(s.roundFrom.keys ?? 0)} />
           {f === 0 && h === 0 && n > 0 && <span className="rm-clean">Sans faute ✓</span>}
           {missedHere.length > 0 && (
@@ -471,9 +471,9 @@ export function Study() {
               })}
             </div>
           )}
-          <button className="btn block" style={{ marginTop: 10 }} onClick={continueRound}>Continuer · manche {s.round + 1}</button>
+          <button className="btn block" style={{ marginTop: 10 }} onClick={continueRound}>{s.loop ? 'Encore un tour' : `Continuer · manche ${s.round + 1}`}</button>
           <button className="btn plain block" onClick={stopRounds}>Arrêter pour l'instant</button>
-          <p className="muted small" style={{ margin: 0 }}>Encore {left} carte{left > 1 ? 's' : ''}. Si tu arrêtes, elles t'attendront à la prochaine séance.</p>
+          <p className="muted small" style={{ margin: 0 }}>{s.loop ? 'Tes phrases tournent en boucle : les dernières apprises reviennent dans les prochains tours.' : `Encore ${left} carte${left > 1 ? 's' : ''}. Si tu arrêtes, elles t'attendront à la prochaine séance.`}</p>
         </div>
       </motion.div>
     )
@@ -608,6 +608,7 @@ export function Study() {
       </div>
       <div className="study-meta">
         {s.warm.includes(cardKey!) && <span className="chip accent">📝 Échauffement</span>}
+        {s.loop && <span className="chip accent tnum">Tour {s.round}</span>}
         {s.rounds > 1 && <span className="chip accent tnum">Manche {s.round}/{s.rounds}</span>}
         {lapses > 0 && <span className={'chip tnum ' + (lapses >= 3 ? 'warn' : 'miss-chip')}>🔥 raté {lapses} fois</span>}
         <ComboBadge combo={s.combo ?? 0} extra={cardComboBonus((s.combo ?? 0) + 1) ? `+${cardComboBonus((s.combo ?? 0) + 1)} XP` : undefined} />

@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.43 — 521 phrases de voyage, en boucle
+
+- **521 nouvelles phrases de voyage**, découpées en blocs, avec leur traduction et une petite explication : **aéroport, hôtel, gare, bus et taxi, demander son chemin, restaurant, konbini, achats, visites, onsen, santé, problèmes, rencontres**. Certaines sont des phrases qu'**on te dira** (à la caisse, à l'hôtel, dans le train).
+- **Les phrases du mode Exercice tournent en boucle** : à la fin d'un tour, **« Encore un tour »**, aussi longtemps que tu veux. Il n'y a **plus jamais 0 carte**.
+- **Un tour = 10 phrases** : celles à revoir, **celles que tu viens de découvrir** (elles reviennent un tour sur deux), et environ **3 nouvelles**. Pour compléter, celles que tu n'as pas vues depuis le plus longtemps.
+- Revoir une phrase en avance **ne dérègle pas ses révisions** ; un raté, lui, compte.
+- Les phrases découvertes en Exercice **ne prennent plus la place des nouveaux mots** d'« Apprendre ».
+- **Réviser** ouvre toujours le choix du mode, même quand les révisions du jour sont finies.
+- **Première carte plus rapide** : la recherche des phrases d'exemple au début d'une séance prend beaucoup moins de temps.
+- Toutes les nouvelles phrases ont leur **voix japonaise (Kurono)** et leur **voix française** enregistrées.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`), seulement un compteur optionnel en plus. Copie `kioku:backup:avant-v1.43` à la première ouverture.
+
 ## Nouveautés de la version 1.42 — Accueil façon Apple
 
 - **Accueil réduit à l'essentiel** : ta **chambre** (ou ton village) au milieu de l'écran, et **tout en bas**, juste au-dessus de la barre, **trois cercles** : **Réviser** à gauche, la **boule Sora** au centre, **Apprendre** à droite.

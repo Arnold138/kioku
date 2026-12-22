@@ -67,6 +67,7 @@ export interface DayStat {
   nv?: number // phrases naturelles (vidéos) découvertes ce jour-là. Ajouté en v1.4 — optionnel
   nc?: number // nouvelles cartes à trous ce jour-là. Ajouté en v1.13 — optionnel
   nf?: number // nouvelles cartes de forme (verbes, adjectifs) ce jour-là. Ajouté en v1.14 — optionnel
+  nx?: number // parmi `nw`, les phrases découvertes en mode Exercice (elles ne prennent pas la place des nouveaux mots). Ajouté en v1.43 — optionnel
 }
 
 export interface AppState {
@@ -150,7 +151,8 @@ export function mergeStates(a: AppState, b: AppState): AppState {
               ...(cur.nv !== undefined || st.nv !== undefined ? { nv: Math.max(cur.nv ?? 0, st.nv ?? 0) } : {}),
               ...(cur.hd !== undefined || st.hd !== undefined ? { hd: Math.max(cur.hd ?? 0, st.hd ?? 0) } : {}),
               ...(cur.nc !== undefined || st.nc !== undefined ? { nc: Math.max(cur.nc ?? 0, st.nc ?? 0) } : {}),
-              ...(cur.nf !== undefined || st.nf !== undefined ? { nf: Math.max(cur.nf ?? 0, st.nf ?? 0) } : {})
+              ...(cur.nf !== undefined || st.nf !== undefined ? { nf: Math.max(cur.nf ?? 0, st.nf ?? 0) } : {}),
+              ...(cur.nx !== undefined || st.nx !== undefined ? { nx: Math.max(cur.nx ?? 0, st.nx ?? 0) } : {})
             }
           : { ...st }
       }
@@ -227,6 +229,7 @@ export function dayTotal(state: AppState, day: string): DayStat {
     t.hd = (t.hd ?? 0) + (d.hd ?? 0)
     t.nc = (t.nc ?? 0) + (d.nc ?? 0)
     t.nf = (t.nf ?? 0) + (d.nf ?? 0)
+    t.nx = (t.nx ?? 0) + (d.nx ?? 0)
   }
   return t
 }

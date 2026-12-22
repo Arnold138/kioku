@@ -17,12 +17,12 @@ import {
   totalXp,
   type Settings
 } from './state'
-import { type CardState, type Rating, answer, answerPractice, dayKey, dayNumber, newCard } from './scheduler'
+import { type CardState, type Rating, answer, answerPractice, dayKey, dayNumber, isDue, newCard } from './scheduler'
 import { isNaturalId } from './natural'
 import { type CustomCard, type Item, buildCatalog, parseCardId } from './deck'
 import { knownSnap, type KnownSnap } from './roundmem'
 import { addJapaneseTime, undoJapaneseTime, withJapaneseBase } from './jtime'
-import { ALL, type Filter, buildPractice, buildQueue, interleave, pickWarmup, withUnlimitedReviews, withMoreNew, exerciseQueue, NEW_ROUND } from './queue'
+import { ALL, type Filter, buildPractice, buildQueue, interleave, pickWarmup, withUnlimitedReviews, withMoreNew, exerciseRound, NEW_ROUND } from './queue'
 import { ACHIEVEMENTS, TIERS, buildStats, newlyUnlocked, type Achievement } from './achievements'
 import { ALL_CHALLENGES_BONUS, cardComboBonus, challengeProgress, comboKey, comboStepsReached, listenKey, listenReward, rewardStats, type ListenMode, type ListenReward } from './rewards'
 import { examKey, examStats, type ExamMode, type ExamLevel } from './exam'
@@ -41,7 +41,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.42.0'
+export const APP_VERSION = '1.43.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -86,6 +86,7 @@ const LS_BACKUP401 = 'kioku:backup:avant-v1.40.1'
 const LS_BACKUP41 = 'kioku:backup:avant-v1.41'
 const LS_BACKUP411 = 'kioku:backup:avant-v1.41.1'
 const LS_BACKUP42 = 'kioku:backup:avant-v1.42'
+const LS_BACKUP43 = 'kioku:backup:avant-v1.43'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -206,9 +207,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP411)) safeSet(LS_BACKUP411, raw)
   // v1.42 : copie avant l'accueil façon Apple
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP42)) safeSet(LS_BACKUP42, raw)
+  // copie avant la v1.43 (500 phrases de voyage, exercices en boucle)
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP43)) safeSet(LS_BACKUP43, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)
@@ -283,6 +286,8 @@ export interface Session {
   /** numéro de la manche en cours (à partir de 1) et nombre total de manches */
   round: number
   rounds: number
+  /** v1.43 — mode Exercice : les tours s'enchaînent sans fin, jusqu'à « Arrêter ». Phrases du tour en cours. */
+  loop?: string[]
   /** pause entre deux manches : bilan, puis « Continuer » ou « Arrêter » */
   pause: boolean
   /** compteurs au début de la manche en cours (pour le bilan de manche) */
@@ -396,7 +401,8 @@ export const useStore = create<Store>((set, get) => {
       nv: (cur.nv ?? 0) + (delta.nv ?? 0),
       ...(cur.hd !== undefined || delta.hd ? { hd: (cur.hd ?? 0) + (delta.hd ?? 0) } : {}),
       ...(cur.nc !== undefined || delta.nc ? { nc: (cur.nc ?? 0) + (delta.nc ?? 0) } : {}),
-      ...(cur.nf !== undefined || delta.nf ? { nf: (cur.nf ?? 0) + (delta.nf ?? 0) } : {})
+      ...(cur.nf !== undefined || delta.nf ? { nf: (cur.nf ?? 0) + (delta.nf ?? 0) } : {}),
+      ...(cur.nx !== undefined || delta.nx ? { nx: (cur.nx ?? 0) + (delta.nx ?? 0) } : {})
     }
     return { ...state.daily, [day]: { ...(state.daily[day] ?? {}), [dev]: upd } }
   }
@@ -537,7 +543,7 @@ export const useStore = create<Store>((set, get) => {
       learn = sorted.slice(1)
     }
     // fin de manche : petite pause avant la suivante (les cartes ratées de la manche sont déjà revues, cf. « learn ahead »)
-    if (!id && s.later.length) return { ...s, queue, learn, current: null, revealed: false, pause: true }
+    if (!id && (s.later.length || s.loop)) return { ...s, queue, learn, current: null, revealed: false, pause: true }
     if (!id) return { ...s, current: null, finished: true }
     return { ...s, queue, learn, current: id, revealed: false, shownAt: now }
   }
@@ -640,8 +646,8 @@ export const useStore = create<Store>((set, get) => {
       if (practice) {
         queue = buildPractice(state, items, f, extra)
       } else if (f.exo) {
-        // v1.34 : mode Exercice
-        queue = exerciseQueue(state, items, now, f.exo)
+        // v1.43 : mode Exercice, un premier tour ; les suivants sont choisis au fur et à mesure (continueRound)
+        queue = exerciseRound(state, items, now, f.exo)
       } else {
         const q = buildQueue(state, items, f, now, extra)
         // phrases d'échauffement : en tête de séance, retirées du reste de la file pour ne pas les voir deux fois
@@ -660,7 +666,7 @@ export const useStore = create<Store>((set, get) => {
       }
       const total = queue.length
       // v1.35 : les nouveaux mots arrivent par lots de 5
-      const split = splitRounds(queue, f.scope === 'new' ? NEW_ROUND : state.settings.chunk ?? 10)
+      const split = f.exo ? { first: queue, later: [], rounds: 1 } : splitRounds(queue, f.scope === 'new' ? NEW_ROUND : state.settings.chunk ?? 10)
       const s: Session = {
         filter: f,
         extra,
@@ -668,6 +674,7 @@ export const useStore = create<Store>((set, get) => {
         later: split.later,
         round: 1,
         rounds: split.rounds,
+        ...(f.exo && queue.length ? { loop: queue } : {}),
         pause: false,
         roundFrom: { answered: 0, forgot: 0, missed: 0, hard: 0, keys: 0, known: knownSnap(state, items) },
         learn: [],
@@ -699,12 +706,15 @@ export const useStore = create<Store>((set, get) => {
       const s = get().session
       if (!s || !s.pause) return
       const now = Date.now()
+      // v1.43 : tour suivant du mode Exercice (la barre repart de zéro à chaque tour)
+      const next = s.loop ? exerciseRound(get().state, get().items, now, s.filter.exo, s.loop) : null
       const left = Math.max(1, s.rounds - s.round)
       const size = Math.ceil(s.later.length / left)
       const ns: Session = {
         ...s,
-        queue: [...s.queue, ...s.later.slice(0, size)],
+        queue: next ?? [...s.queue, ...s.later.slice(0, size)],
         later: s.later.slice(size),
+        ...(next ? { loop: next, total: next.length, done: 0 } : {}),
         round: s.round + 1,
         pause: false,
         roundFrom: { answered: s.answered, forgot: s.forgot, missed: s.missed.length, hard: s.hard ?? 0, keys: (s.answeredKeys ?? []).length, known: knownSnap(get().state, get().items) },
@@ -742,7 +752,9 @@ export const useStore = create<Store>((set, get) => {
       const ret = state.settings.retention ?? 0.9
       // v1.20 : une carte déjà répondue dans cette séance et déjà « retenue » (Hésitant) se révise sans toucher au planning ;
       // seul un raté le modifie. Le planning a été fixé à sa première réponse.
-      const repeat = !s.practice && (s.answeredKeys ?? []).includes(key) && card.s === 'review'
+      // v1.43 : pareil pour une phrase revue en boucle avant sa date (mode Exercice)
+      const early = !!s.filter.exo && card.s === 'review' && !isDue(card, now, dn)
+      const repeat = early || (!s.practice && (s.answeredKeys ?? []).includes(key) && card.s === 'review')
       const out = s.practice || repeat ? answerPractice(card, r, now, dn, ret) : answer(card, r, now, dn, ret)
 
       const beforeLevel = levelFromXp(totalXp(state)).level
@@ -767,7 +779,8 @@ export const useStore = create<Store>((set, get) => {
         nc: wasNew && dir === 'c' ? 1 : 0, // v1.13 : cartes à trous (quota à part)
         nf: wasNew && dir === 'f' ? 1 : 0, // v1.14 : cartes de forme (quota à part)
         nv: wasNew && natural ? 1 : 0, // phrases naturelles : comptées à part (elles ne prennent pas la place des mots du jour)
-        rv: card.s === 'review' && !s.practice ? 1 : 0, // compte pour le quota de révisions du jour
+        nx: wasNew && s.filter.exo ? 1 : 0,
+        rv: card.s === 'review' && !s.practice && !early ? 1 : 0, // compte pour le quota de révisions du jour
         xp,
         sec
       })
