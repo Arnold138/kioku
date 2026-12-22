@@ -4,6 +4,15 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.45 — Barre du bas en icônes seules
+
+- **Plus aucun mot dans la barre du bas** : seulement les icônes, plus épuré.
+- L'onglet **Révision** devient un **livre ouvert** tout simple (à la place de la maison).
+- La pastille rouge des cartes à revoir reste, décalée pour ne pas cacher le livre.
+- Les noms des onglets restent lus par **VoiceOver**.
+
+**Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.45` à la première ouverture.
+
 ## Nouveautés de la version 1.44.1 — Sora te corrige vraiment, en mode facile
 
 - **Un correcteur écoute chacune de tes phrases** pendant la conversation, prononciation comprise. Une phrase **compréhensible mais fausse** n'est plus laissée passer.

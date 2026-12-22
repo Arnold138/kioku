@@ -19,7 +19,7 @@ import { configureVoice } from './lib/tts'
 
 type Tab = 'home' | 'library' | 'progress' | 'settings'
 const TABS: Array<{ id: Tab; label: string; icon: (a?: boolean) => JSX.Element }> = [
-  { id: 'home', label: 'Révision', icon: Icon.home },
+  { id: 'home', label: 'Révision', icon: Icon.book },
   { id: 'library', label: 'Cartes', icon: Icon.cards },
   { id: 'progress', label: 'Progrès', icon: Icon.chart },
   { id: 'settings', label: 'Réglages', icon: Icon.gear }
@@ -145,9 +145,9 @@ export default function App() {
 
       <nav className="tabbar">
         {TABS.map((t) => (
-          <button key={t.id} className={'tab' + (tab === t.id ? ' active' : '')} onClick={() => setTab(t.id)}>
+          <button key={t.id} className={'tab' + (tab === t.id ? ' active' : '')} onClick={() => setTab(t.id)} aria-label={t.label} aria-current={tab === t.id ? 'page' : undefined}>
+            {/* v1.45 : seulement l'icône, le nom reste lu par VoiceOver */}
             {t.icon(tab === t.id)}
-            {t.label}
             {t.id === 'home' && dueTotal > 0 && <span className="dot tnum">{dueTotal > 99 ? '99+' : dueTotal}</span>}
           </button>
         ))}

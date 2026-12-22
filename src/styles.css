@@ -617,6 +617,9 @@ a { color: var(--accent); }
 .tabbar { left: 16px; right: 16px; bottom: max(6px, calc(var(--safe-b) - 14px)); padding: 6px; border-radius: 26px; background: var(--glass); border: 1px solid var(--card-border); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
 .tab { border-radius: 18px; padding: 8px 0 7px; color: var(--muted); }
 .tab.active { background: var(--accent-soft); color: var(--accent); }
+/* v1.45 : barre du bas sans texte, seulement les icônes */
+.tabbar .tab { padding: 11px 0; }
+.tabbar .tab .dot { top: 3px; right: calc(50% - 34px); }
 
 /* ── accueil ── */
 .home2 { display: flex; flex-direction: column; gap: 14px; margin: calc(-1 * (var(--safe-t) + 22px)) -16px 0; }
@@ -1446,7 +1449,7 @@ a { color: var(--accent); }
 .home3-art > svg { display: block; width: 100%; }
 .home3 .vb-top { color: var(--text); }
 .home3 .glass-chip { color: var(--text); background: var(--glass); border-color: var(--line); }
-.home3-dock { position: absolute; left: 24px; right: 24px; bottom: calc(max(6px, var(--safe-b) - 14px) + 84px); z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; }
+.home3-dock { position: absolute; left: 24px; right: 24px; bottom: calc(max(6px, var(--safe-b) - 14px) + 76px); z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; }
 .dock-btn { width: 88px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 600; -webkit-tap-highlight-color: transparent; transition: transform 0.12s; }
 .dock-btn:active { transform: scale(0.94); }
 .dock-btn[aria-disabled='true'] { opacity: 0.55; }
