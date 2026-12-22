@@ -3,10 +3,12 @@ import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
 import { keepAwake, setMicAudioSession } from '../lib/tts'
-import { getStatus, toKana, toFr, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
+import { getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
+import { GlossSheet } from './TapSentence'
 import { buildVocab } from '../lib/kaiwa/vocab'
 import { buildPrompt } from '../lib/kaiwa/prompt'
-import { startLevel, LEVEL_NAME } from '../lib/kaiwa/level'
+import { startLevel, clampLevel, LEVEL_NAME } from '../lib/kaiwa/level'
+import { EASY_START } from '../lib/kaiwa/struggle'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repOf, sceneById, sceneOfDay, type Scene } from '../lib/kaiwa/scenes'
 import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
@@ -96,8 +98,8 @@ export function Kaiwa() {
   const releaseMic = () => { releaseMicStream(micStream.current); micStream.current = null }
 
   const open = async (m: KaiwaMode) => {
-    const base = startLevel(mem.level).level
-    const level = (prefs.slow ? Math.min(base, 2) : base) as typeof base
+    // v1.44.1 : toujours en facile au départ (une phrase, lentement) ; il monte quand il dit « on va un peu plus loin »
+    const level = clampLevel(Math.min(startLevel(mem.level).level, EASY_START))
     const voiceHelp = prefs.fr === 'voice'
     const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
     const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
@@ -324,7 +326,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
   useEffect(() => {
     if (snap.stuck && !snap.hints && !snap.hintsState) void session?.hints(known)
   }, [snap.stuck]) // eslint-disable-line react-hooks/exhaustive-deps
-  const label = snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
+  const label = snap.explaining && snap.status !== 'connecting' ? (snap.status === 'speaking' ? 'Sora t\'explique en français…' : 'En français · dis « c\'est bon » pour reprendre') : snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
   const orbScale = snap.status === 'listening' && snap.hearing ? 1 + Math.min(0.25, snap.peak * 1.6) : 1
   // v1.40.1 : la sphère respire avec la voix de Sora (lu à chaque image, sans re-rendu React)
   const orbRef = useRef<HTMLDivElement>(null)
@@ -366,6 +368,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
           <button key={d} className={'kw-mini-chip' + (prefs.display === d ? ' on' : '')} onClick={() => setPrefs({ display: d })} aria-pressed={prefs.display === d}>{d === 'kanji' ? '漢字' : d === 'kana' ? 'かな' : 'rōmaji'}</button>
         ))}
         <button className={'kw-mini-chip' + (prefs.fr !== 'off' ? ' on' : '')} onClick={() => setPrefs({ fr: prefs.fr === 'off' ? 'screen' : 'off' })} aria-pressed={prefs.fr !== 'off'}>FR</button>
+        <button className={'kw-mini-chip' + (snap.explaining ? ' on' : '')} onClick={() => (snap.explaining ? session?.done() : session?.explain())} aria-pressed={!!snap.explaining}>Explique</button>
         <button className={'kw-mini-chip' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow} aria-label="Plus lentement">ゆっくり</button>
       </div>
       {notice && <p className="kw-notice" role="status">{notice}</p>}
@@ -394,7 +397,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
       {snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? (
         <Hints hints={snap.hints} state={snap.hintsState} retry={() => session?.hints(known)} display={prefs.display} />
       ) : null}
-      {snap.status === 'listening' && !snap.stuck && !snap.hints && !snap.hintsState && (
+      {snap.status === 'listening' && !snap.explaining && !snap.stuck && !snap.hints && !snap.hintsState && (
         <button className="kw-idea-btn" onClick={() => session?.hints(known)}>💡 Des idées pour répondre</button>
       )}
 
@@ -403,7 +406,9 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /></svg>
         </button>
         <MainButton snap={snap} prefs={prefs} session={session} />
-        <button className="kw-round txt" onClick={() => session?.simpler()} aria-label="Plus simple">Plus<br />simple</button>
+        {snap.explaining
+          ? <button className="kw-round txt kw-ok" onClick={() => session?.done()} aria-label="C'est bon, on reprend">C'est<br />bon</button>
+          : <button className="kw-round txt" onClick={() => session?.simpler()} aria-label="Plus simple">Plus<br />simple</button>}
       </div>
     </>
   )
@@ -494,6 +499,9 @@ function SoraFr({ line }: { line: Line }) {
 
 function SoraText({ line, display, newWord }: { line: Line; display: Display; newWord?: string }) {
   const [kana, setKana] = useState<string | null>(line.kana ?? null)
+  // v1.44.1 : la phrase découpée en mots arrive en arrière-plan ; Sora n'attend jamais après elle
+  const [words, setWords] = useState<GlossWord[] | null>(null)
+  const [open, setOpen] = useState<number | null>(null)
   useEffect(() => {
     setKana(line.kana ?? null)
     if (display === 'kanji' || line.kana || line.lang === 'fr' || !line.done || !line.text.trim()) return
@@ -501,7 +509,29 @@ function SoraText({ line, display, newWord }: { line: Line; display: Display; ne
     toKana(line.text).then((k) => alive && setKana(k)).catch(() => {})
     return () => { alive = false }
   }, [line.id, line.done, display]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setWords(null)
+    setOpen(null)
+    if (line.lang === 'fr' || !line.done || !line.text.trim()) return
+    let alive = true
+    toGloss(line.text).then((w) => alive && setWords(w)).catch(() => {})
+    return () => { alive = false }
+  }, [line.id, line.done, line.lang]) // eslint-disable-line react-hooks/exhaustive-deps
   if (line.lang === 'fr') return <p className="kw-sora fr">{line.text}</p>
+  if (words) {
+    const show = (w: GlossWord) => (display === 'kanji' ? w.s : display === 'romaji' ? toRomaji(w.r || w.s) + ' ' : w.r || w.s)
+    const tappable = (w: GlossWord) => !!(w.fr || w.g || w.base)
+    return (
+      <>
+        <p className={'kw-sora tap-sent' + (display === 'romaji' ? ' ro' : ' jp')}>
+          {words.map((w, i) => tappable(w)
+            ? <span key={i} role="button" tabIndex={0} className={'tap-w' + (open === i ? ' on' : '') + (w.s === newWord ? ' nw' : '')} onClick={(e) => { e.stopPropagation(); setOpen(open === i ? null : i) }} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(i) }}>{show(w)}</span>
+            : <span key={i}>{show(w)}</span>)}
+        </p>
+        <GlossSheet words={open == null || !words[open] ? [] : [words[open]]} onClose={() => setOpen(null)} />
+      </>
+    )
+  }
   if (display === 'kanji') return <p className="kw-sora jp">{marked(line.text, line.unknown ?? [], newWord)}</p>
   if (!kana) return <p className="kw-sora jp dim">{line.text}</p>
   return <p className={'kw-sora' + (display === 'romaji' ? ' ro' : ' jp')}>{display === 'romaji' ? toRomaji(kana) : kana}</p>

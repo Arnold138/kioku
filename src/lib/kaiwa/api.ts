@@ -74,3 +74,22 @@ export async function toFr(text: string): Promise<string> {
   frPending.set(text, p)
   return p
 }
+
+/** v1.44.1 : une réplique de Sora découpée en mots (sens, lecture, forme de base), pour toucher un mot. */
+export interface GlossWord { s: string; r: string; base?: string; baseR?: string; fr?: string; g?: string }
+const glossCache = new Map<string, GlossWord[] | null>()
+const glossPending = new Map<string, Promise<GlossWord[] | null>>()
+/** Mis bout à bout, les morceaux doivent redonner la phrase ; sinon on garde l'affichage normal. */
+export const glossFits = (text: string, words: GlossWord[]) => words.length > 0 && words.map((w) => w.s).join('').replace(/\s/g, '') === text.replace(/\s/g, '')
+export async function toGloss(text: string): Promise<GlossWord[] | null> {
+  if (glossCache.has(text)) return glossCache.get(text) ?? null
+  const wait = glossPending.get(text)
+  if (wait) return wait
+  const p = call<{ words?: GlossWord[] }>('gloss', { text })
+    .then((r) => { const w = r.words && glossFits(text, r.words) ? r.words : null; glossCache.set(text, w); return w })
+    .finally(() => glossPending.delete(text))
+  glossPending.set(text, p)
+  return p
+}
+/** Pour les tests et l'aperçu : un découpage déjà connu. */
+export const seedGloss = (text: string, words: GlossWord[]) => { glossCache.set(text, glossFits(text, words) ? words : null) }
