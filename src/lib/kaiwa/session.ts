@@ -7,6 +7,11 @@ import { clampLevel, nextLevel, type Level, type LevelState } from './level'
 import { tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
 import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, asksHarder, asksEasier, type CheckResult } from './struggle'
 
+
+/** v1.45.2 : la limite gratuite de Google (quota, 429) */
+export const QUOTA_RE = /quota|exhaust|rate.?limit|429|too many/i
+export const QUOTA_MSG = "Tu as atteint la limite gratuite de Google pour l'instant. Elle se recharge toute seule : réessaie un peu plus tard."
+
 export type KaiwaMode = 'fluide' | 'strict'
 export type Status = 'connecting' | 'speaking' | 'listening' | 'thinking' | 'ended' | 'error'
 
@@ -285,8 +290,9 @@ export class KaiwaSession {
       ws.onerror = () => { if (!ready) { clearTimeout(guard); reject(new KaiwaError('Connexion à Gemini impossible.', 'network')) } }
       ws.onclose = (ev) => {
         clearTimeout(guard)
-        if (!ready) reject(new KaiwaError(`Gemini a refusé la séance${ev.reason ? ` : ${ev.reason}` : ''}.`))
-        else if (!this.closed) void this.stop()
+        if (!ready) reject(QUOTA_RE.test(ev.reason) ? new KaiwaError(QUOTA_MSG, 'capped') : new KaiwaError(`Gemini a refusé la séance${ev.reason ? ` : ${ev.reason}` : ''}.`))
+        // v1.45.2 : Google coupe parce que la limite gratuite est atteinte → on le dit clairement
+        else if (!this.closed) { if (QUOTA_RE.test(ev.reason)) this.fail(new KaiwaError(QUOTA_MSG, 'capped')); else void this.stop() }
       }
       ws.onmessage = async (ev) => {
         const txt = typeof ev.data === 'string' ? ev.data : await (ev.data as Blob).text()

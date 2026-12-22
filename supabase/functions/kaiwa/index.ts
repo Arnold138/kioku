@@ -1,7 +1,7 @@
-// Kioku 会話 (v1.44.1) — fonction Supabase « kaiwa ».
+// Kioku 会話 (v1.45.2) — fonction Supabase « kaiwa ».
 // Elle garde la clé Gemini côté serveur, compte les minutes du mois (plafond) et parle à Gemini à la place de l'app.
 // Secrets à créer dans Supabase (Edge Functions → Secrets) : GEMINI_API_KEY (obligatoire).
-// Optionnels : KAIWA_CAP_MIN (plafond mensuel, 300 par défaut), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
+// Optionnels : KAIWA_CAP_MIN (plafond mensuel ; v1.45.2 : aucun par défaut, seule la limite gratuite de Google compte), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const API = 'https://generativelanguage.googleapis.com/v1beta'
@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
 const KEY = () => Deno.env.get('GEMINI_API_KEY') ?? ''
-const CAP_SEC = () => Math.max(1, Number(Deno.env.get('KAIWA_CAP_MIN') ?? '300')) * 60
+const CAP_SEC = () => Math.max(1, Number(Deno.env.get('KAIWA_CAP_MIN') ?? '100000')) * 60
 const month = () => new Date().toISOString().slice(0, 7)
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -98,6 +98,8 @@ async function gemini(model: string, body: unknown) {
   return JSON.parse(txt)
 }
 
+// v1.45.2 : la limite gratuite de Google est atteinte (429) → message clair, elle se recharge toute seule
+const QUOTA_MSG = "Tu as atteint la limite gratuite de Google pour l'instant. Elle se recharge toute seule : réessaie un peu plus tard."
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Modèle retiré ou inconnu : on l'écarte pour de bon. */
 const gone = (e: GeminiError) => e.status === 404 || (e.status === 400 && /not (found|supported)|no longer/i.test(e.message))
@@ -141,6 +143,7 @@ async function generate(kind: 'text' | 'tts', body: unknown, fast = false) {
       }
     }
   }
+  if (last instanceof GeminiError && last.status === 429) throw new Error(QUOTA_MSG)
   if (last instanceof GeminiError && busy(last)) throw new Error('Gemini est très demandé en ce moment. Réessaie dans une minute.')
   throw last
 }
@@ -443,6 +446,7 @@ async function liveToken(uid: string, b: { system: string; voice?: string; ptt?:
       const token = j.name ?? j.token?.name
       if (token) return { wsUrl: `${WS_CONSTRAINED}?access_token=${encodeURIComponent(token)}`, setup, model: m.live, maxSec: minutes * 60 }
     }
+    if (r.status === 429) throw new Error(QUOTA_MSG)
     lastErr = `${r.status} ${txt.slice(0, 300)}`
   }
   throw new Error(`Jeton Gemini Live refusé : ${lastErr}`)
