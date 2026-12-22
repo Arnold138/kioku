@@ -1,4 +1,4 @@
-// Kioku 会話 (v1.40.1) — fonction Supabase « kaiwa ».
+// Kioku 会話 (v1.44.1) — fonction Supabase « kaiwa ».
 // Elle garde la clé Gemini côté serveur, compte les minutes du mois (plafond) et parle à Gemini à la place de l'app.
 // Secrets à créer dans Supabase (Edge Functions → Secrets) : GEMINI_API_KEY (obligatoire).
 // Optionnels : KAIWA_CAP_MIN (plafond mensuel, 300 par défaut), GEMINI_LIVE_MODEL, GEMINI_TEXT_MODEL, GEMINI_TTS_MODEL.
@@ -335,6 +335,38 @@ async function translate(b: { text: string }) {
   return { fr: (res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '').trim() }
 }
 
+// v1.44.1 : correcteur à part. Le modèle Live a tendance à « comprendre » et laisser passer ; ici un juge
+// écoute la phrase d'Arnold (l'audio, donc la prononciation aussi) et dit franchement si elle est correcte.
+const CHECK_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    heard: { type: 'STRING', description: "ce qu'Arnold a vraiment dit, transcrit fidèlement avec ses fautes et sa prononciation réelle (kana/kanji), sans corriger" },
+    lang: { type: 'STRING', enum: ['ja', 'fr', 'none'], description: 'langue principale de sa phrase ; none s’il ne dit rien de clair' },
+    verdict: { type: 'STRING', enum: ['ok', 'small', 'big'], description: 'ok : correcte et naturelle ; small : correcte mais raide ; big : incorrecte (même compréhensible)' },
+    type: { type: 'STRING', enum: ['particule', 'vocabulaire', 'conjugaison', 'prononciation', 'ordre', 'naturel', 'autre'] },
+    point: { type: 'STRING', description: 'le point en 1 à 3 mots (ex. « に/で », « 借りる », « っ »)' },
+    said: { type: 'STRING', description: 'le morceau fautif tel qu’il l’a dit' },
+    correct: { type: 'STRING', description: 'toute sa phrase corrigée, japonais naturel à son niveau' },
+    correct_kana: { type: 'STRING' },
+    fr: { type: 'STRING', description: 'le sens de la phrase corrigée, en français' },
+    explain: { type: 'STRING', description: "en français, 1 ou 2 phrases simples : ce qui n'allait pas et pourquoi (ex. « Tu as dit かします, ça veut dire prêter ; pour emprunter c'est かります. »)" },
+  },
+  required: ['heard', 'lang', 'verdict'],
+}
+
+async function check(b: { audio?: string; mime?: string; heard?: string; sora?: string; level?: number }) {
+  const parts: unknown[] = []
+  if (b.audio) parts.push({ inlineData: { mimeType: b.mime || 'audio/wav', data: b.audio } })
+  parts.push({ text: `Sora (son partenaire) venait de dire : 「${String(b.sora ?? '').slice(0, 300)}」\nTranscription automatique de sa réponse (peut être déjà « corrigée » par erreur, fie-toi d'abord à l'audio) : 「${String(b.heard ?? '').slice(0, 300)}」\nPalier : ${b.level ?? 3} sur 5.` })
+  const res = await generate('text', {
+    systemInstruction: { parts: [{ text: "Tu es un correcteur de japonais exigeant mais juste pour Arnold, un Français de niveau JLPT N4-N3, qui parle avec un partenaire japonais. Écoute sa réponse et juge-la. Sois franc : une phrase qu'un Japonais comprendrait mais qui n'est pas correcte est « big » (mauvais mot, mauvaise particule, mauvaise conjugaison, ordre faux, mot qui manque, ou prononciation qui change le mot : voyelle longue oubliée おばさん/おばあさん, っ oublié きて/きって, ん, つ/す, ら行…). Une phrase correcte mais raide ou peu naturelle est « small ». Une phrase correcte et naturelle, ou une simple réponse courte correcte (はい, そうです…), est « ok ». S'il parle français ou ne dit rien de clair, verdict ok et lang fr ou none. Ne corrige que la faute la plus importante. Jamais de rōmaji." }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: CHECK_SCHEMA, temperature: 0.1, maxOutputTokens: 1024 },
+  }, true)
+  const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
+  return JSON.parse(raw)
+}
+
 async function reading(b: { text: string }) {
   const res = await generate('text', {
     systemInstruction: { parts: [{ text: "Réécris le texte japonais donné entièrement en kana (hiragana, katakana pour les mots étrangers), sans rien ajouter ni enlever, ponctuation gardée. Réponds avec le texte seul." }] },
@@ -418,6 +450,7 @@ Deno.serve(async (req) => {
     if (action === 'reading') return json(await reading(b))
     if (action === 'hints') return json(await hints(b))
     if (action === 'translate') return json(await translate(b))
+    if (action === 'check') return json(await check(b))
     return json({ error: 'Action inconnue.' }, 400)
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500)

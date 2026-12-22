@@ -4,8 +4,8 @@ import { call, reportUsage, KaiwaError } from './api'
 import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
 import { checkReply } from './vocab'
 import { clampLevel, nextLevel, type Level, type LevelState } from './level'
-import { tooHardNote, silenceNote, voiceHelpNote, struggleNote } from './prompt'
-import { StruggleWatch, realErrors } from './struggle'
+import { tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote } from './prompt'
+import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, type CheckResult } from './struggle'
 
 export type KaiwaMode = 'fluide' | 'strict'
 export type Status = 'connecting' | 'speaking' | 'listening' | 'thinking' | 'ended' | 'error'
@@ -63,6 +63,8 @@ export interface Snapshot {
   sceneEnded: boolean
   /** v1.37 : c'est à lui de parler et il n'a encore rien dit depuis quelques secondes */
   stuck?: boolean
+  /** v1.44.1 : Sora explique en français et y reste jusqu'à ce qu'il dise « c'est bon » */
+  explaining?: boolean
   /** v1.37 : idées de début de phrase pour la réplique en cours */
   hints?: Hint[]
   hintsState?: 'loading' | 'error'
@@ -122,6 +124,13 @@ export class KaiwaSession {
   private errsAtTurn = 0
   private strictNote = ''
   private lastMeTurn?: number
+  // v1.44.1 : correcteur à part (audio + texte de sa dernière phrase) et mode explication
+  private turnAudio: ArrayBuffer[] = []
+  private meTurnText = ''
+  private turnChecked = false
+  private turnActed = false
+  private lastCheck: CheckResult | null = null
+  private explainAt = 0
   private busy = false
   private slowAlways = false
   private live = false
@@ -234,6 +243,9 @@ export class KaiwaSession {
       this.set({ peak })
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
       if (this.o.ptt && !this.streaming) return
+      // v1.44.1 : on garde l'audio de sa réplique (15 s max) pour le correcteur
+      this.turnAudio.push(pcm)
+      if (this.turnAudio.length > 150) this.turnAudio.shift()
       this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }))
       if (!this.o.ptt && peak > 0.06) this.clearSilence()
     }, this.micCtx, this.o.micStream)
@@ -283,6 +295,11 @@ export class KaiwaSession {
       const parts = ((sc.modelTurn as { parts?: Array<{ inlineData?: { data: string; mimeType?: string } }> } | undefined)?.parts) ?? []
       for (const p of parts) {
         if (p.inlineData?.data) {
+          if (this.meTurnText.trim() && !this.turnChecked) {
+            // Sora commence à répondre : sa réplique à lui est finie → on la fait vérifier en parallèle
+            this.turnChecked = true
+            void this.runCheck(this.turnAudio.slice(), this.meTurnText.trim())
+          }
           this.player.push(fromBase64(p.inlineData.data), rateOf(p.inlineData.mimeType ?? ''))
           if (this.s.status !== 'speaking') this.set({ status: 'speaking' })
           this.clearSilence()
@@ -294,6 +311,8 @@ export class KaiwaSession {
       if (inp) {
         this.appendTo('me', inp)
         this.clearSilence()
+        this.meTurnText += inp
+        this.onHeard(this.meTurnText)
       }
       if (sc.interrupted) {
         // v1.40 : il a coupé la parole à Sora, comme dans un vrai appel → elle se tait tout de suite et l'écoute
@@ -301,6 +320,9 @@ export class KaiwaSession {
         const last = this.s.lines[this.s.lines.length - 1]
         if (last && last.who === 'sora' && !last.done) this.updateLine(last.id, { done: true })
         this.set({ status: 'listening' })
+        this.meTurnText = ''
+        this.turnChecked = false
+        this.turnActed = false
       }
       if (sc.turnComplete) this.onLiveTurnDone()
     }
@@ -321,6 +343,8 @@ export class KaiwaSession {
       const ja = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text) && !/[a-zA-Zàéèç]{4,}/.test(text)
       const c = ja ? checkReply(text, this.s.level, this.o.runs, this.s.newWord ? [this.s.newWord.word] : []) : null
       this.updateLine(last.id, { done: true, lang: ja ? 'ja' : 'fr', unknown: c?.unknown.length ? c.unknown : undefined })
+      // v1.44.1 : l'écran suit la langue de Sora (français = explication en cours, japonais = scène reprise)
+      if (text && Date.now() - this.explainAt > 4000 && !!this.s.explaining === ja) this.set({ explaining: !ja })
       if (c && !c.ok) this.sendText(tooHardNote(c.unknown, c.tooLong, c.questions, this.s.level), false)
       // v1.41.1 : erreurs notées par Sora pendant ce tour ; deux tours ratés de suite → pause en français tout de suite
       const errs = realErrors(this.s.errors.slice(this.errsAtTurn))
@@ -335,6 +359,11 @@ export class KaiwaSession {
     }
     this.set({ status: 'listening' })
     this.nudgedThisTurn = false
+    // v1.44.1 : nouvelle réplique d'Arnold à venir
+    this.turnAudio = []
+    this.meTurnText = ''
+    this.turnChecked = false
+    this.turnActed = false
     // v1.37 : Sora attend qu'il ait fini de chercher ses mots. Après 7 s sans rien dire, les idées de début
     // de phrase apparaissent ; Sora ne relance (plus simplement) qu'après 40 s, et seulement en mode Libre.
     const wait = (ms: number, then: () => void) => {
@@ -427,10 +456,26 @@ export class KaiwaSession {
     try {
       const lvlNote = `[Kioku] Palier à utiliser pour ta réplique : ${this.lv.level}.`
       const base = t.silent ? `[Kioku] Arnold n'a rien dit depuis 10 secondes. ${lvlNote}` : t.note ? `${t.note} ${lvlNote}` : lvlNote
-      const text = this.strictNote ? `${this.strictNote} ${base}` : base
+      const explaining = this.s.explaining ? "[Kioku] MODE EXPLICATION en cours : réponds en français. Si Arnold dit « c'est bon » (ou « j'ai compris », « on reprend »), repasse en japonais et reprends la scène là où elle s'était arrêtée. " : ''
+      const text = explaining + (this.strictNote ? `${this.strictNote} ${base}` : base)
       this.strictNote = ''
-      let r = await call<StrictReply>('strict', { system: this.o.system, history: this.history, audio: t.wav ? toBase64(t.wav) : undefined, mime: 'audio/wav', text, sec: Math.round((t.sec ?? 0) + 6) })
+      const audio = t.wav ? toBase64(t.wav) : undefined
+      // v1.44.1 : le correcteur écoute sa phrase en même temps (pas de temps perdu quand tout va bien)
+      const sora = this.history.filter((h) => h.role === 'model').pop()?.text ?? ''
+      const [r0, chk] = await Promise.all([
+        call<StrictReply>('strict', { system: this.o.system, history: this.history, audio, mime: 'audio/wav', text, sec: Math.round((t.sec ?? 0) + 6) }),
+        audio && !this.s.explaining ? call<CheckResult>('check', { audio, mime: 'audio/wav', sora, level: this.lv.level }).catch(() => null) : Promise.resolve(null),
+      ])
+      let r = r0
       const heard = (r.heard ?? '').trim()
+      if (this.s.explaining && heard && saysDone(heard) && !asksExplain(heard)) this.set({ explaining: false })
+      if (needsPause(chk) && r.lang !== 'fr') {
+        // phrase fausse que Sora allait laisser passer → elle s'arrête et explique en français
+        this.noteCheck(chk)
+        this.set({ explaining: true })
+        const r2 = await call<StrictReply>('strict', { system: this.o.system, history: [...this.history, { role: 'user', text: heard || chk.heard || '' }], text: explainNote({ ...chk, heard: heard || chk.heard }), sec: 3 })
+        r = { ...r, reply: r2.reply, kana: r2.kana, fr: r2.fr, lang: 'fr' }
+      } else if (chk) this.noteCheck(chk)
       if (!t.wav && !t.silent) {
         // début de séance ou consigne (« Plus simple ») : gardée dans l'historique pour que les tours restent alternés
         this.history.push({ role: 'user', text: t.note ?? '(début de la séance)' })
@@ -584,6 +629,82 @@ export class KaiwaSession {
   setMuted(muted: boolean) {
     this.set({ muted, peak: 0 })
     if (muted) this.clearSilence()
+  }
+
+  // ───────── v1.44.1 : correcteur et mode explication ─────────
+
+  /** Ce qu'il dit, au fil de la transcription : « explique en français » ou « c'est bon ». */
+  private onHeard(t: string) {
+    if (this.turnActed) return
+    if (this.s.explaining) {
+      if (saysDone(t) && !asksExplain(t)) { this.turnActed = true; this.done() }
+    } else if (asksExplain(t)) {
+      this.turnActed = true
+      void this.explain(true)
+    }
+  }
+
+  /** Le correcteur écoute sa dernière phrase (Direct). Phrase fausse → Sora s'arrête et explique en français. */
+  private async runCheck(chunks: ArrayBuffer[], heard: string) {
+    if (this.s.explaining || this.turnActed || /[a-zàâçéèêîôûù]{4,}/i.test(heard) && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(heard)) return
+    const sora = [...this.s.lines].reverse().find((l) => l.who === 'sora' && l.done)?.text ?? ''
+    let c: CheckResult | null = null
+    try {
+      c = await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level })
+    } catch { return }
+    if (this.closed || this.s.explaining || this.turnActed) return
+    this.noteCheck(c)
+    if (needsPause(c)) {
+      this.turnActed = true
+      this.enterExplain(c, false)
+    }
+  }
+
+  /** La correction va dans le bilan (et s'affiche à l'écran), sans doublon avec ce que Sora a noté. */
+  private noteCheck(c: CheckResult | null) {
+    if (!c || c.lang !== 'ja' || c.verdict === 'ok' || !c.correct) { if (c) this.lastCheck = null; return }
+    this.lastCheck = c
+    if (this.s.errors.some((e) => e.correct === c.correct)) return
+    const type = c.verdict === 'small' ? 'naturel' : c.type || 'autre'
+    this.onTool('log_error', { type, point: c.point ?? '', said: c.said || c.heard || '', correct: c.correct, correct_kana: c.correct_kana ?? '', fr: c.fr ?? '', explain: c.explain ?? '' })
+  }
+
+  private enterExplain(c: CheckResult | null, asked: boolean) {
+    this.set({ explaining: true, stuck: false, hints: undefined, hintsState: undefined })
+    this.explainAt = Date.now()
+    this.clearSilence()
+    const note = explainNote(c ?? undefined, asked)
+    if (this.o.mode === 'fluide') {
+      this.player.stop()
+      this.sendText(note, true)
+    } else if (!this.busy) {
+      this.recOn = false
+      this.player.stop()
+      void this.strictTurn({ note })
+    } else this.strictNote = note
+  }
+
+  /** « Explique » (bouton ou à la voix) : Sora passe en français sur sa dernière phrase. */
+  async explain(asked = true) {
+    if (this.s.explaining) return
+    this.enterExplain(asked ? this.lastCheck : null, asked)
+    this.lastCheck = null
+  }
+
+  /** « C'est bon » (bouton ou à la voix) : retour en japonais, au même moment de la scène. */
+  done() {
+    if (!this.s.explaining) return
+    this.set({ explaining: false })
+    this.explainAt = Date.now()
+    const note = resumeNote(this.s.level)
+    if (this.o.mode === 'fluide') {
+      this.player.stop()
+      this.sendText(note, true)
+    } else if (!this.busy) {
+      this.recOn = false
+      this.player.stop()
+      void this.strictTurn({ note })
+    }
   }
 
   async simpler() {

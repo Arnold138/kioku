@@ -324,7 +324,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
   useEffect(() => {
     if (snap.stuck && !snap.hints && !snap.hintsState) void session?.hints(known)
   }, [snap.stuck]) // eslint-disable-line react-hooks/exhaustive-deps
-  const label = snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
+  const label = snap.explaining && snap.status !== 'connecting' ? (snap.status === 'speaking' ? 'Sora t\'explique en français…' : 'En français · dis « c\'est bon » pour reprendre') : snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
   const orbScale = snap.status === 'listening' && snap.hearing ? 1 + Math.min(0.25, snap.peak * 1.6) : 1
   // v1.40.1 : la sphère respire avec la voix de Sora (lu à chaque image, sans re-rendu React)
   const orbRef = useRef<HTMLDivElement>(null)
@@ -366,6 +366,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
           <button key={d} className={'kw-mini-chip' + (prefs.display === d ? ' on' : '')} onClick={() => setPrefs({ display: d })} aria-pressed={prefs.display === d}>{d === 'kanji' ? '漢字' : d === 'kana' ? 'かな' : 'rōmaji'}</button>
         ))}
         <button className={'kw-mini-chip' + (prefs.fr !== 'off' ? ' on' : '')} onClick={() => setPrefs({ fr: prefs.fr === 'off' ? 'screen' : 'off' })} aria-pressed={prefs.fr !== 'off'}>FR</button>
+        <button className={'kw-mini-chip' + (snap.explaining ? ' on' : '')} onClick={() => (snap.explaining ? session?.done() : session?.explain())} aria-pressed={!!snap.explaining}>🇫🇷 Explique</button>
         <button className={'kw-mini-chip' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow} aria-label="Plus lentement">ゆっくり</button>
       </div>
       {notice && <p className="kw-notice" role="status">{notice}</p>}
@@ -403,7 +404,9 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /></svg>
         </button>
         <MainButton snap={snap} prefs={prefs} session={session} />
-        <button className="kw-round txt" onClick={() => session?.simpler()} aria-label="Plus simple">Plus<br />simple</button>
+        {snap.explaining
+          ? <button className="kw-round txt kw-ok" onClick={() => session?.done()} aria-label="C'est bon, on reprend">C'est<br />bon</button>
+          : <button className="kw-round txt" onClick={() => session?.simpler()} aria-label="Plus simple">Plus<br />simple</button>}
       </div>
     </>
   )
