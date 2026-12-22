@@ -71,7 +71,6 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const title = levelTitle(lv.level)
   const warm = state.settings.preSentences
   const done = dt.rv ?? 0
-  const learnedToday = Math.max(0, dt.n - done)
 
   const onReview = () => {
     // v1.43 : le choix du mode s'ouvre toujours ; les exercices et l'écoute marchent même quand les révisions sont finies
@@ -106,20 +105,17 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
             label={due.total > 0 ? `${due.total} carte${due.total > 1 ? 's' : ''} à réviser` : 'Révisions finies'} />
           <span>Réviser</span>
         </button>
+        {/* v1.45 : Sora sans texte ; les nouveaux mots passent dans le choix qui s'ouvre sur Réviser */}
         <button className="dock-btn dock-sora" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)} aria-label="Parler avec Sora">
           <span className="sora-pearl" aria-hidden="true"><i className="m1" /><i className="m2" /><i className="m3" /><b /></span>
-          <span>Sora</span>
-        </button>
-        <button className="dock-btn" onClick={() => fresh > 0 && startSession(NEW, 0)} aria-disabled={fresh === 0}>
-          <DockRing left={fresh} pct={fresh > 0 ? learnedToday / (learnedToday + fresh) : 1} color="#30d158"
-            label={fresh > 0 ? `${fresh} nouveau${fresh > 1 ? 'x' : ''} mot${fresh > 1 ? 's' : ''} à apprendre` : 'Nouveaux mots finis pour aujourd\'hui'} />
-          <span>Apprendre</span>
         </button>
       </nav>
 
       {modeOpen && situations && (
         <ModeSheet
           counts={{ all: due.total, ...dueBy }}
+          fresh={fresh}
+          onLearn={() => { setModeOpen(false); startSession(NEW, 0) }}
           situations={situations}
           onClose={() => setModeOpen(false)}
           onQuick={() => { setModeOpen(false); startSession({ ...REVIEW, cap: QUICK }, 0) }}

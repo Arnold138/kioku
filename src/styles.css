@@ -1450,6 +1450,9 @@ a { color: var(--accent); }
 .home3 .vb-top { color: var(--text); }
 .home3 .glass-chip { color: var(--text); background: var(--glass); border-color: var(--line); }
 .home3-dock { position: absolute; left: 24px; right: 24px; bottom: calc(max(6px, var(--safe-b) - 14px) + 76px); z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; }
+/* v1.45 : deux boutons seulement, Réviser et Sora, centrés */
+.home3-dock { justify-content: center; gap: 56px; }
+.dock-sora { padding-bottom: 22px; }
 .dock-btn { width: 88px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 600; -webkit-tap-highlight-color: transparent; transition: transform 0.12s; }
 .dock-btn:active { transform: scale(0.94); }
 .dock-btn[aria-disabled='true'] { opacity: 0.55; }
