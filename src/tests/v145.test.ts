@@ -28,11 +28,14 @@ describe('v1.45 — barre du bas en icônes seules', () => {
 
 describe('v1.45 — accueil à deux boutons', () => {
   const dock = home.slice(home.indexOf('className="home3-dock"'), home.indexOf('</nav>'))
-  it('seulement Réviser et Sora au-dessus de la barre, sans le mot « Sora »', () => {
-    expect(dock).toContain('Réviser')
-    expect(dock).toContain('sora-pearl')
+  it('seulement Sora (à gauche) et Réviser (à droite) au-dessus de la barre, sans texte', () => {
+    const sora = dock.indexOf('sora-pearl'), rev = dock.indexOf('dock-review')
+    expect(sora).toBeGreaterThan(0)
+    expect(rev).toBeGreaterThan(sora)
+    expect(dock).toContain('dock-badge')
     expect(dock).not.toContain('Apprendre')
     expect(dock).not.toContain('<span>Sora</span>')
+    expect(dock).not.toContain('<span>Réviser</span>')
   })
   it('Apprendre est proposé quand on touche Réviser', () => {
     expect(modeSheet).toContain('title="Apprendre"')

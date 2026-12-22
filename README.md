@@ -10,7 +10,7 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 - L'onglet **Révision** devient un **livre ouvert** tout simple (à la place de la maison).
 - La pastille rouge des cartes à revoir reste, décalée pour ne pas cacher le livre.
 - Les noms des onglets restent lus par **VoiceOver**.
-- **Accueil à deux boutons** : **Réviser** (avec le nombre de cartes à revoir) et la **boule Sora**, sans texte dessous. **Apprendre** a quitté l'accueil : quand tu touches Réviser, tu choisis **Mes révisions** ou **Apprendre** (nouveaux mots), comme les autres modes.
+- **Accueil à deux boutons**, sans texte : la **boule Sora** à gauche et **Réviser** à droite, un **livre dans un rond en verre** avec une **pastille bleue** = cartes à revoir. Les deux sont un peu plus haut. **Apprendre** a quitté l'accueil : quand tu touches Réviser, tu choisis **Mes révisions** ou **Apprendre** (nouveaux mots), comme les autres modes.
 
 **Sécurité** : format de sauvegarde inchangé (`kioku:v1`). Copie `kioku:backup:avant-v1.45` à la première ouverture.
 

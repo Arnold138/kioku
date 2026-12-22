@@ -1451,8 +1451,10 @@ a { color: var(--accent); }
 .home3 .glass-chip { color: var(--text); background: var(--glass); border-color: var(--line); }
 .home3-dock { position: absolute; left: 24px; right: 24px; bottom: calc(max(6px, var(--safe-b) - 14px) + 76px); z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; }
 /* v1.45 : deux boutons seulement, Réviser et Sora, centrés */
-.home3-dock { justify-content: center; gap: 56px; }
-.dock-sora { padding-bottom: 22px; }
+.home3-dock { justify-content: center; align-items: center; gap: 48px; bottom: calc(max(6px, var(--safe-b) - 14px) + 100px); }
+.home3-dock .dock-btn { width: auto; }
+.home3-dock .dock-review { position: relative; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: var(--text); border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+.dock-badge { position: absolute; top: -4px; right: -10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #0a84ff; color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
 .dock-btn { width: 88px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 600; -webkit-tap-highlight-color: transparent; transition: transform 0.12s; }
 .dock-btn:active { transform: scale(0.94); }
 .dock-btn[aria-disabled='true'] { opacity: 0.55; }

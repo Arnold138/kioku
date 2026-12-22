@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react'
 import { preloadKaiwa } from './KaiwaLazy'
 import { useStore } from '../lib/store'
 import { countDue, ALL, situationCounts, type Filter } from '../lib/queue'
-import { computeProgress, dayTotal, levelFromXp, levelTitle, streaks, totalXp } from '../lib/state'
-import { dayKey, dayNumber } from '../lib/scheduler'
+import { computeProgress, levelFromXp, levelTitle, streaks, totalXp } from '../lib/state'
 import { buildingsFor, cityStatuses, currentCity, skyFor, type Sky } from '../lib/village'
 import { VillageScene } from './VillageScene'
 import { earnedDecorations } from '../lib/festivals'
@@ -20,24 +19,6 @@ export function currentSky(setting: string | undefined, now = Date.now()): Sky {
   return setting === 'nuit' || setting === 'aube' || setting === 'jour' ? setting : skyFor(new Date(now).getHours())
 }
 
-const CHECK = <path d="M24 33l6 6 11-12" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-
-/** v1.42 — Petit anneau de l'accueil (Réviser / Apprendre) : le nombre au centre = ce qui reste. */
-function DockRing({ left, pct, color, label }: { left: number; pct: number; color: string; label: string }) {
-  const r = 28
-  const c = 2 * Math.PI * r
-  const p = Math.max(0, Math.min(1, pct))
-  return (
-    <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={label}>
-      <circle cx="32" cy="32" r={r} fill="none" stroke={color} strokeOpacity="0.22" strokeWidth="4.5" />
-      {p > 0 && <circle cx="32" cy="32" r={r} fill="none" stroke={color} strokeWidth="4.5" strokeLinecap="round" strokeDasharray={`${Math.max(0.01, p) * c} ${c}`} transform="rotate(-90 32 32)" />}
-      {left > 0
-        ? <text x="32" y="38.5" textAnchor="middle" fill="currentColor" fontSize={left > 99 ? 17 : 19} fontWeight="700">{left}</text>
-        : <g stroke={color} transform="translate(-0.5 -4)">{CHECK}</g>}
-    </svg>
-  )
-}
-
 /**
  * v1.42 — Accueil façon Apple : la chambre (ou le village) au milieu, et tout en bas, juste au-dessus de la barre,
  * trois cercles : Réviser à gauche, la petite boule Sora au centre, Apprendre à droite.
@@ -48,7 +29,6 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const [modeOpen, setModeOpen] = useState(false)
   const [villageOpen, setVillageOpen] = useState(false)
   const now = Date.now()
-  const day = dayKey(dayNumber(now))
   const roomMode = (state.settings.home ?? 'chambre') === 'chambre'
   const due = useMemo(() => countDue(state, items, REVIEW, now), [state, items]) // eslint-disable-line
   const fresh = useMemo(() => countDue(state, items, NEW, now).fresh, [state, items]) // eslint-disable-line
@@ -65,12 +45,10 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
     const pts = roomPoints(computeProgress(state, items))
     return roomBooks(pts, roomBase(state.ach, pts))
   }, [state, items, roomMode])
-  const dt = dayTotal(state, day)
   const xp = totalXp(state)
   const lv = levelFromXp(xp)
   const title = levelTitle(lv.level)
   const warm = state.settings.preSentences
-  const done = dt.rv ?? 0
 
   const onReview = () => {
     // v1.43 : le choix du mode s'ouvre toujours ; les exercices et l'écoute marchent même quand les révisions sont finies
@@ -100,14 +78,16 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
       </div>
 
       <nav className="home3-dock" aria-label="Aujourd'hui">
-        <button className="dock-btn" onClick={onReview}>
-          <DockRing left={due.total} pct={done + due.total > 0 ? done / (done + due.total) : 1} color="#0a84ff"
-            label={due.total > 0 ? `${due.total} carte${due.total > 1 ? 's' : ''} à réviser` : 'Révisions finies'} />
-          <span>Réviser</span>
-        </button>
-        {/* v1.45 : Sora sans texte ; les nouveaux mots passent dans le choix qui s'ouvre sur Réviser */}
-        <button className="dock-btn dock-sora" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)} aria-label="Parler avec Sora">
+        {/* v1.45 : Sora à gauche, Réviser à droite (livre dans un rond en verre, pastille = cartes à revoir) */}
+        <button className="dock-btn" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)} aria-label="Parler avec Sora">
           <span className="sora-pearl" aria-hidden="true"><i className="m1" /><i className="m2" /><i className="m3" /><b /></span>
+        </button>
+        <button className="dock-btn dock-review" onClick={onReview}
+          aria-label={due.total > 0 ? `Réviser, ${due.total} carte${due.total > 1 ? 's' : ''} à revoir` : 'Réviser'}>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+            <path d="M11 6.4C9.3 5.2 7 4.7 3.8 5v13.2c3.1-.2 5.3.2 7.2 1.4z" /><path d="M13 6.4c1.7-1.2 4-1.7 7.2-1.4v13.2c-3.1-.2-5.3.2-7.2 1.4z" />
+          </svg>
+          {due.total > 0 && <span className="dock-badge tnum" aria-hidden="true">{due.total > 999 ? '999+' : due.total}</span>}
         </button>
       </nav>
 
