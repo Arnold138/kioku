@@ -4,6 +4,15 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.45.5 — Sora apprend de vos conversations
+
+- **Chaque conversation est gardée en texte** : ce que Sora a dit, ce que tu as dit, tes fautes et les idées affichées. C'est **du texte seulement, jamais ta voix**, et quelques Ko par conversation.
+- **Aucun ralentissement** : rien n'est envoyé pendant que tu parles. Le texte part **à la fin**, en arrière-plan. Sans réseau, il attend sur le téléphone et part la fois suivante.
+- **Le temps de réponse de Sora est mesuré**, pour savoir où elle est lente et la rendre plus réactive.
+- Ces textes sont dans **ton compte Supabase**, lisibles seulement avec ton compte. Ils servent à te proposer chaque jour des améliorations.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.45.5` prise au premier lancement.
+
 ## Nouveautés de la version 1.45.4 — Le micro rouvert marche à nouveau
 
 - **Couper puis rouvrir le micro** pendant 会話 ne bloque plus Sora. Avant, quand le micro était coupé, l'app n'envoyait plus rien à Gemini et sa détection de parole restait bloquée : Sora ne t'entendait plus après. Maintenant, l'app envoie du **silence** pendant la coupure, et repart d'une réplique propre quand tu rouvres.

@@ -92,6 +92,8 @@ export interface Snapshot {
   hintsState?: 'loading' | 'error'
   /** v1.37 : toutes les idées montrées pendant la séance (pour le bilan) */
   allHints?: Hint[]
+  /** v1.45.5 : temps entre la fin de sa phrase et la voix de Sora (ms), pour le journal */
+  waits?: number[]
 }
 
 export interface SessionOpts {
@@ -160,6 +162,9 @@ export class KaiwaSession {
   private lastServer = 0
   private resent = false
   private modelStarted = false
+  /** v1.45.5 : attente de cette réplique déjà mesurée ; fin de sa phrase (Pas à pas) */
+  private waited = false
+  private askedAt = 0
   private gated: Array<{ buf: ArrayBuffer; rate: number }> | null = null
   private gateTimer?: ReturnType<typeof setTimeout>
   private dropOld = false
@@ -388,6 +393,7 @@ export class KaiwaSession {
           const rate = rateOf(p.inlineData.mimeType ?? '')
           if (this.gated) { this.gated.push({ buf, rate }); continue }
           this.player.push(buf, rate)
+          this.noteWait()
           if (this.s.status !== 'speaking') this.set({ status: 'speaking' })
           this.clearSilence()
         }
@@ -455,6 +461,7 @@ export class KaiwaSession {
     this.turnChecked = false
     this.turnActed = false
     this.spoke = false
+    this.waited = false
     this.resent = false
     this.modelStarted = false
     if (this.dropOld) { this.dropOld = false; clearTimeout(this.dropTimer) }
@@ -485,6 +492,14 @@ export class KaiwaSession {
         })
       }
     })
+  }
+
+  /** v1.45.5 : mesure de la réactivité, sans redessiner l'écran. */
+  private addWait(ms: number) { this.s = { ...this.s, waits: [...(this.s.waits ?? []), ms] } }
+  private noteWait() {
+    if (this.waited || !this.spoke) return
+    this.waited = true
+    this.addWait(Date.now() - this.lastVoice)
   }
 
   private clearSilence() {
@@ -542,7 +557,10 @@ export class KaiwaSession {
     const chunks = this.rec
     this.rec = []
     if (silent || !chunks.length) await this.strictTurn({ silent: true })
-    else await this.strictTurn({ wav: toWav(chunks), sec: chunks.length / 10 })
+    else {
+      this.askedAt = Date.now()
+      await this.strictTurn({ wav: toWav(chunks), sec: chunks.length / 10 })
+    }
   }
 
   private async strictTurn(t: { wav?: ArrayBuffer; sec?: number; silent?: boolean; note?: string }) {
@@ -643,6 +661,7 @@ export class KaiwaSession {
       const speed = lang === 'fr' ? 1 : this.slowAlways ? 0.82 : this.lv.level <= 2 ? 0.88 : 1
       const x = cleanVoice(fromBase64(a.audio), rate, speed)
       if (keep) this.lastAudio = { x, rate } // « Réécouter » = la phrase japonaise, pas la traduction
+      if (this.askedAt) { this.addWait(Date.now() - this.askedAt); this.askedAt = 0 }
       await this.player.playFloat(x, rate)
     } catch {
       /* pas de voix : le texte reste à l'écran */
@@ -829,6 +848,7 @@ export class KaiwaSession {
     this.gated = null
     if (!g?.length) return
     for (const x of g) this.player.push(x.buf, x.rate)
+    this.noteWait()
     this.set({ status: 'speaking' })
     this.clearSilence()
   }

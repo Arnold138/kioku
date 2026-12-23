@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { useStore } from '../lib/store'
+import { useStore, APP_VERSION } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
 import { keepAwake, setMicAudioSession } from '../lib/tts'
 import { getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
@@ -13,6 +13,7 @@ import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory } f
 import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repOf, sceneById, sceneOfDay, type Scene } from '../lib/kaiwa/scenes'
 import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
+import { flushLogs, keepLog, newLogId, type LogCtx } from '../lib/kaiwa/log'
 import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
 import { Icon } from './ui'
 
@@ -57,12 +58,16 @@ export function Kaiwa() {
   const errs = useMemo(() => frequentErrors(mem, Date.now()), [mem])
 
   const session = useRef<KaiwaSession | null>(null)
+  // v1.45.5 : le journal de la séance en cours (rangé sur le téléphone, envoyé à la fin seulement)
+  const logCtx = useRef<LogCtx | null>(null)
+  const logSession = (s: KaiwaSession | null) => { if (s && logCtx.current) keepLog(logCtx.current, s.snapshot) }
   const [snap, setSnap] = useState<Snapshot | null>(null)
   const [cards, setCards] = useState<NewCard[]>([])
   const [finalAcc, setFinalAcc] = useState<number | null>(null)
 
   useEffect(() => {
     let alive = true
+    void flushLogs() // une conversation restée en attente (hors ligne, app fermée) part maintenant
     void loadMemory().then((m) => {
       if (!alive) return
       setMem(m)
@@ -72,6 +77,8 @@ export function Kaiwa() {
     return () => {
       alive = false
       void session.current?.stop()
+      logSession(session.current)
+      void flushLogs()
       releaseMicStream(micStream.current)
       setMicAudioSession(false) // on rend à Kioku le son « lecture » (marche même en mode silencieux)
     }
@@ -91,7 +98,7 @@ export function Kaiwa() {
     const back = () => {
       const s = session.current
       if (!s) return
-      if (document.hidden) { s.hiddenAt = Date.now(); return }
+      if (document.hidden) { s.hiddenAt = Date.now(); logSession(s); return }
       s.hiddenAt = Date.now()
       setMicAudioSession(true)
       void s.wake()
@@ -129,6 +136,7 @@ export function Kaiwa() {
     const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
     const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
+    logCtx.current = { id: newLogId(), at: Date.now(), scene: scene.id, title: scene.title, rep, mode: m, version: APP_VERSION }
     setUsedMode(m)
     setSnap(s.snapshot)
     await s.start()
@@ -141,7 +149,7 @@ export function Kaiwa() {
     // une séance précédente (ou en erreur) est fermée sans bruit
     const prev = session.current
     session.current = null
-    if (prev) void prev.stop()
+    if (prev) { void prev.stop(); logSession(prev); void flushLogs() }
     releaseMic()
     micStream.current = requestMicStream() // tout de suite, pendant le tap
     setNotice(null)
@@ -164,6 +172,9 @@ export function Kaiwa() {
     finishing.current = true
     await s.stop()
     releaseMic()
+    logSession(s)
+    logCtx.current = null
+    void flushLogs()
     const sn = s.snapshot
     const now = Date.now()
     if (sn.elapsed >= 20 && sn.lines.some((l) => l.who === 'me')) {
