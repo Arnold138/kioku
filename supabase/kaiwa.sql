@@ -48,3 +48,29 @@ as $$
   returning seconds;
 $$;
 revoke all on function public.kaiwa_add_seconds(uuid, text, integer) from public, anon, authenticated;
+
+-- v1.45.5 — Journal des conversations : une ligne de texte compact par séance, écrite à la fin par l'app.
+create table if not exists public.kaiwa_logs (
+  id         uuid primary key,
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  started_at timestamptz not null,
+  scene      text not null,
+  sec        integer not null default 0,
+  txt        text not null check (length(txt) <= 40000),
+  created_at timestamptz not null default now()
+);
+create index if not exists kaiwa_logs_user_started on public.kaiwa_logs (user_id, started_at desc);
+
+alter table public.kaiwa_logs enable row level security;
+drop policy if exists "kaiwa_logs_select_own" on public.kaiwa_logs;
+drop policy if exists "kaiwa_logs_insert_own" on public.kaiwa_logs;
+drop policy if exists "kaiwa_logs_update_own" on public.kaiwa_logs;
+drop policy if exists "kaiwa_logs_delete_own" on public.kaiwa_logs;
+create policy "kaiwa_logs_select_own" on public.kaiwa_logs
+  for select to authenticated using ((select auth.uid()) = user_id);
+create policy "kaiwa_logs_insert_own" on public.kaiwa_logs
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "kaiwa_logs_update_own" on public.kaiwa_logs
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "kaiwa_logs_delete_own" on public.kaiwa_logs
+  for delete to authenticated using ((select auth.uid()) = user_id);
