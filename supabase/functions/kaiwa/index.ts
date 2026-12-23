@@ -176,7 +176,7 @@ const TOOLS = [
           type: 'OBJECT',
           properties: {
             type: { type: 'STRING', description: 'particule | comparatif | citation | vocabulaire | conjugaison | naturel' },
-            point: { type: 'STRING', description: 'le point précis, très court, ex. « に/で », « より », « って »' },
+            point: { type: 'STRING', description: 'le mot ou la particule japonais précis, ex. « に/で », « より », « 借りる » ; jamais une catégorie comme « vocabulaire »' },
             said: { type: 'STRING', description: "ce qu'il a dit" },
             correct: { type: 'STRING', description: 'la phrase correcte, en japonais' },
             correct_kana: { type: 'STRING', description: 'la phrase correcte en hiragana' },
@@ -347,20 +347,23 @@ const CHECK_SCHEMA = {
     lang: { type: 'STRING', enum: ['ja', 'fr', 'none'], description: 'langue principale de sa phrase ; none s’il ne dit rien de clair' },
     verdict: { type: 'STRING', enum: ['ok', 'small', 'big'], description: 'ok : correcte et naturelle ; small : correcte mais raide ; big : incorrecte (même compréhensible)' },
     type: { type: 'STRING', enum: ['particule', 'vocabulaire', 'conjugaison', 'prononciation', 'ordre', 'naturel', 'autre'] },
-    point: { type: 'STRING', description: 'le point en 1 à 3 mots (ex. « に/で », « 借りる », « っ »)' },
+    point: { type: 'STRING', description: 'obligatoire si verdict = big : le mot ou la particule japonais précis (ex. « に/で », « 借りる », « っ ») ; jamais une catégorie comme « vocabulaire » ou « conjugaison »' },
     said: { type: 'STRING', description: 'le morceau fautif tel qu’il l’a dit' },
     correct: { type: 'STRING', description: 'toute sa phrase corrigée, japonais naturel à son niveau' },
     correct_kana: { type: 'STRING' },
     fr: { type: 'STRING', description: 'le sens de la phrase corrigée, en français' },
     explain: { type: 'STRING', description: "en français, 1 ou 2 phrases simples : ce qui n'allait pas et pourquoi (ex. « Tu as dit かします, ça veut dire prêter ; pour emprunter c'est かります. »)" },
+    used: { type: 'ARRAY', items: { type: 'STRING' }, description: 'parmi ses points à surveiller, ceux qu’il vient d’employer correctement dans cette phrase, recopiés tels quels ; sinon vide' },
   },
   required: ['heard', 'lang', 'verdict'],
 }
 
-async function check(b: { audio?: string; mime?: string; heard?: string; sora?: string; level?: number }) {
+async function check(b: { audio?: string; mime?: string; heard?: string; sora?: string; level?: number; weak?: string[] }) {
+  // v1.45.6 : ses points faibles (3 au plus), pour savoir ceux qu'il réussit, sans appel de plus
+  const weak = (Array.isArray(b.weak) ? b.weak : []).slice(0, 3).map((w) => String(w).slice(0, 30)).join('、')
   const parts: unknown[] = []
   if (b.audio) parts.push({ inlineData: { mimeType: b.mime || 'audio/wav', data: b.audio } })
-  parts.push({ text: `Sora (son partenaire) venait de dire : 「${String(b.sora ?? '').slice(0, 300)}」\nTranscription automatique de sa réponse (peut être déjà « corrigée » par erreur, fie-toi d'abord à l'audio) : 「${String(b.heard ?? '').slice(0, 300)}」\nPalier : ${b.level ?? 3} sur 5.` })
+  parts.push({ text: `Sora (son partenaire) venait de dire : 「${String(b.sora ?? '').slice(0, 300)}」\nTranscription automatique de sa réponse (peut être déjà « corrigée » par erreur, fie-toi d'abord à l'audio) : 「${String(b.heard ?? '').slice(0, 300)}」\nPalier : ${b.level ?? 3} sur 5.${weak ? `\nSes points à surveiller : ${weak}` : ''}` })
   const res = await generate('text', {
     systemInstruction: { parts: [{ text: "Tu es un correcteur de japonais exigeant mais juste pour Arnold, un Français de niveau JLPT N4-N3, qui parle avec un partenaire japonais. Écoute sa réponse et juge-la. Sois franc : une phrase qu'un Japonais comprendrait mais qui n'est pas correcte est « big » (mauvais mot, mauvaise particule, mauvaise conjugaison, ordre faux, mot qui manque, ou prononciation qui change le mot : voyelle longue oubliée おばさん/おばあさん, っ oublié きて/きって, ん, つ/す, ら行…). Une formule juste en soi mais qui ne va pas avec la situation est aussi « big » (はじめまして à un serveur, こんにちは en partant, ください tout seul…) : dans explain, dis ce qu'on dit à ce moment-là. Une phrase correcte mais raide ou peu naturelle est « small ». Une phrase correcte et naturelle, ou une simple réponse courte correcte (はい, そうです…), est « ok ». S'il parle français ou ne dit rien de clair, verdict ok et lang fr ou none. Ne corrige que la faute la plus importante. Jamais de rōmaji." }] },
     contents: [{ role: 'user', parts }],

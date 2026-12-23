@@ -4,6 +4,15 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.45.6 — Sora retient tes vraies fautes
+
+- **Le mot précis, plus une catégorie** : avant, Sora notait parfois juste « vocabulaire » ou « conjugaison ». Maintenant elle note **le mot ou la particule** (« が », « に/で », « 借りる »), et c'est ça qu'elle te fait retravailler.
+- **Plus de doublons** : « Particule が » et « particule が » comptent ensemble.
+- **Tes réussites comptent** : le correcteur repère aussi les points faibles que tu emploies bien. Après **3 conversations réussies d'affilée**, Sora passe à autre chose.
+- **Aucune attente en plus** : tout se fait dans la vérification qui existait déjà.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.45.6` prise au premier lancement. Les anciennes fautes sans mot précis sont ignorées, pas effacées.
+
 ## Nouveautés de la version 1.45.5 — Sora apprend de vos conversations
 
 - **Chaque conversation est gardée en texte** : ce que Sora a dit, ce que tu as dit, tes fautes et les idées affichées. C'est **du texte seulement, jamais ta voix**, et quelques Ko par conversation.

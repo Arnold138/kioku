@@ -62,6 +62,8 @@ export interface CheckResult {
   correct_kana?: string
   fr?: string
   explain?: string
+  /** v1.45.6 : points faibles employés correctement dans cette phrase */
+  used?: string[]
 }
 
 /** Une vraie erreur à expliquer tout de suite : phrase en japonais, jugée incorrecte, avec une correction. */

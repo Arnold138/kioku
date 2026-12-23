@@ -103,6 +103,8 @@ export interface SessionOpts {
   ptt: boolean
   system: string
   runs: Set<string>
+  /** v1.45.6 : ses points faibles, pour que le correcteur dise lesquels il vient de réussir */
+  weak?: string[]
   level: Level
   voice?: string
   /** v1.38 : aide à voix haute (voiture) : traduction dite après chaque réplique, idée de réponse dite quand il bloque */
@@ -578,7 +580,7 @@ export class KaiwaSession {
       const sora = this.history.filter((h) => h.role === 'model').pop()?.text ?? ''
       const [r0, chk] = await Promise.all([
         call<StrictReply>('strict', { system: this.o.system, history: this.history, audio, mime: 'audio/wav', text, sec: Math.round((t.sec ?? 0) + 6) }),
-        audio && !this.s.explaining ? call<CheckResult>('check', { audio, mime: 'audio/wav', sora, level: this.lv.level }).catch(() => null) : Promise.resolve(null),
+        audio && !this.s.explaining ? call<CheckResult>('check', { audio, mime: 'audio/wav', sora, level: this.lv.level, weak: this.o.weak }).catch(() => null) : Promise.resolve(null),
       ])
       let r = r0
       const heard = (r.heard ?? '').trim()
@@ -820,7 +822,7 @@ export class KaiwaSession {
     if (chunks.length < 5 && !heard) return null
     const sora = [...this.s.lines].reverse().find((l) => l.who === 'sora' && l.done)?.text ?? ''
     try {
-      return await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level })
+      return await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level, weak: this.o.weak })
     } catch { return null }
   }
 
@@ -875,6 +877,7 @@ export class KaiwaSession {
 
   /** La correction va dans le bilan (et s'affiche à l'écran), sans doublon avec ce que Sora a noté. */
   private noteCheck(c: CheckResult | null) {
+    for (const p of c?.lang === 'ja' ? c.used ?? [] : []) if (this.o.weak?.includes(p) && !this.s.successes.includes(p)) this.onTool('success', { point: p })
     if (!c || c.lang !== 'ja' || c.verdict === 'ok' || !c.correct) { if (c) this.lastCheck = null; return }
     this.lastCheck = c
     if (this.s.errors.some((e) => e.correct === c.correct)) return
