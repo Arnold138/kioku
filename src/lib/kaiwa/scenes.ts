@@ -9,9 +9,9 @@ export interface Scene {
   sub: string
   /** ce que joue Sora, et le décor, pour le prompt */
   setup: string
-  /** 3 objectifs par répétition (index 0 = 1re fois, 1 = 2e, 2 = 3e) */
-  goals: [string[], string[], string[]]
-  /** imprévus possibles (un différent à chaque répétition) */
+  /** 3 objectifs par mission (index 0 = 1re fois, 1 = 2e, 2 = 3e ; v1.45.7 : les scènes de voyage en ont 3 de plus) */
+  goals: string[][]
+  /** imprévus possibles, un par mission */
   twists: string[]
 }
 
@@ -21,43 +21,75 @@ export const VOYAGE: Scene[] = [
   V('resto-kyoto', 'Restaurant à Kyoto', 'Une table pour 2, commander', "Tu es serveur dans un petit restaurant d'obanzai (cuisine familiale de Kyoto) à Gion, un soir. Arnold arrive avec sa compagne.",
     [['Dire combien vous êtes', 'Demander une table près de la fenêtre', 'Commander avec 〜をください'],
      ['Demander ce que tu recommandes', 'Comparer deux plats avec より', 'Demander si c\'est épicé'],
-     ['Signaler un plat qu\'il ne peut pas manger', 'Commander une boisson pour deux', 'Payer séparément']],
-    ['plus de place près de la fenêtre', 'le plat demandé est épuisé', 'erreur sur l\'addition']),
+     ['Signaler un plat qu\'il ne peut pas manger', 'Commander une boisson pour deux', 'Payer séparément'],
+     ['Dire qu\'il a réservé, et pour quelle heure', 'Demander ce qu\'il y a dans un plat', 'Demander une boisson sans alcool'],
+     ['Demander un petit et un grand plat à partager', 'Dire que c\'est bon et pourquoi', 'Demander de l\'eau ou une assiette'],
+     ['Demander si un plat est cuit ou cru', 'Demander comment on mange ce plat', 'Demander à quelle heure le restaurant ferme']],
+    ['plus de place près de la fenêtre', 'le plat demandé est épuisé', 'erreur sur l\'addition',
+     'la réservation est introuvable', 'le serveur apporte le mauvais plat', 'la cuisine prend bientôt les dernières commandes']),
   V('ryokan-hakone', 'Check-in au ryokan', 'Hakone · onsen, dîner, horaires', "Tu es à l'accueil d'un ryokan traditionnel à Hakone, en fin d'après-midi. Arnold arrive avec une réservation.",
     [['Dire qu\'il a une réservation et à quel nom', 'Demander l\'heure du dîner', 'Demander où est l\'onsen'],
      ['Demander jusqu\'à quelle heure l\'onsen est ouvert', 'Demander s\'il y a un onsen privé', 'Choisir l\'heure du petit-déjeuner'],
-     ['Demander de garder les bagages demain', 'Demander comment aller à la gare', 'Remercier et dire ce qu\'il a aimé']],
-    ['la chambre n\'est pas encore prête', 'l\'onsen privé est complet ce soir', 'le dîner est plus tôt que prévu']),
+     ['Demander de garder les bagages demain', 'Demander comment aller à la gare', 'Remercier et dire ce qu\'il a aimé'],
+     ['Demander comment utiliser l\'onsen', 'Demander où mettre ses chaussures', 'Demander le mot de passe du wifi'],
+     ['Dire ce qu\'il ne peut pas manger au dîner', 'Demander un yukata plus grand', 'Demander un futon ou une couverture en plus'],
+     ['Dire que quelque chose ne marche pas dans la chambre', 'Demander de changer de chambre', 'Demander ce qu\'on peut visiter à Hakone']],
+    ['la chambre n\'est pas encore prête', 'l\'onsen privé est complet ce soir', 'le dîner est plus tôt que prévu',
+     'il n\'y a plus de yukata à sa taille', 'la climatisation est en panne', 'il y a du brouillard, on ne voit pas le mont Fuji']),
   V('gare-shinkansen', 'Gare et shinkansen', 'Billet, quai, place côté fenêtre', 'Tu es au guichet de la gare de Tokyo. Arnold veut aller à Kyoto en shinkansen.',
     [['Demander un billet pour Kyoto', 'Demander une place côté fenêtre', 'Demander de quel quai part le train'],
      ['Demander le prochain train', 'Comparer Nozomi et Hikari (le plus rapide)', 'Demander combien de temps dure le trajet'],
-     ['Changer l\'heure de son billet', 'Demander une place côté mont Fuji', 'Demander où acheter un bentō']],
-    ['le train est complet', 'retard à cause de la neige', 'il s\'est trompé de quai']),
+     ['Changer l\'heure de son billet', 'Demander une place côté mont Fuji', 'Demander où acheter un bentō'],
+     ['Demander deux places côte à côte', 'Demander où mettre une grande valise', 'Demander où sont les toilettes'],
+     ['Dire qu\'il a raté son train', 'Demander le train suivant', 'Demander s\'il faut payer en plus'],
+     ['Demander où changer de train', 'Demander combien de minutes il a pour changer', 'Demander si le train s\'arrête à Shin-Osaka']],
+    ['le train est complet', 'retard à cause de la neige', 'il s\'est trompé de quai',
+     'il ne reste que deux places séparées', 'son billet ne passe pas au portique', 'le changement est très court']),
   V('konbini', 'Au konbini', 'Payer, réchauffer, sac', 'Tu es caissier dans un konbini à Shinjuku, tard le soir.',
     [['Demander de réchauffer le bentō', 'Dire qu\'il n\'a pas besoin de sac', 'Payer par carte'],
      ['Demander où sont les onigiri', 'Demander une cuillère ou des baguettes', 'Demander s\'il y a un distributeur'],
-     ['Demander de l\'aide pour une machine à billets', 'Demander ce qui est le plus populaire', 'Acheter un timbre ou envoyer un colis']],
-    ['la carte ne passe pas', 'il n\'y a plus de baguettes', 'le micro-ondes est en panne']),
+     ['Demander de l\'aide pour une machine à billets', 'Demander ce qui est le plus populaire', 'Acheter un timbre ou envoyer un colis'],
+     ['Demander un café chaud, et la taille', 'Demander ce qu\'il y a dans un onigiri', 'Demander un sac'],
+     ['Demander où sont les parapluies', 'Demander s\'il y a une autre couleur ou taille', 'Demander où sont les toilettes'],
+     ['Dire qu\'il s\'est trompé de produit', 'Demander de l\'échanger', 'Demander où jeter ses déchets']],
+    ['la carte ne passe pas', 'il n\'y a plus de baguettes', 'le micro-ondes est en panne',
+     'la machine à café ne marche pas', 'il ne reste qu\'un parapluie, cher', 'il n\'a plus le ticket de caisse']),
   V('chemin-kyoto', 'Demander son chemin', 'Kyoto · temple, bus, à pied', "Tu es un habitant de Kyoto, près de la gare. Arnold cherche le temple Kiyomizu-dera.",
     [['Demander où est le temple', 'Demander si on peut y aller à pied', 'Demander combien de temps ça prend'],
      ['Demander quel bus prendre', 'Comparer bus et taxi (le moins cher)', 'Demander où est l\'arrêt'],
-     ['Demander un endroit pour manger près du temple', 'Demander à quelle heure ça ferme', 'Remercier en reprenant l\'itinéraire']],
-    ['le bus est bondé', 'il pleut fort', 'le temple ferme bientôt']),
+     ['Demander un endroit pour manger près du temple', 'Demander à quelle heure ça ferme', 'Remercier en reprenant l\'itinéraire'],
+     ['Dire qu\'il est perdu', 'Montrer où il est sur la carte', 'Demander de répéter plus lentement'],
+     ['Demander où est la station la plus proche', 'Demander s\'il faut tourner à droite ou à gauche', 'Vérifier en redisant le chemin'],
+     ['Demander une rue calme pour se promener', 'Demander quand il y a moins de monde', 'Demander ce que l\'habitant préfère à Kyoto']],
+    ['le bus est bondé', 'il pleut fort', 'le temple ferme bientôt',
+     'une rue est fermée pour travaux', 'il est parti dans le mauvais sens', 'l\'habitant est pressé']),
   V('pharmacie', 'À la pharmacie', 'Expliquer un problème simple', 'Tu es pharmacien à Osaka. Arnold a mal à la tête et un peu de fièvre (rien de grave).',
     [['Dire où il a mal', 'Dire depuis quand', 'Demander quel médicament prendre'],
      ['Demander combien de fois par jour', 'Dire qu\'il est allergique à quelque chose', 'Demander si ça fait dormir'],
-     ['Expliquer un autre petit problème (piqûre, ampoule au pied)', 'Demander le moins cher', 'Demander un pansement']],
-    ['le médicament est en rupture', 'il faut une ordonnance', 'la pharmacie ferme dans 5 minutes']),
+     ['Expliquer un autre petit problème (piqûre, ampoule au pied)', 'Demander le moins cher', 'Demander un pansement'],
+     ['Dire qu\'il a mal au ventre', 'Dire ce qu\'il a mangé hier', 'Demander s\'il faut prendre le médicament avant ou après le repas'],
+     ['Dire qu\'il tousse et qu\'il a mal à la gorge', 'Demander des masques', 'Demander s\'il peut boire de l\'alcool avec'],
+     ['Demander une crème solaire ou pour la peau sèche', 'Demander la différence entre deux produits', 'Demander si c\'est bien pour les enfants']],
+    ['le médicament est en rupture', 'il faut une ordonnance', 'la pharmacie ferme dans 5 minutes',
+     'la notice est seulement en japonais', 'il ne reste que la grande boîte', 'le pharmacien conseille de voir un médecin']),
   V('objet-perdu', 'Objet perdu', 'Gare · décrire son sac', "Tu es agent aux objets trouvés d'une gare de Tokyo. Arnold a oublié quelque chose dans le train.",
     [['Dire ce qu\'il a perdu', 'Dire dans quel train et à quelle heure', 'Décrire la couleur et la taille'],
      ['Dire ce qu\'il y avait dedans', 'Comparer avec un autre sac trouvé', 'Laisser son numéro'],
-     ['Demander combien de temps attendre', 'Demander s\'il peut le récupérer à l\'hôtel', 'Remercier poliment']],
-    ['plusieurs sacs ressemblent au sien', 'le sac est dans une autre gare', 'il faut une pièce d\'identité']),
+     ['Demander combien de temps attendre', 'Demander s\'il peut le récupérer à l\'hôtel', 'Remercier poliment'],
+     ['Dire qu\'il a perdu son téléphone', 'Dire où il l\'a utilisé la dernière fois', 'Décrire la coque'],
+     ['Dire qu\'il a oublié son parapluie sur le quai', 'Dire sur quel quai il était', 'Demander quoi faire maintenant'],
+     ['Dire qu\'il a trouvé le portefeuille de quelqu\'un', 'Dire où et quand il l\'a trouvé', 'Demander s\'il doit donner son nom']],
+    ['plusieurs sacs ressemblent au sien', 'le sac est dans une autre gare', 'il faut une pièce d\'identité',
+     'le téléphone sonne mais personne ne répond', 'il y a vingt parapluies identiques', 'le propriétaire arrive à ce moment-là']),
   V('osaka-takoyaki', 'Street food à Osaka', 'Dōtonbori · commander, discuter', 'Tu tiens un stand de takoyaki à Dōtonbori, très animé, un soir. Tu parles avec un léger accent du Kansai (simple).',
     [['Commander une portion pour deux', 'Demander ce qui est le plus populaire', 'Demander combien ça coûte'],
      ['Demander si c\'est chaud', 'Dire ce qu\'il a aimé à Osaka', 'Demander un autre endroit à visiter'],
-     ['Comparer Osaka et Tokyo', 'Raconter ce qu\'il a fait aujourd\'hui', 'Prendre une photo ensemble']],
-    ['il n\'y a plus de sauce', 'la file est très longue', 'il fait tomber une takoyaki']),
+     ['Comparer Osaka et Tokyo', 'Raconter ce qu\'il a fait aujourd\'hui', 'Prendre une photo ensemble'],
+     ['Demander comment on fait les takoyaki', 'Demander sans un ingrédient', 'Demander où on peut s\'asseoir'],
+     ['Demander une deuxième portion', 'Dire s\'il préfère ça ou les okonomiyaki', 'Demander jusqu\'à quelle heure le stand est ouvert'],
+     ['Expliquer un plat de son pays', 'Demander un mot du dialecte d\'Osaka', 'Dire ce qu\'il veut faire demain']],
+    ['il n\'y a plus de sauce', 'la file est très longue', 'il fait tomber une takoyaki',
+     'il n\'y a plus de place pour s\'asseoir', 'le vendeur lui fait goûter une sauce très piquante', 'il commence à pleuvoir']),
 ]
 
 const OTHER = (id: string, kind: SceneKind, title: string, sub: string, setup: string, goals: string[]): Scene => ({ id, kind, title, sub, setup, goals: [goals, goals, goals], twists: [] })
@@ -81,16 +113,29 @@ export const PLAISIR: Scene[] = [
 export const ALL_SCENES: Scene[] = [...VOYAGE, ...POUR_TOI, ...PLAISIR]
 export const sceneById = (id: string): Scene | undefined => ALL_SCENES.find((s) => s.id === id)
 
-/** Répétition 1 à 3 à partir du nombre de fois déjà jouée (au-delà de 3 : on recommence le cycle en 3). */
-export const repOf = (played: number): 1 | 2 | 3 => (played <= 0 ? 1 : played === 1 ? 2 : 3)
+/** Mission 1 à 6. Les 3 premières sont l'apprentissage de la scène, les autres la renouvellent (v1.45.7). */
+export type Rep = 1 | 2 | 3 | 4 | 5 | 6
 
-export function goalsFor(s: Scene, rep: 1 | 2 | 3): string[] {
-  return s.goals[rep - 1]
+/**
+ * La mission à jouer selon le nombre de fois déjà jouées : 1, 2, 3, puis 4, 5, 6, 1, 2, 3 en boucle à partir de la 7e.
+ * 4 à 6 reviennent d'abord, pour qui avait déjà rejoué la 3 plusieurs fois avant la v1.45.7.
+ */
+export function repOf(played: number): Rep {
+  const n = Math.max(0, Math.floor(played) || 0)
+  if (n < 6) return (n + 1) as Rep
+  return ([4, 5, 6, 1, 2, 3] as const)[n % 6]
 }
 
-export function twistFor(s: Scene, rep: 1 | 2 | 3): string | null {
+export function goalsFor(s: Scene, rep: Rep): string[] {
+  return s.goals[(rep - 1) % s.goals.length]
+}
+
+export function twistFor(s: Scene, rep: Rep): string | null {
   return s.twists.length ? s.twists[(rep - 1) % s.twists.length] : null
 }
+
+/** À l'écran : « Répétition 2 / 3 » pendant l'apprentissage, puis « Nouvelle mission ». */
+export const repLabel = (played: number) => (played < 3 ? `Répétition ${Math.max(0, played) + 1} / 3` : 'Nouvelle mission')
 
 /** La scène du jour : la première scène de voyage pas encore jouée 3 fois, sinon la moins jouée. */
 export function sceneOfDay(reps: Record<string, number>): Scene {

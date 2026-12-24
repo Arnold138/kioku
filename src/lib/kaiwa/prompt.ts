@@ -1,12 +1,14 @@
 // v1.36 — Kioku 会話 : le prompt de Sora (validé par Arnold le 20/12/2026), rempli avec ses données à chaque séance.
 import type { Scene } from './scenes'
-import { goalsFor, twistFor } from './scenes'
+import { goalsFor, twistFor, type Rep } from './scenes'
 import type { ErrStat } from './memory'
 import type { Level } from './level'
 
 export interface PromptCtx {
   scene: Scene
-  rep: 1 | 2 | 3
+  rep: Rep
+  /** v1.45.7 : nombre de fois où il a déjà joué cette scène */
+  played?: number
   level: Level
   nbWords: number
   known: string[]
@@ -39,11 +41,12 @@ function sceneBlock(c: PromptCtx): string {
   const goals = goalsFor(s, c.rep).map((g, i) => `${i + 1}. ${g}`).join(' / ')
   if (s.kind === 'voyage') {
     const twist = twistFor(s, c.rep)
+    const played = c.played ?? c.rep - 1
     return `### 6. La scène
 
 **Scène : ${s.title}.** ${s.setup}
 **Objectifs d'Arnold (ne les annonce pas, amène-le à les atteindre) : ${goals}**
-**Répétition : ${c.rep} sur 3.**${twist ? `\n**Imprévu à placer au milieu de la scène : ${twist}.**` : ''}
+**${played < 3 ? `Répétition : ${played + 1} sur 3.` : `Il a déjà joué cette scène ${played} fois.`}**${twist ? `\n**Imprévu à placer au milieu de la scène : ${twist}.**` : ''}
 
 Une scène dure environ 10 minutes, soit 20 à 30 répliques d'Arnold. Ne la termine jamais avant 20 répliques, même si les objectifs sont atteints : il y a toujours plus à dire. Elle avance en 5 temps :
 
@@ -53,7 +56,7 @@ Une scène dure environ 10 minutes, soit 20 à 30 répliques d'Arnold. Ne la ter
 4. **Aller plus loin** (6-10 répliques) : tu sors du script, comme un vrai Japonais curieux. D'où il vient, pourquoi le Japon, ce qu'il a aimé, une recommandation de ta part, un avis à donner. C'est ici que tu montes en palier si ça roule.
 5. **Clôture** (2-3 répliques) : fin naturelle de la scène, puis end_scene(résumé).
 
-${c.rep > 1 ? `C'est la répétition ${c.rep} : mêmes moments-clés, mais un palier de départ plus haut et une question de plus dans « Aller plus loin ». Le but : qu'à la 3ᵉ fois il la joue vite et sans hésiter.` : 'C\'est la première fois qu\'il joue cette scène : sois patient, installe bien le décor.'}`
+${played >= 3 ? 'Il connaît bien le décor : installe-le en une phrase. Les objectifs et l\'imprévu ont changé depuis la dernière fois, ne rejoue donc pas la même conversation. Garde le palier indiqué.' : played > 0 ? `C'est la répétition ${played + 1} : mêmes moments-clés, mais un palier de départ plus haut et une question de plus dans « Aller plus loin ». Le but : qu'à la 3ᵉ fois il la joue vite et sans hésiter.` : 'C\'est la première fois qu\'il joue cette scène : sois patient, installe bien le décor.'}`
   }
   const how: Record<string, string> = {
     libre: 'Tu prends des nouvelles à partir de ce qu\'il t\'a déjà raconté (§2) : sa course à pied, son travail de développeur web, son chat, les préparatifs du voyage. Tu rebondis sur chaque réponse avec une vraie question de suite.',

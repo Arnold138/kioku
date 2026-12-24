@@ -4,6 +4,15 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.45.7 — De nouvelles missions avec Sora
+
+- **Les scènes de voyage se renouvellent** : avant, dès la 3e partie, la mission et l'imprévu ne changeaient plus. Maintenant, chaque scène a **6 missions et 6 imprévus**, et elles tournent.
+- **Rien ne change au début** : les 3 premières fois restent les mêmes, du plus simple au plus complet. Ensuite, l'écran affiche « Nouvelle mission ».
+- **Le bilan coche les bons objectifs** : il affichait parfois ceux de la partie suivante.
+- **Aucun ralentissement** : tout est écrit d'avance dans l'app.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.45.7` prise au premier lancement. Tes parties déjà jouées comptent toujours.
+
 ## Nouveautés de la version 1.45.6 — Sora retient tes vraies fautes
 
 - **Le mot précis, plus une catégorie** : avant, Sora notait parfois juste « vocabulaire » ou « conjugaison ». Maintenant elle note **le mot ou la particule** (« が », « に/で », « 借りる »), et c'est ça qu'elle te fait retravailler.
