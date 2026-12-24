@@ -144,7 +144,7 @@ export function Kaiwa() {
     // v1.44.1 : toujours en facile au départ (une phrase, lentement) ; il monte quand il dit « on va un peu plus loin »
     const level = clampLevel(Math.min(startLevel(mem.level).level, EASY_START))
     const voiceHelp = inCar || prefs.fr === 'voice'
-    const system = buildPrompt({ scene, rep, played, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
+    const system = buildPrompt({ scene, rep, played, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow, car: inCar })
     const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: scene.id, title: scene.title, rep, mode: m, version: APP_VERSION }

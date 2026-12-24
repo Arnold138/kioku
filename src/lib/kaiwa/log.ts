@@ -54,6 +54,7 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   if (hints.length) out.push(`idées montrées : ${hints.join(' / ')}`)
   if (s.goals.length) out.push(`objectifs atteints : ${s.goals.join(', ')}`)
   if (s.summary) out.push(`résumé : ${one(s.summary)}`)
+  if (s.cuts?.length) out.push(`coupures réseau (voiture) : ${s.cuts.map(one).join(' / ')}`)
   if (s.error) out.push(`coupure : ${one(s.error)}`)
   return out.join('\n').slice(0, MAX_TXT)
 }
