@@ -415,7 +415,7 @@ async function reading(b: { text: string }) {
   return { kana: (res?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim() }
 }
 
-async function liveToken(uid: string, b: { system: string; voice?: string; ptt?: boolean }) {
+async function liveToken(uid: string, b: { system: string; voice?: string; ptt?: boolean; resume?: boolean; handle?: string }) {
   const m = await models()
   if (!m.live) throw new Error('Aucun modèle Gemini Live disponible pour ta clé.')
   const left = CAP_SEC() - (await usedSec(uid))
@@ -435,6 +435,8 @@ async function liveToken(uid: string, b: { system: string; voice?: string; ptt?:
       outputAudioTranscription: {},
       contextWindowCompression: config.contextWindowCompression,
       realtimeInputConfig: config.realtimeInputConfig,
+      // Voiture : Google garde le fil 2 h, pour reprendre la même conversation après une coupure
+      ...(b.resume ? { sessionResumption: b.handle ? { handle: String(b.handle) } : {} } : {}),
     },
   }
   // En REST, le champ de verrouillage s'appelle « bidiGenerateContentSetup » (doc Google, v1beta).
