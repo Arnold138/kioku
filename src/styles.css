@@ -1279,6 +1279,8 @@ a { color: var(--accent); }
 .kw-go { height: 54px; border-radius: 18px; background: var(--t); color: #140a2a; font-family: inherit; font-size: 17px; font-weight: 800; box-shadow: 0 0 24px color-mix(in srgb, var(--t) 45%, transparent); flex: none; }
 .kw-go:disabled { opacity: 0.4; box-shadow: none; }
 .kw-go:active { transform: scale(0.98); }
+.kw-go-car { height: 50px; border-radius: 18px; background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--t) 40%, transparent); color: inherit; font-family: inherit; font-size: 16px; font-weight: 700; flex: none; }
+.kw-go-car:disabled { opacity: 0.4; }
 .kw-quit { height: 44px; font-family: inherit; font-size: 15px; font-weight: 600; color: #c9c6ea; flex: none; }
 
 .kw-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
@@ -1438,6 +1440,19 @@ a { color: var(--accent); }
 .kw-live .kw-hint-add { background: #f4f4f6; color: #0b0b0e; }
 .kw-live .kw-me { background: #ffffff0a; }
 .kw-live .kw-notice { background: #ffffff10; color: #d9d9e0; }
+
+/* v1.46 — en voiture : noir complet, une sphère, un mot lisible d'un coup d'œil */
+.neon.kaiwa.kw-live:has(.kw-car) { background: #000; }
+.kw-car { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 56px; }
+.kw-car-x { position: absolute; top: 4px; left: 0; opacity: 0.6; }
+.kw-live .kw-car .kw-orb { width: 236px; height: 236px; }
+.kw-live .kw-car .kw-orb span { width: 212px; height: 212px; }
+.kw-live .kw-car .kw-orb.offline span { background: none; box-shadow: inset 0 0 0 3px #55565f; }
+.kw-live .kw-car .kw-orb.offline span::before { display: none; }
+.kw-car-t { min-height: 112px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; padding: 0 12px; }
+.kw-car-t b { font-size: 44px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.kw-car-t small { font-size: 19px; line-height: 1.35; color: #a9a9b3; }
+.kw-car .kw-go { align-self: stretch; }
 
 /* ───────── v1.42 : accueil façon Apple ───────── */
 .home3 { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }

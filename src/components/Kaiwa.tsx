@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore, APP_VERSION } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
-import { keepAwake, setMicAudioSession } from '../lib/tts'
+import { keepAwake, setMicAudioSession, speakFr, unlockSpeech } from '../lib/tts'
+import { CarLive } from './KaiwaCar'
 import { getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
 import { GlossSheet } from './TapSentence'
 import { buildVocab } from '../lib/kaiwa/vocab'
@@ -91,8 +92,12 @@ export function Kaiwa() {
   useEffect(() => {
     if (phase !== 'live') return
     let release = () => {}
-    void keepAwake().then((r) => { release = r })
-    return () => release()
+    let done = false
+    const hold = () => { if (!document.hidden) void keepAwake().then((r) => { release(); release = r; if (done) r() }) }
+    hold()
+    // v1.46 : iPhone laisse l'écran s'éteindre après un passage dans une autre app → on redemande au retour
+    document.addEventListener('visibilitychange', hold)
+    return () => { done = true; document.removeEventListener('visibilitychange', hold); release() }
   }, [phase])
 
   // v1.45.3 : quand il revient dans l'app, le son de Sora et le micro repartent tout seuls
@@ -132,12 +137,15 @@ export function Kaiwa() {
   const micStream = useRef<Promise<MediaStream> | null>(null)
   const releaseMic = () => { releaseMicStream(micStream.current); micStream.current = null }
 
-  const open = async (m: KaiwaMode) => {
+  // v1.46 : séance en voiture (mains libres, rien à regarder)
+  const [car, setCar] = useState(false)
+
+  const open = async (m: KaiwaMode, inCar = false) => {
     // v1.44.1 : toujours en facile au départ (une phrase, lentement) ; il monte quand il dit « on va un peu plus loin »
     const level = clampLevel(Math.min(startLevel(mem.level).level, EASY_START))
-    const voiceHelp = prefs.fr === 'voice'
+    const voiceHelp = inCar || prefs.fr === 'voice'
     const system = buildPrompt({ scene, rep, played, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: scene.id, title: scene.title, rep, mode: m, version: APP_VERSION }
     setUsedMode(m)
@@ -147,7 +155,7 @@ export function Kaiwa() {
     return s
   }
 
-  const start = async () => {
+  const start = async (inCar = false) => {
     // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
     setMicAudioSession(true)
     // une séance précédente (ou en erreur) est fermée sans bruit
@@ -157,8 +165,11 @@ export function Kaiwa() {
     releaseMic()
     micStream.current = requestMicStream() // tout de suite, pendant le tap
     setNotice(null)
+    setCar(inCar)
+    if (inCar) unlockSpeech() // les voix du téléphone (révision sans réseau) doivent aussi être débloquées par ce toucher
     setPhase('live')
-    const s = await open(mode)
+    const s = await open(inCar ? 'fluide' : mode, inCar)
+    if (inCar) return // en voiture : toujours en Direct (un échec est dit à voix haute, avec « Réessayer »)
     // v1.40 : si le mode Direct ne se connecte pas, on bascule tout seul en Pas à pas (la séance ne s'arrête jamais là)
     if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login' && s.snapshot.errorKind !== 'mic') {
       session.current = null
@@ -190,6 +201,7 @@ export function Kaiwa() {
       setMem(m)
       void saveMemory(m)
       setPhase('bilan')
+      if (car) void speakFr('C\'est enregistré. À bientôt !')
       getStatus().then(setStatus).catch(() => {})
     } else {
       // séance trop courte (ou qui n'a pas démarré) : rien n'est compté, retour au choix
@@ -228,10 +240,12 @@ export function Kaiwa() {
           prefs={prefs}
           setPrefs={setPrefs}
           nbWords={vocab.known.length}
-          go={start}
+          go={() => void start()}
+          goCar={() => void start(true)}
         />
       )}
-      {phase === 'live' && snap && (
+      {phase === 'live' && snap && car && <CarLive snap={snap} sceneId={scene.id} session={session.current} end={() => void finish()} retry={() => void start(true)} />}
+      {phase === 'live' && snap && !car && (
         <Live snap={snap} scene={scene} played={playing} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
       )}
       {phase === 'bilan' && snap && (
@@ -244,7 +258,7 @@ export function Kaiwa() {
 // ═════════ 1 · Choisir la séance ═════════
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
-  errs: string[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void
+  errs: string[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void; goCar?: () => void
 }) {
   const blocked = p.statusErr || (p.status && !p.status.ready)
   const canGo = !!p.status?.ready && p.left >= 60
@@ -316,6 +330,7 @@ export function Setup(p: {
       <button className="kw-go" onClick={p.go} disabled={!canGo}>
         {p.status && p.left < 60 ? 'Plus de minutes ce mois-ci' : 'Commencer à parler'}
       </button>
+      {p.goCar && <button className="kw-go-car" onClick={p.goCar} disabled={!canGo || noLive}>En voiture</button>}
     </>
   )
 }

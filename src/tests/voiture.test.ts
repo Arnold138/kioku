@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import pkg from '../../package.json'
+import storeSrc from '../lib/store.ts?raw'
+import { APP_VERSION } from '../lib/store'
+import { ALL_SCENES } from '../lib/kaiwa/scenes'
+import { drillCards } from '../lib/kaiwa/cardrill'
+import { carState } from '../components/KaiwaCar'
 const h = vi.hoisted(() => ({
   online: true, tokens: [] as Array<Record<string, unknown>>, mic: null as null | ((pcm: ArrayBuffer, peak: number) => void), refuse: false,
 }))
@@ -233,5 +239,25 @@ describe('Voiture : sans réseau', () => {
     expect([0, 1, 2, 3, 4, 5, 50].map(retryDelay)).toEqual([0, 1, 2, 4, 7, 10, 10])
     expect(backNote([{ who: 'sora', text: 'はい' }], true)).not.toContain('はい')
     expect(backNote([{ who: 'sora', text: 'はい' }], false)).toContain('Toi : はい')
+  })
+})
+
+describe('v1.46 — écran et phrases', () => {
+  it('version identique partout, copie de sécurité en tête', () => {
+    expect(APP_VERSION).toBe(pkg.version)
+    expect(storeSrc).toContain('=> safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457)')
+  })
+  it('chaque scène a de quoi réviser, en phrases faciles', () => {
+    for (const s of ALL_SCENES) {
+      const cards = drillCards(s.id)
+      expect(cards.length, s.id).toBeGreaterThan(20)
+      expect(cards.every((c) => c.jp && c.kana && c.fr)).toBe(true)
+    }
+    expect(drillCards('konbini', () => 0)).not.toEqual(drillCards('konbini', () => 0.99))
+  })
+  it('un seul mot à l’écran, le réseau d’abord', () => {
+    expect(carState({ status: 'listening' }).title).toBe('À toi')
+    expect(carState({ status: 'connecting', offline: true, paused: true }).title).toBe('Pas de réseau')
+    expect(carState({ status: 'listening', paused: true }).sub).toContain('on reprend')
   })
 })

@@ -1,5 +1,4 @@
-// Voiture (préparation) — Mode voiture de 会話 : mains libres, sans regarder l'écran, et qui tient quand le réseau saute.
-// Rien ici n'est encore branché à l'écran : voir SessionOpts.car dans session.ts.
+// v1.46 — Mode voiture de 会話 : mains libres, sans regarder l'écran, et qui tient quand le réseau saute.
 
 /** Ordres dits à voix haute. « Explique », « plus simple » et « c'est bon » existent déjà (struggle.ts). */
 export type CarCommand = 'pause' | 'resume' | 'repeat' | 'end'

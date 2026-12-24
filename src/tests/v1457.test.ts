@@ -12,7 +12,7 @@ const prompt = (played: number) => buildPrompt({ scene: VOYAGE[0], rep: repOf(pl
 describe('v1.45.7 — version et sauvegarde', () => {
   it('version identique partout, copie de sécurité en tête', () => {
     expect(APP_VERSION).toBe(pkg.version)
-    expect(storeSrc).toContain("=> safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456)")
+    expect(storeSrc).toContain("safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456)")
   })
   it('une ancienne mémoire garde ses parties jouées', () => {
     expect(sanitizeMemory({ ...emptyMemory(), reps: { 'resto-kyoto': 5 } }).reps['resto-kyoto']).toBe(5)
