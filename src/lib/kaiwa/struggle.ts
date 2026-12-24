@@ -68,7 +68,7 @@ export interface CheckResult {
 
 /** Une vraie erreur à expliquer tout de suite : phrase en japonais, jugée incorrecte, avec une correction. */
 export const needsPause = (c: CheckResult | null | undefined): c is CheckResult =>
-  !!c && c.lang === 'ja' && c.verdict === 'big' && !!c.correct
+  !!c && c.lang === 'ja' && c.verdict === 'big' && !!c.correct && !sameAsSaid(c)
 
 /** v1.44.1 : « on va un peu plus loin » → il veut que ça monte d'un cran. */
 export const asksHarder = (t: string) =>
@@ -77,6 +77,14 @@ export const asksHarder = (t: string) =>
 /** v1.44.1 : « plus simple », « moins vite », « trop dur » → il veut que ça redescende. */
 export const asksEasier = (t: string) =>
   /(plus simple|plus facile|moins vite|plus lentement|trop dur|trop compliqu|trop vite|baisse le niveau)/i.test(t)
+
+/** v1.47 : il parle de la vitesse (« moins vite », « ゆっくり ») → la voix de Sora ralentit d'un cran. */
+export const asksSlower = (t: string) => /(moins vite|plus lentement|trop vite|ralenti|ゆっくり)/i.test(t)
+
+const bare = (t = '') => t.replace(/[\s、。！？!?「」『』…・,.]/g, '')
+/** v1.47 : le correcteur propose exactement ce qu'il a dit → ce n'est pas une faute (vu le 24/12 avec 「車がありますか」). */
+export const sameAsSaid = (c: { heard?: string; said?: string; correct?: string }) =>
+  !!bare(c.correct) && (bare(c.correct) === bare(c.heard) || bare(c.correct) === bare(c.said))
 
 /** v1.44.1 : chaque séance démarre en facile (palier 2), quoi qu'il se soit passé la dernière fois. */
 export const EASY_START = 2

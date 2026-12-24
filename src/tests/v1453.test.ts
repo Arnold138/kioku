@@ -79,7 +79,7 @@ describe('v1.45.3 — idées et traduction', () => {
     expect(kaiwaSrc).toContain('<MeFr line={meLine} />')
   })
   it('serveur : pas d\'aller-retour de plus pour les petites actions', () => {
-    expect(server).toContain("const LIGHT = new Set(['translate', 'reading', 'gloss', 'hints', 'check'])")
+    expect(server).toContain("const LIGHT = new Set(['translate', 'reading', 'gloss', 'hints', 'check', 'evaluate'])")
     expect(server).toContain('(await admin.auth.getUser(jwt))')
   })
 })

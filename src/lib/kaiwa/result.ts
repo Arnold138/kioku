@@ -55,7 +55,7 @@ export function applyToMemory(m: KaiwaMemory, s: Snapshot, scene: string, mode: 
   for (const p of new Set(s.successes.map((x) => precisePoint({ point: x })))) if (p && !missed.has(p)) next = addSuccess(next, p, now)
   for (const f of s.facts) next = addFact(next, f)
   const turns = s.lines.filter((l) => l.who === 'me').length
-  return endSession(next, { d: now, scene, sec: s.elapsed, turns, errors: s.errors.filter((e) => e.type !== 'naturel').length, goals: s.goals.length, level: s.level, mode }, countsAsRep(s))
+  return endSession(next, { d: now, scene, sec: s.elapsed, turns, errors: s.errors.filter((e) => e.type !== 'naturel').length, goals: s.goals.length, level: s.level, mode, j: s.jlpt }, countsAsRep(s))
 }
 
 /** v1.37 : une idée de phrase (là où il a bloqué) devient une carte perso. null si déjà dans ses cartes. */

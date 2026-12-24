@@ -1,5 +1,7 @@
 // v1.36 — Kioku 会話 : les séances. Chaque scène de voyage se rejoue 3 fois, avec des objectifs qui changent un peu.
 
+import type { Jlpt } from './level'
+
 export type SceneKind = 'voyage' | 'libre' | 'particules' | 'debat' | 'histoire' | 'jeux'
 
 export interface Scene {
@@ -11,6 +13,8 @@ export interface Scene {
   setup: string
   /** 3 objectifs par mission (index 0 = 1re fois, 1 = 2e, 2 = 3e ; v1.45.7 : les scènes de voyage en ont 3 de plus) */
   goals: string[][]
+  /** v1.47 : objectifs à la portée du N5 (séances dont les objectifs habituels demandent le N4) */
+  easy?: string[]
   /** imprévus possibles, un par mission */
   twists: string[]
 }
@@ -92,22 +96,27 @@ export const VOYAGE: Scene[] = [
      'il n\'y a plus de place pour s\'asseoir', 'le vendeur lui fait goûter une sauce très piquante', 'il commence à pleuvoir']),
 ]
 
-const OTHER = (id: string, kind: SceneKind, title: string, sub: string, setup: string, goals: string[]): Scene => ({ id, kind, title, sub, setup, goals: [goals, goals, goals], twists: [] })
+const OTHER = (id: string, kind: SceneKind, title: string, sub: string, setup: string, goals: string[], easy?: string[]): Scene => ({ id, kind, title, sub, setup, goals: [goals, goals, goals], easy, twists: [] })
 
 export const POUR_TOI: Scene[] = [
   OTHER('libre', 'libre', 'Libre', 'Ta journée, tes envies', 'Conversation libre entre amis. Tu prends de ses nouvelles et tu rebondis sur ses réponses.',
-    ['Raconter sa journée', 'Donner son avis sur quelque chose', 'Parler de ses projets']),
+    ['Raconter sa journée', 'Donner son avis sur quelque chose', 'Parler de ses projets'],
+    ['Dire ce qu\'il a fait aujourd\'hui', 'Dire ce qu\'il aime', 'Dire ce qu\'il veut faire (〜たい)']),
   OTHER('particules', 'particules', 'Particules', 'Tes erreurs fréquentes', 'Vraie conversation (pas un exercice) construite pour lui faire employer ses erreurs fréquentes au moins 8 fois.',
-    ['Employer juste son point faible 3 fois', 'Le réemployer dans une phrase longue', 'Le réussir sans indice']),
+    ['Employer juste son point faible 3 fois', 'Le réemployer dans une phrase longue', 'Le réussir sans indice'],
+    ['Employer juste son point faible 3 fois', 'Le réemployer dans une autre phrase', 'Le réussir sans indice']),
 ]
 
 export const PLAISIR: Scene[] = [
   OTHER('debat', 'debat', 'Débat', 'Un sujet léger, tu défends ton camp', 'Débat amical sur un sujet léger. Tu prends le camp opposé au sien.',
-    ['Donner son avis avec と思う', 'Justifier avec から ou ので', 'Comparer avec より ou のほうが']),
+    ['Donner son avis avec と思う', 'Justifier avec から ou ので', 'Comparer avec より ou のほうが'],
+    ['Dire ce qu\'il préfère (〜が好きです)', 'Comparer avec より', 'Demander à Sora ce qu\'il préfère']),
   OTHER('histoire', 'histoire', 'Histoire', 'On invente une histoire à deux', 'Vous inventez une histoire à tour de rôle (une ou deux phrases chacun). Tu ajoutes un rebondissement toutes les 5 répliques.',
-    ['Inventer un personnage', 'Ajouter un rebondissement', 'Trouver une fin']),
+    ['Inventer un personnage', 'Ajouter un rebondissement', 'Trouver une fin'],
+    ['Dire qui est le personnage', 'Dire où il est', 'Dire ce qu\'il fait']),
   OTHER('jeux', 'jeux', 'Jeux', '20 questions, devine le lieu', 'Jeu : 20 questions (tu penses à un objet, il pose des questions oui/non), puis « devine le lieu » (un endroit du Japon en 3 indices).',
-    ['Poser 5 questions justes', 'Trouver la réponse', 'Faire deviner un objet à son tour']),
+    ['Poser 5 questions justes', 'Trouver la réponse', 'Faire deviner un objet à son tour'],
+    ['Poser 3 questions simples', 'Trouver la réponse', 'Faire deviner un objet à son tour']),
 ]
 
 export const ALL_SCENES: Scene[] = [...VOYAGE, ...POUR_TOI, ...PLAISIR]
@@ -126,7 +135,8 @@ export function repOf(played: number): Rep {
   return ([4, 5, 6, 1, 2, 3] as const)[n % 6]
 }
 
-export function goalsFor(s: Scene, rep: Rep): string[] {
+export function goalsFor(s: Scene, rep: Rep, jlpt?: Jlpt): string[] {
+  if (jlpt === 'N5' && s.easy) return s.easy
   return s.goals[(rep - 1) % s.goals.length]
 }
 

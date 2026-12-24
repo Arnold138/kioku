@@ -8,9 +8,9 @@ import { getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiSta
 import { GlossSheet } from './TapSentence'
 import { buildVocab } from '../lib/kaiwa/vocab'
 import { buildPrompt } from '../lib/kaiwa/prompt'
-import { startLevel, clampLevel, LEVEL_NAME } from '../lib/kaiwa/level'
-import { EASY_START } from '../lib/kaiwa/struggle'
-import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory } from '../lib/kaiwa/memory'
+import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
+import { barOf, evalJob, evOf, flushEvals, isCounted, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
+import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
 import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
@@ -20,15 +20,15 @@ import { Icon } from './ui'
 
 type Display = 'kanji' | 'kana' | 'romaji'
 type Fr = 'off' | 'screen' | 'voice'
-/** v1.38 : fr = traduction française (à l'écran, ou dite à voix haute pour la voiture) ; slow = rythme lent dès le début */
-interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; slow: boolean; v40?: boolean }
+/** v1.38 : fr = traduction française (à l'écran, ou dite à voix haute pour la voiture) ; v1.47 : speed = vitesse de la voix, jlpt = niveau choisi (absent = celui de la dernière conversation, sinon N5) */
+interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; speed: Speed; jlpt?: Jlpt; v40?: boolean }
 export const LS_PREFS = 'kioku:kaiwa:prefs'
 export function loadPrefs(): Prefs {
   // v1.40 : le mode Direct (voix en temps réel, façon ChatGPT) devient le mode par défaut, une fois pour toutes
-  const d: Prefs = { mode: 'fluide', ptt: false, display: 'kanji', show: false, fr: 'screen', slow: false, v40: true }
+  const d: Prefs = { mode: 'fluide', ptt: false, display: 'kanji', show: false, fr: 'screen', speed: 'lent', v40: true }
   try {
     const p = JSON.parse(localStorage.getItem(LS_PREFS) ?? '{}') as Partial<Prefs>
-    return { v40: true, mode: !p.v40 || p.mode !== 'strict' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', slow: !!p.slow }
+    return { v40: true, mode: !p.v40 || p.mode !== 'strict' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', speed: p.speed && p.speed in RATE_OF ? p.speed : 'lent', jlpt: asJlpt(p.jlpt) ?? undefined }
   } catch {
     return d
   }
@@ -43,7 +43,7 @@ const mins = (sec: number) => Math.max(0, Math.floor(sec / 60))
  * Trois écrans : choisir la séance → la conversation → le bilan.
  */
 export function Kaiwa() {
-  const { state, items, setKaiwa, addCustom } = useStore()
+  const { state, items, setKaiwa, addCustom, awardSora } = useStore()
   const [phase, setPhase] = useState<'setup' | 'live' | 'bilan'>('setup')
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs)
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n })
@@ -60,6 +60,17 @@ export function Kaiwa() {
   const [playing, setPlaying] = useState(0)
   const vocab = useMemo(() => buildVocab(state, items), [state.cards, items]) // eslint-disable-line react-hooks/exhaustive-deps
   const errs = useMemo(() => frequentErrors(mem, Date.now()), [mem])
+  // v1.47 : le niveau choisi, et la note de la conversation qui vient de finir
+  const jlpt = prefs.jlpt ?? lastJlpt(mem)
+  const [ended, setEnded] = useState<{ d: number; counted: boolean; pending: boolean } | null>(null)
+  const alive = useRef(true)
+  const estimate = async () => {
+    const m = await flushEvals()
+    if (m) awardSora(soraTrophies(m.sessions))
+    if (!alive.current) return
+    if (m) setMem(m)
+    setEnded((e) => (e ? { ...e, pending: false } : e))
+  }
 
   const session = useRef<KaiwaSession | null>(null)
   // v1.45.5 : le journal de la séance en cours (rangé sur le téléphone, envoyé à la fin seulement)
@@ -69,6 +80,7 @@ export function Kaiwa() {
   const [cards, setCards] = useState<NewCard[]>([])
   const [finalAcc, setFinalAcc] = useState<number | null>(null)
 
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useEffect(() => {
     let alive = true
     void flushLogs() // une conversation restée en attente (hors ligne, app fermée) part maintenant
@@ -76,6 +88,7 @@ export function Kaiwa() {
       if (!alive) return
       setMem(m)
       if (!picked.current) setSceneIdState(sceneOfDay(m.reps).id)
+      void estimate() // une note restée en attente (hors ligne, app fermée) arrive maintenant
     })
     getStatus().then((s) => alive && setStatus(s)).catch((e) => alive && setStatusErr(e instanceof KaiwaError ? e : new KaiwaError(String(e))))
     return () => {
@@ -141,11 +154,11 @@ export function Kaiwa() {
   const [car, setCar] = useState(false)
 
   const open = async (m: KaiwaMode, inCar = false) => {
-    // v1.44.1 : toujours en facile au départ (une phrase, lentement) ; il monte quand il dit « on va un peu plus loin »
-    const level = clampLevel(Math.min(startLevel(mem.level).level, EASY_START))
+    // v1.47 : la séance démarre au palier du niveau choisi ; il monte quand il dit « on va un peu plus loin »
+    const level = LEVEL_OF[jlpt]
     const voiceHelp = inCar || prefs.fr === 'voice'
-    const system = buildPrompt({ scene, rep, played, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow, car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const system = buildPrompt({ scene, rep, played, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), car: inCar })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: scene.id, title: scene.title, rep, mode: m, version: APP_VERSION }
     setUsedMode(m)
@@ -200,6 +213,11 @@ export function Kaiwa() {
       const m = applyToMemory(mem, sn, scene.id, usedMode, now)
       setMem(m)
       void saveMemory(m)
+      // v1.47 : la note se calcule en arrière-plan, le bilan s'affiche tout de suite
+      const counted = isCounted(sn)
+      setEnded({ d: now, counted, pending: counted })
+      awardSora(soraTrophies(m.sessions, sn, scene.id))
+      if (counted) { queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(playing), sn.jlpt))); void estimate() }
       setPhase('bilan')
       if (car) void speakFr('C\'est enregistré. À bientôt !')
       getStatus().then(setStatus).catch(() => {})
@@ -236,6 +254,8 @@ export function Kaiwa() {
           rep={rep}
           reps={mem.reps}
           errs={errs.map((e) => e.point)}
+          jlpt={jlpt}
+          sessions={mem.sessions}
           pick={setSceneId}
           prefs={prefs}
           setPrefs={setPrefs}
@@ -249,7 +269,7 @@ export function Kaiwa() {
         <Live snap={snap} scene={scene} played={playing} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
       )}
       {phase === 'bilan' && snap && (
-        <Bilan snap={snap} scene={scene} played={playing} next={played} cards={cards} acc={finalAcc} left={left} again={replayScene} close={() => setKaiwa(false)} />
+        <Bilan snap={snap} scene={scene} played={playing} next={played} cards={cards} acc={finalAcc} sessions={mem.sessions} ended={ended} jlpt={jlpt} setJlpt={(j) => setPrefs({ jlpt: j })} left={left} again={replayScene} close={() => setKaiwa(false)} />
       )}
     </motion.div>
   )
@@ -258,11 +278,14 @@ export function Kaiwa() {
 // ═════════ 1 · Choisir la séance ═════════
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
-  errs: string[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void; goCar?: () => void
+  errs: string[]; jlpt?: Jlpt; sessions?: SessionLog[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void; goCar?: () => void
 }) {
   const blocked = p.statusErr || (p.status && !p.status.ready)
   const canGo = !!p.status?.ready && p.left >= 60
   const noLive = !!p.status?.ready && !p.status.models.live
+  const jlpt = p.jlpt ?? 'N5'
+  const bar = barOf(p.sessions ?? [], jlpt)
+  const up = bar.ready ? nextJlpt(jlpt) : null
   return (
     <>
       <div className="lis-top">
@@ -274,6 +297,16 @@ export function Setup(p: {
       <div className="kw-scroll">
         <h2 className="kw-h">On parle de quoi ?</h2>
         {blocked && <SetupHelp err={p.statusErr} status={p.status} />}
+
+        {/* v1.47 : le niveau de Sora, pour toutes les séances */}
+        <div className="kw-lv">
+          <div className="kw-lv-h">
+            <b>{jlpt} · {bar.pct} %</b>
+            <Seg value={jlpt} options={JLPTS.map((j) => [j, j] as [Jlpt, string])} onChange={(j) => p.setPrefs({ jlpt: j })} />
+          </div>
+          <LevelBar pct={bar.pct} />
+          {up && <button className="kw-link" onClick={() => p.setPrefs({ jlpt: up })}>Tu es prêt : passer en {up}</button>}
+        </div>
 
         <p className="kw-sec">Voyage · chaque scène 3 fois</p>
         <div className="kw-list">
@@ -304,7 +337,7 @@ export function Setup(p: {
 
         <div className="kw-mission">
           <span className="kw-eyebrow">Mission{p.scene.kind === 'voyage' ? ` · ${repLabel(p.reps[p.scene.id] ?? 0)}` : ''}</span>
-          {goalsFor(p.scene, p.rep).map((g, i) => <span key={i} className="kw-goal"><i>{i + 1}</i>{g}</span>)}
+          {goalsFor(p.scene, p.rep, jlpt).map((g, i) => <span key={i} className="kw-goal"><i>{i + 1}</i>{g}</span>)}
         </div>
 
         <div className="kw-opts">
@@ -321,8 +354,8 @@ export function Setup(p: {
             <Seg value={p.prefs.fr} options={[['off', 'Non'], ['screen', 'Écran'], ['voice', 'Voix']]} onChange={(fr) => p.setPrefs({ fr })} />
           </div>
           <div className="kw-opt">
-            <span>Rythme<small>{p.prefs.slow ? 'Sora parle lentement, phrases faciles' : 'À ton niveau, il s\'adapte'}</small></span>
-            <Seg value={p.prefs.slow ? 'lent' : 'normal'} options={[['normal', 'Normal'], ['lent', 'Lent']]} onChange={(v) => p.setPrefs({ slow: v === 'lent' })} />
+            <span>Vitesse<small>Tu peux aussi la changer en parlant</small></span>
+            <Seg value={p.prefs.speed} options={SPEEDS} onChange={(speed) => p.setPrefs({ speed })} />
           </div>
         </div>
         <p className="kw-fine">Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
@@ -353,6 +386,13 @@ function SetupHelp({ err, status }: { err: KaiwaError | null; status: ApiStatus 
   return <div className="kw-help"><b>Sora n'est pas prêt</b><p>{err?.message ?? status?.error ?? 'Réessaie dans un instant.'}</p></div>
 }
 
+/** v1.47 : la barre du niveau. `from` : d'où elle part, pour la voir avancer au bilan. */
+function LevelBar({ pct, from }: { pct: number; from?: number }) {
+  const [w, setW] = useState(from ?? pct)
+  useEffect(() => { const t = setTimeout(() => setW(pct), 350); return () => clearTimeout(t) }, [pct])
+  return <div className="kw-lv-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Niveau oral estimé"><i style={{ width: `${w}%` }} /></div>
+}
+
 function Dots({ n }: { n: number }) {
   return (
     <span className="kw-dots" aria-label={`${Math.min(n, 3)} sur 3`}>
@@ -371,14 +411,13 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 
 // ═════════ 2 · La conversation ═════════
 export function Live({ snap, scene, played, prefs, setPrefs, session, end, known, notice, retry }: { snap: Snapshot; scene: Scene; played: number; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null; retry?: () => void }) {
-  const goals = goalsFor(scene, repOf(played))
+  const goals = goalsFor(scene, repOf(played), snap.jlpt)
   // v1.45.3 : les idées se rabattent (glisser vers le bas ou toucher la poignée) pour voir ce que Sora a dit
   const [hintsFolded, setHintsFolded] = useState(false)
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
   const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
   const lastErr = [...snap.errors].reverse().find((e) => e.type !== 'naturel')
   const [reveal, setReveal] = useState(false)
-  const [slow, setSlow] = useState(false)
   useEffect(() => setReveal(false), [lastErr])
   // v1.37 : il bloque depuis quelques secondes → les idées de début de phrase arrivent toutes seules
   useEffect(() => {
@@ -418,7 +457,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
       <div className="lis-top kw-top">
         <button className="icon-btn" onClick={end} aria-label="Terminer la conversation">{Icon.close()}</button>
         <span className="lis-t kw-title" title={goals.join(' · ')}>{scene.title}<small>{scene.kind === 'voyage' ? `${repLabel(played)} · ` : ''}{fmt(snap.elapsed)}</small></span>
-        <span className="kw-level" title="Palier de difficulté">{LEVEL_NAME[snap.level]}</span>
+        <span className="kw-level" title="Niveau de Sora">{snap.jlpt}{snap.level > LEVEL_OF[snap.jlpt] ? ' +' : ''}</span>
       </div>
       <div className="kw-toolbar">
         <button className={'kw-mini-chip' + (prefs.show ? ' on' : '')} onClick={() => setPrefs({ show: !prefs.show })} aria-pressed={prefs.show}>Texte</button>
@@ -427,7 +466,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
         ))}
         <button className={'kw-mini-chip' + (prefs.fr !== 'off' ? ' on' : '')} onClick={() => setPrefs({ fr: prefs.fr === 'off' ? 'screen' : 'off' })} aria-pressed={prefs.fr !== 'off'}>FR</button>
         <button className={'kw-mini-chip' + (snap.explaining ? ' on' : '')} onClick={() => (snap.explaining ? session?.done() : session?.explain())} aria-pressed={!!snap.explaining}>Explique</button>
-        <button className={'kw-mini-chip' + (slow ? ' on' : '')} onClick={() => { session?.slower(); setSlow(true) }} disabled={slow} aria-label="Plus lentement">ゆっくり</button>
+        <button className={'kw-mini-chip' + (snap.speed !== 'normal' ? ' on' : '')} onClick={() => { const v = cycleSpeed(snap.speed); session?.setSpeed(v); setPrefs({ speed: v }) }} aria-label={`Vitesse de Sora : ${speedName(snap.speed)}. Toucher pour changer`}>{speedName(snap.speed)}</button>
       </div>
       {notice && <p className="kw-notice" role="status">{notice}</p>}
 
@@ -642,8 +681,44 @@ function marked(text: string, unknown: string[], newWord?: string) {
 }
 
 // ═════════ 3 · Le bilan ═════════
-export function Bilan({ snap, scene, played, next, cards, acc, left, again, close }: { snap: Snapshot; scene: Scene; played: number; next: number; cards: NewCard[]; acc: number | null; left: number; again: () => void; close: () => void }) {
-  const goals = goalsFor(scene, repOf(played))
+/** v1.47 : la note de la conversation, l'avis franc, et la barre qui avance. */
+export function LevelCard({ snap, sessions, ended, jlpt, setJlpt }: { snap: Snapshot; sessions: SessionLog[]; ended: { d: number; counted: boolean; pending: boolean } | null; jlpt: Jlpt; setJlpt: (j: Jlpt) => void }) {
+  const [later, setLater] = useState(false)
+  if (!ended) return null
+  const mine = sessions.find((l) => l.d === ended.d)
+  const ev = mine ? evOf(mine) : null
+  const j = snap.jlpt
+  const bar = barOf(sessions, j)
+  const before = barOf(sessions.filter((l) => l.d !== ended.d), j).pct
+  const up = bar.ready ? nextJlpt(j) : null
+  return (
+    <div className="kw-card kw-est">
+      <div className="kw-card-h"><b>Niveau oral estimé</b><span>{j} · {bar.pct} %</span></div>
+      <LevelBar pct={bar.pct} from={ev ? before : bar.pct} />
+      {ev ? (
+        <>
+          <p className="kw-est-v"><b>{verdict(ev.n)}</b><span>{ev.n}/20</span></p>
+          <p>{trendText(trendOf(sessions, ended.d), ev.n)}</p>
+          {ev.good && <p><small>Bien</small>{ev.good}</p>}
+          {ev.work && <p><small>À travailler</small>{ev.work}</p>}
+        </>
+      ) : (
+        <p className="kw-est-w" aria-live="polite">{!ended.counted ? `Pas de note cette fois : il faut au moins ${MIN_TURNS} phrases en japonais, sans coupure.` : ended.pending ? 'Je relis ta conversation…' : 'La note n\'est pas arrivée. Elle sera calculée la prochaine fois.'}</p>
+      )}
+      {bar.ready && !up && <p><b>{j} réussi.</b></p>}
+      {up && jlpt === j && !later && (
+        <div className="kw-up">
+          <b>{j} réussi ! On passe en {up} ?</b>
+          <div><button className="kw-go" onClick={() => setJlpt(up)}>Oui, en {up}</button><button className="kw-quit" onClick={() => setLater(true)}>Pas encore</button></div>
+        </div>
+      )}
+      {up && jlpt === up && <p><b>C'est noté : Sora te parlera en {up}.</b></p>}
+    </div>
+  )
+}
+
+export function Bilan({ snap, scene, played, next, cards, acc, left, again, close, sessions, ended, jlpt, setJlpt }: { sessions?: SessionLog[]; ended?: { d: number; counted: boolean; pending: boolean } | null; jlpt?: Jlpt; setJlpt?: (j: Jlpt) => void; snap: Snapshot; scene: Scene; played: number; next: number; cards: NewCard[]; acc: number | null; left: number; again: () => void; close: () => void }) {
+  const goals = goalsFor(scene, repOf(played), snap.jlpt)
   const naturals = snap.errors.filter((e) => e.type === 'naturel' && e.natural)
   const turns = snap.lines.filter((l) => l.who === 'me').length
   const ok = snap.goals.length
@@ -665,8 +740,9 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
         <div className="kw-stats">
           <div><b className={ok === 3 ? 'g' : ''}>{ok}/3</b><small>objectifs</small></div>
           <div><b>{acc == null ? '—' : `${acc} %`}</b><small>phrases justes</small></div>
-          <div><b className="v">{LEVEL_NAME[snap.level]}</b><small>palier final</small></div>
+          <div><b className="v">{snap.jlpt}</b><small>niveau joué</small></div>
         </div>
+        {ended && sessions && <LevelCard snap={snap} sessions={sessions} ended={ended} jlpt={jlpt ?? snap.jlpt} setJlpt={setJlpt ?? (() => {})} />}
         <div className="kw-mission">
           {goals.map((g, i) => {
             const done = snap.goals.includes(i + 1)

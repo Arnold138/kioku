@@ -78,7 +78,7 @@ describe('v1.44.1 — mode facile par défaut, il monte quand il le demande', ()
     expect(p).toContain('une seule phrase courte par réplique')
     expect(p).toContain('Tu ne montes jamais de palier de toi-même')
     expect(p).toContain("qui ne va pas avec la situation")
-    expect(p).toContain('une seule phrase courte (deux au maximum aux paliers 4 et 5)')
+    expect(p).toContain('en restant dans la longueur de son niveau (§0)') // v1.47
   })
   it('« on va un peu plus loin » et « plus simple » à la voix', () => {
     for (const t of ['on va un peu plus loin', 'augmente le niveau', 'plus difficile stp']) expect(asksHarder(t)).toBe(true)

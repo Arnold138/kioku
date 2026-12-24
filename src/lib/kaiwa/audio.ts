@@ -1,5 +1,5 @@
 import { setMicAudioSession } from '../tts'
-import { timeStretch } from '../stretch'
+import { StreamStretch, timeStretch } from '../stretch'
 // v1.36 — Kioku 会話 : micro (PCM 16 kHz) et lecture des réponses (PCM 24 kHz).
 // Sur iPhone, tout doit démarrer depuis un tap (règle de Safari pour le son et le micro).
 
@@ -170,6 +170,9 @@ export class Player {
   private sources = new Set<AudioBufferSourceNode>()
   private waiting = new Set<() => void>()
   rate = 1
+  /** v1.47 : vitesse de la voix en direct (1 = telle qu'elle arrive), sans changer sa hauteur */
+  speed = 1
+  private slow: { st: StreamStretch; sr: number } | null = null
   onIdle?: () => void
 
   // v1.40.1 : niveau de la voix de Sora, pour que la sphère bouge avec ce qu'elle dit
@@ -208,9 +211,26 @@ export class Player {
   push(pcm: ArrayBuffer, sampleRate = 24000) {
     const i16 = new Int16Array(pcm)
     if (!i16.length) return
-    const buf = this.ctx.createBuffer(1, i16.length, sampleRate)
-    const ch = buf.getChannelData(0)
-    for (let i = 0; i < i16.length; i++) ch[i] = i16[i] / 0x8000
+    const x = new Float32Array(i16.length)
+    for (let i = 0; i < i16.length; i++) x[i] = i16[i] / 0x8000
+    // v1.47 : la vitesse a changé (ou un autre format arrive) → on termine proprement le ralenti en cours
+    if (this.slow && (this.slow.st.speed !== this.speed || this.slow.sr !== sampleRate)) this.flush()
+    if (this.speed >= 0.99) { this.queue(x, sampleRate); return }
+    this.slow ??= { st: new StreamStretch(sampleRate, this.speed), sr: sampleRate }
+    this.queue(this.slow.st.push(x), sampleRate)
+  }
+
+  /** v1.47 : fin d'une réplique en direct, on joue les derniers millisecondes gardées par le ralenti. */
+  flush() {
+    const s = this.slow
+    this.slow = null
+    if (s) this.queue(s.st.flush(), s.sr)
+  }
+
+  private queue(x: Float32Array, sampleRate: number) {
+    if (!x.length) return
+    const buf = this.ctx.createBuffer(1, x.length, sampleRate)
+    buf.getChannelData(0).set(x)
     const src = this.ctx.createBufferSource()
     src.buffer = buf
     src.playbackRate.value = this.rate
@@ -256,11 +276,13 @@ export class Player {
       const prev = this.onIdle
       this.onIdle = () => { this.onIdle = prev; resolve() }
       this.push(pcm, sampleRate)
+      this.flush()
       if (!this.sources.size) { this.onIdle = prev; resolve() }
     })
   }
 
   stop() {
+    this.slow = null
     for (const s of this.sources) { try { s.onended = null; s.stop() } catch { /* déjà fini */ } }
     this.sources.clear()
     for (const r of [...this.waiting]) r()

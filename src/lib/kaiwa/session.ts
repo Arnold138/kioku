@@ -2,12 +2,12 @@
 // ou Strict (chaque réplique vérifiée avant d'être lue).
 import { call, reportUsage, KaiwaError } from './api'
 import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
-import { checkReply } from './vocab'
-import { clampLevel, nextLevel, type Level, type LevelState } from './level'
+import { checkReply, jpLength, MAX_LEN } from './vocab'
+import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
 import { tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
 import { backNote, carCommand, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
-import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, asksHarder, asksEasier, wantsHelp, type CheckResult } from './struggle'
+import { StruggleWatch, realErrors, asksExplain, saysDone, needsPause, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
 
 
 /** v1.45.2 : la limite gratuite de Google (quota, 429) */
@@ -100,6 +100,11 @@ export interface Snapshot {
   offline?: boolean
   /** Voiture : il a dit « pause » ; Sora se tait jusqu'à « reprends » */
   paused?: boolean
+  /** v1.47 : niveau choisi et vitesse en cours ; répliques japonaises de Sora (au total, trop longues) ; « Plus simple » demandés */
+  jlpt: Jlpt
+  speed: Speed
+  said?: { n: number; long: number }
+  eased?: number
   /** v1.46.1 (voiture) : chaque coupure et sa cause, pour le journal */
   cuts?: string[]
 }
@@ -119,8 +124,9 @@ export interface SessionOpts {
   voice?: string
   /** v1.38 : aide à voix haute (voiture) : traduction dite après chaque réplique, idée de réponse dite quand il bloque */
   voiceHelp?: boolean
-  /** v1.38 : rythme lent dès le début */
-  slow?: boolean
+  /** v1.47 : niveau choisi (N5 si absent) et vitesse de la voix (Lent si absente) */
+  jlpt?: Jlpt
+  speed?: Speed
   onUpdate: (s: Snapshot) => void
 }
 
@@ -198,7 +204,9 @@ export class KaiwaSession {
   private lastCheck: CheckResult | null = null
   private explainAt = 0
   private busy = false
-  private slowAlways = false
+  /** v1.47 : le plus haut palier où Sora peut remonter seule (il monte si Arnold demande « plus loin ») */
+  private ceil: Level
+  private slowedFor = -1
   private live = false
   // Voiture : fil de la conversation gardé par Google, et reconnexion en cours
   private handle?: string
@@ -223,8 +231,9 @@ export class KaiwaSession {
   constructor(o: SessionOpts) {
     this.o = o
     this.lv = { level: o.level, streak: 0, misses: 0 }
-    this.slowAlways = !!o.slow
-    this.s = { status: 'connecting', lines: [], level: o.level, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 0, maxSec: DEFAULT_MAX, hearing: false, peak: 0, sceneEnded: false }
+    this.ceil = o.level
+    this.player.speed = RATE_OF[o.speed ?? 'lent']
+    this.s = { status: 'connecting', lines: [], level: o.level, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 0, maxSec: DEFAULT_MAX, hearing: false, peak: 0, sceneEnded: false, jlpt: o.jlpt ?? 'N5', speed: o.speed ?? 'lent' }
   }
 
   get snapshot() { return this.s }
@@ -232,6 +241,7 @@ export class KaiwaSession {
   private set(p: Partial<Snapshot>) {
     if (this.closed && p.status !== 'ended') return
     this.s = { ...this.s, ...p }
+    if ('explaining' in p) this.applyRate()
     this.o.onUpdate(this.s)
   }
 
@@ -301,8 +311,8 @@ export class KaiwaSession {
   private onTool(name: string, a: Record<string, unknown>) {
     const str = (k: string) => (typeof a[k] === 'string' ? (a[k] as string) : '')
     if (name === 'set_level') {
-      // v1.44.1 : Sora ne monte jamais d'elle-même ; seulement quand Arnold demande d'aller plus loin
-      const level = clampLevel(Math.min(Number(a.level), this.s.level))
+      // v1.44.1 : Sora ne monte jamais d'elle-même au-dessus du niveau choisi (v1.47 : elle peut y revenir après une descente)
+      const level = clampLevel(Math.min(Number(a.level), this.ceil))
       this.lv = { level, streak: 0, misses: 0 }
       this.set({ level })
     } else if (name === 'log_error') {
@@ -710,7 +720,7 @@ export class KaiwaSession {
         this.turnActed = false
         this.endModelTurn()
       }
-      if (sc.turnComplete) this.onLiveTurnDone()
+      if (sc.turnComplete) { if (!this.gated) this.player.flush(); this.onLiveTurnDone() }
     }
     const tc = msg.toolCall as { functionCalls?: Array<{ id: string; name: string; args?: Record<string, unknown> }> } | undefined
     if (tc?.functionCalls?.length) {
@@ -733,6 +743,7 @@ export class KaiwaSession {
       this.updateLine(last.id, { done: true, lang: ja ? 'ja' : 'fr', unknown: c?.unknown.length ? c.unknown : undefined })
       // v1.44.1 : l'écran suit la langue de Sora (français = explication en cours, japonais = scène reprise)
       if (text && Date.now() - this.explainAt > 4000 && !!this.s.explaining === ja) this.set({ explaining: !ja })
+      this.countSaid(text)
       if (c && !c.ok) this.sendText(tooHardNote(c.unknown, c.tooLong, c.questions, this.s.level), false)
       // v1.41.1 : erreurs notées par Sora pendant ce tour ; deux tours ratés de suite → pause en français tout de suite
       const errs = realErrors(this.s.errors.slice(this.errsAtTurn))
@@ -786,6 +797,14 @@ export class KaiwaSession {
         })
       }
     })
+  }
+
+  /** v1.47 : combien de répliques de Sora dépassent la longueur du niveau (français mis à part), pour le journal. */
+  private countSaid(text: string) {
+    const jp = text.replace(/[^\u3040-\u30ff\u3400-\u9fff\u3005]+/g, '')
+    if (!jp || this.s.explaining) return
+    const p = this.s.said ?? { n: 0, long: 0 }
+    this.s = { ...this.s, said: { n: p.n + 1, long: p.long + (jpLength(jp) > MAX_LEN[this.s.level] ? 1 : 0) } }
   }
 
   /** v1.45.5 : mesure de la réactivité, sans redessiner l'écran. */
@@ -872,7 +891,7 @@ export class KaiwaSession {
       const sora = this.history.filter((h) => h.role === 'model').pop()?.text ?? ''
       const [r0, chk] = await Promise.all([
         call<StrictReply>('strict', { system: this.o.system, history: this.history, audio, mime: 'audio/wav', text, sec: Math.round((t.sec ?? 0) + 6) }),
-        audio && !this.s.explaining ? call<CheckResult>('check', { audio, mime: 'audio/wav', sora, level: this.lv.level, weak: this.o.weak }).catch(() => null) : Promise.resolve(null),
+        audio && !this.s.explaining ? call<CheckResult>('check', { audio, mime: 'audio/wav', sora, level: this.lv.level, jlpt: this.s.jlpt, weak: this.o.weak }).catch(() => null) : Promise.resolve(null),
       ])
       let r = r0
       const heard = (r.heard ?? '').trim()
@@ -898,10 +917,11 @@ export class KaiwaSession {
         this.history.push({ role: 'user', text: heard || '(silence)' })
         const soraLen = (this.history.filter((h) => h.role === 'model').pop()?.text ?? '').length
         const nl = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen, silent: t.silent })
-        // v1.44.1 : pas de montée automatique (il la demande lui-même : « on va un peu plus loin »)
-        this.lv = nl.level > this.lv.level ? { ...nl, level: this.lv.level } : nl
-        if (asksHarder(heard) && !this.s.explaining) { this.lv = { level: clampLevel(this.lv.level + 1), streak: 0, misses: 0 }; this.strictNote = harderNote(this.lv.level) }
-        else if (asksEasier(heard)) this.lv = { level: clampLevel(this.lv.level - 1), streak: 0, misses: 0 }
+        // v1.44.1 : pas de montée automatique au-dessus du niveau choisi (il la demande : « on va un peu plus loin »)
+        this.lv = nl.level > this.ceil ? { ...nl, level: this.ceil } : nl
+        if (asksHarder(heard) && !this.s.explaining) { this.lv = { level: clampLevel(this.lv.level + 1), streak: 0, misses: 0 }; this.ceil = clampLevel(Math.max(this.ceil, this.lv.level)); this.strictNote = harderNote(this.lv.level) }
+        if (asksSlower(heard)) this.setSpeed(slowerThan(this.s.speed))
+        if (asksEasier(heard)) this.lv = { level: clampLevel(this.lv.level - 1), streak: 0, misses: 0 }
         // v1.41.1 : deux tours ratés de suite → au prochain tour, Sora fait la pause en français
         if (heard && this.struggle.turn(realErrors(r.errors ?? []), r.lang === 'fr')) this.strictNote = struggleNote(this.lv.level)
       }
@@ -942,6 +962,7 @@ export class KaiwaSession {
     for (const f of r.remember ?? []) this.onTool('remember', { fact: f })
     if (r.scene_end) this.onTool('end_scene', { summary: r.summary ?? '' })
     this.set({ level: this.lv.level })
+    if (r.lang !== 'fr') this.countSaid(r.reply)
     this.push('sora', r.reply, { kana: r.kana || undefined, fr: r.fr || undefined, lang: r.lang === 'fr' ? 'fr' : 'ja', unknown: unknown.length ? unknown : undefined, done: true })
   }
 
@@ -951,8 +972,8 @@ export class KaiwaSession {
       const a = await call<{ audio: string; mime: string }>('tts', { text, voice: this.o.voice ?? 'Puck', lang })
       if (!a.audio) return
       const rate = rateOf(a.mime)
-      // v1.37 : souffle de fin coupé ; ゆっくり / paliers 1-2 ralentis dans l'app (sans changer la hauteur de la voix)
-      const speed = lang === 'fr' ? 1 : this.slowAlways ? 0.82 : this.lv.level <= 2 ? 0.88 : 1
+      // v1.37 : souffle de fin coupé ; v1.47 : vitesse choisie, sans changer la hauteur de la voix (le français reste normal)
+      const speed = lang === 'fr' ? 1 : RATE_OF[this.s.speed]
       const x = cleanVoice(fromBase64(a.audio), rate, speed)
       if (keep) this.lastAudio = { x, rate } // « Réécouter » = la phrase japonaise, pas la traduction
       if (this.askedAt) { this.addWait(Date.now() - this.askedAt); this.askedAt = 0 }
@@ -1018,10 +1039,7 @@ export class KaiwaSession {
     this.set({ hearing: false })
     await this.say(`Tu peux dire par exemple : ${h.fr}`, 'fr', false)
     if (this.closed || seq !== this.hintSeq) return
-    const was = this.slowAlways
-    this.slowAlways = true
     await this.say(h.full, 'ja', false)
-    this.slowAlways = was
     if (!this.closed && seq === this.hintSeq) this.listen()
   }
 
@@ -1063,6 +1081,11 @@ export class KaiwaSession {
 
   /** Ce qu'il dit, au fil de la transcription : « explique en français » ou « c'est bon ». */
   private onHeard(t: string) {
+    // v1.47 : « moins vite », « ゆっくり » → la voix ralentit d'un cran (une fois par phrase)
+    if (asksSlower(t)) {
+      const id = [...this.s.lines].reverse().find((l) => l.who === 'me')?.id ?? 0
+      if (id !== this.slowedFor) { this.slowedFor = id; this.setSpeed(slowerThan(this.s.speed)) }
+    }
     if (this.turnActed) return
     if (this.carOrder(t)) return
     if (!this.s.explaining && asksHarder(t)) { this.turnActed = true; this.harder(); return }
@@ -1120,7 +1143,7 @@ export class KaiwaSession {
     if (chunks.length < 5 && !heard) return null
     const sora = [...this.s.lines].reverse().find((l) => l.who === 'sora' && l.done)?.text ?? ''
     try {
-      return await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level, weak: this.o.weak })
+      return await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level, jlpt: this.s.jlpt, weak: this.o.weak })
     } catch { return null }
   }
 
@@ -1148,6 +1171,7 @@ export class KaiwaSession {
     this.gated = null
     if (!g?.length) return
     for (const x of g) this.player.push(x.buf, x.rate)
+    if (!this.modelStarted) this.player.flush() // la réplique était déjà complète
     this.noteWait()
     this.expectUntil = 0
     this.set({ status: 'speaking' })
@@ -1169,7 +1193,7 @@ export class KaiwaSession {
     if (this.prefetch?.seq === seq || this.closed) return
     const lines = this.s.lines.filter((l) => l.text.trim()).slice(-8).map((l) => ({ role: l.who === 'sora' ? 'model' : 'user', text: l.text }))
     if (!lines.length) return
-    const p = call<{ hints?: Hint[] }>('hints', { lines, level: this.s.level, known }).then((r) => (r.hints ?? []).filter((h) => h.start && h.full).slice(0, 3))
+    const p = call<{ hints?: Hint[] }>('hints', { lines, level: this.s.level, jlpt: this.s.jlpt, known }).then((r) => (r.hints ?? []).filter((h) => h.start && h.full).slice(0, 3))
     p.catch(() => {})
     this.prefetch = { seq, p }
   }
@@ -1177,7 +1201,7 @@ export class KaiwaSession {
   /** La correction va dans le bilan (et s'affiche à l'écran), sans doublon avec ce que Sora a noté. */
   private noteCheck(c: CheckResult | null) {
     for (const p of c?.lang === 'ja' ? c.used ?? [] : []) if (this.o.weak?.includes(p) && !this.s.successes.includes(p)) this.onTool('success', { point: p })
-    if (!c || c.lang !== 'ja' || c.verdict === 'ok' || !c.correct) { if (c) this.lastCheck = null; return }
+    if (!c || c.lang !== 'ja' || c.verdict === 'ok' || !c.correct || sameAsSaid(c)) { if (c) this.lastCheck = null; return }
     this.lastCheck = c
     if (this.s.errors.some((e) => e.correct === c.correct)) return
     const type = c.verdict === 'small' ? 'naturel' : c.type || 'autre'
@@ -1226,6 +1250,7 @@ export class KaiwaSession {
   harder() {
     const level = clampLevel(this.s.level + 1)
     this.lv = { level, streak: 0, misses: 0 }
+    this.ceil = clampLevel(Math.max(this.ceil, level))
     this.set({ level })
     if (this.o.mode === 'fluide') {
       this.player.stop()
@@ -1236,7 +1261,7 @@ export class KaiwaSession {
   async simpler() {
     const level = clampLevel(this.s.level - 1)
     this.lv = { level, streak: 0, misses: 0 }
-    this.set({ level })
+    this.set({ level, eased: (this.s.eased ?? 0) + 1 })
     const note = `[Kioku] Arnold n'a pas compris et touche « Plus simple ». Redis ta dernière réplique plus simplement, au palier ${level}.`
     if (this.o.mode === 'fluide') {
       this.player.stop()
@@ -1248,11 +1273,15 @@ export class KaiwaSession {
     }
   }
 
-  /** « ゆっくり » : Sora parle plus lentement jusqu'à la fin de la séance. */
-  slower() {
-    this.slowAlways = true
-    if (this.o.mode === 'fluide') this.sendText("[Kioku] Arnold demande ゆっくり : parle nettement plus lentement, en articulant, jusqu'à la fin de la séance. Ne réponds pas à cette note.", false)
+  /** v1.47 : vitesse de la voix, changée par l'app elle-même (rien n'est envoyé à Sora, donc elle n'est pas coupée). */
+  setSpeed(speed: Speed) {
+    if (speed === this.s.speed) return
+    this.set({ speed })
+    this.applyRate()
   }
+
+  /** Le français (explications) reste à vitesse normale. */
+  private applyRate() { this.player.speed = this.s.explaining ? 1 : RATE_OF[this.s.speed] }
 
   /** Fin de la séance (bouton, fin de scène, temps écoulé). */
   /** v1.45.3 : l'app est revenue au premier plan → on relance le son (iPhone le met en pause, « interrupted ») et on vérifie le micro. */

@@ -4,6 +4,20 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.47 — Sora à ton niveau : N5, N4 ou N3
+
+- **Tu choisis N5, N4 ou N3**, et ça vaut pour **toutes les séances** : restaurant, voyage, jeux, débat, histoire, voiture. Tu commences en **N5**.
+- **En N5, Sora parle très simplement** : une phrase courte (20 caractères au plus) et une seule question à la fois. N4 : 35 caractères. N3 : 60.
+- **Les jeux sont revus** : c'est **toi qui poses les questions**, Sora ne les pose plus à ta place. Les missions du N5 sont plus faciles.
+- **La vitesse se règle** : **Très lent, Lent ou Normal**, avant de parler ou pendant la conversation, sans changer la hauteur de la voix. Dis « moins vite » et Sora ralentit.
+- **Une note sur 20 après chaque conversation**, avec un avis franc : ce qui est bien, ce qu'il faut travailler, et si tu progresses ou pas. Sora s'en sert la fois d'après.
+- **Une barre par niveau**, qui part de 0 et ne recule jamais. Pour réussir un niveau : **5 conversations à 15/20 ou plus, dans 3 séances différentes**. Kioku te propose alors le suivant, et c'est toi qui décides.
+- **6 trophées** : gagner un jeu, parler sans français, 10 conversations notées, et N5, N4, N3 réussis à l'oral.
+- **Moins de fausses corrections** : si la « bonne phrase » est la même que la tienne, Sora ne t'arrête plus.
+- **À savoir** : la note est une **estimation**, pas un résultat du JLPT. Il faut au moins 6 phrases en japonais. En mode Direct, Sora peut encore faire une phrase trop longue de temps en temps : le journal les compte.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.47` prise au premier lancement. Les notes sont rangées dans la mémoire de Sora, pas dans tes cartes.
+
 ## Nouveautés de la version 1.46.1 — En voiture, chacun son tour
 
 - **Sora finit ses phrases** : elle s'entendait elle-même par les haut-parleurs et se coupait la parole. Maintenant, **ton micro est fermé tant qu'elle parle**.

@@ -23,12 +23,12 @@ describe('v1.40 — mode Direct par défaut', () => {
   it('nouvel utilisateur : Direct (Gemini Live)', () => {
     expect(loadPrefs().mode).toBe('fluide')
   })
-  it('anciens réglages (avant v1.40) en Strict : passe une fois en Direct, le reste est gardé', () => {
+  it('anciens réglages (avant v1.40) en Strict : passe une fois en Direct, le reste est gardé (v1.47 : la vitesse part sur Lent)', () => {
     localStorage.setItem(LS_PREFS, JSON.stringify({ mode: 'strict', fr: 'voice', slow: true, ptt: true }))
     const p = loadPrefs()
     expect(p.mode).toBe('fluide')
     expect(p.fr).toBe('voice')
-    expect(p.slow).toBe(true)
+    expect(p.speed).toBe('lent')
     expect(p.ptt).toBe(true)
   })
   it('choix « Pas à pas » fait après la v1.40 : respecté', () => {
