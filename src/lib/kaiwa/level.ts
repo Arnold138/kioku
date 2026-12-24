@@ -16,6 +16,22 @@ export function isLost(heard: string): boolean {
   return latin > 6 && latin > jp * 2
 }
 
+// ───────── v1.47 : le niveau choisi (N5, N4, N3) et la vitesse ─────────
+export type Jlpt = 'N5' | 'N4' | 'N3'
+export const JLPTS: Jlpt[] = ['N5', 'N4', 'N3']
+export const asJlpt = (x: unknown): Jlpt | null => (JLPTS.includes(x as Jlpt) ? (x as Jlpt) : null)
+/** Le palier de chaque niveau : Sora y commence, descend si Arnold est perdu, puis y remonte. Au-dessus, c'est lui qui demande. */
+export const LEVEL_OF: Record<Jlpt, Level> = { N5: 2, N4: 3, N3: 4 }
+export const nextJlpt = (j: Jlpt): Jlpt | null => JLPTS[JLPTS.indexOf(j) + 1] ?? null
+
+export type Speed = 'tres-lent' | 'lent' | 'normal'
+export const SPEEDS: Array<[Speed, string]> = [['tres-lent', 'Très lent'], ['lent', 'Lent'], ['normal', 'Normal']]
+export const RATE_OF: Record<Speed, number> = { 'tres-lent': 0.7, lent: 0.85, normal: 1 }
+export const speedName = (s: Speed) => SPEEDS.find(([v]) => v === s)![1]
+export const slowerThan = (s: Speed): Speed => (s === 'normal' ? 'lent' : 'tres-lent')
+/** Un tap sur le bouton : Lent → Très lent → Normal → Lent. */
+export const cycleSpeed = (s: Speed): Speed => (s === 'lent' ? 'tres-lent' : s === 'tres-lent' ? 'normal' : 'lent')
+
 export interface LevelState {
   level: Level
   /** réponses justes et fluides d'affilée */

@@ -25,7 +25,7 @@ vi.mock('../lib/kaiwa/audio', async (orig) => ({
   ...(await orig<typeof import('../lib/kaiwa/audio')>()),
   newAudioContext: () => ({ state: 'running', resume: async () => {} }),
   openMic: async (cb: (pcm: ArrayBuffer, peak: number) => void) => { h.mic = cb; return { stop() {} } },
-  Player: class { get playing() { return h.playing } unlock = async () => {}; push() { h.playing = true } stop() { h.playing = false } close() {} level() { return 0 } },
+  Player: class { get playing() { return h.playing } unlock = async () => {}; push() { h.playing = true } flush() {} stop() { h.playing = false } close() {} level() { return 0 } },
 }))
 
 import { KaiwaSession, type Snapshot } from '../lib/kaiwa/session'
@@ -384,5 +384,42 @@ describe('v1.46 — écran et phrases', () => {
     expect(carState({ status: 'listening' }).title).toBe('À toi')
     expect(carState({ status: 'connecting', offline: true, paused: true }).title).toBe('Pas de réseau')
     expect(carState({ status: 'listening', paused: true }).sub).toContain('on reprend')
+  })
+})
+
+describe('v1.47 — niveau et vitesse pendant la séance', () => {
+  beforeEach(() => { vi.useFakeTimers(); h.online = true; h.playing = false; FakeWs.all = []; vi.stubGlobal('WebSocket', FakeWs); vi.stubGlobal('navigator', { onLine: true }) })
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+  const hear = (t: string) => ws().say({ serverContent: { inputTranscription: { text: t } } })
+  const tool = (level: number) => ws().say({ toolCall: { functionCalls: [{ id: '1', name: 'set_level', args: { level } }] } })
+  const start = async () => {
+    const s = new KaiwaSession({ mode: 'fluide', ptt: false, system: 's', level: 2, jlpt: 'N5', speed: 'normal', runs: new Set<string>(), onUpdate: (x: Snapshot) => { snap = x } })
+    void s.start(); await go(20)
+    return s
+  }
+  it('Sora descend, remonte jusqu\'au niveau choisi, jamais au-dessus sans qu\'il le demande', async () => {
+    const s = await start()
+    tool(1); expect(snap.level).toBe(1)
+    tool(5); expect(snap.level).toBe(2)
+    s.harder(); expect(snap.level).toBe(3)
+    tool(2); tool(3); expect(snap.level).toBe(3)
+    await s.stop()
+  })
+  it('« moins vite » ralentit d\'un seul cran par phrase, et le bouton remonte sans rien envoyer à Sora', async () => {
+    const s = await start()
+    hear('moins vi'); hear('te s\'il'); hear(' te plaît')
+    expect(snap.speed).toBe('lent')
+    const n = ws().sent.length
+    s.setSpeed('normal')
+    expect(snap.speed).toBe('normal')
+    expect(ws().sent.length).toBe(n)
+    await s.stop()
+  })
+  it('compte les répliques trop longues', async () => {
+    const s = await start()
+    const say = (t: string) => { ws().say({ serverContent: { outputTranscription: { text: t } } }); ws().say({ serverContent: { turnComplete: true } }) }
+    say('げんきですか？'); hear('はい'); say('はい！では第一のヒントです。そこは、とても有名なお寺があります。紅葉がとても綺麗な場所ですよ。')
+    expect(s.snapshot.said).toEqual({ n: 2, long: 1 })
+    await s.stop()
   })
 })

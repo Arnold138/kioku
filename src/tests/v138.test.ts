@@ -29,12 +29,12 @@ describe('v1.38 — Sora coach façon Praktika', () => {
     expect(voiceHelpNote(4)).toContain('Tu peux dire')
     expect(voiceHelpNote(4)).toContain('palier 2')
   })
-  it('rythme lent : palier 2 au plus dès le début', () => {
-    const p = buildPrompt(ctx({ slow: true, level: 4 }))
-    expect(p).toContain('Rythme lent demandé')
-    expect(p).toContain('Commence au palier 2')
+  it('vitesse (v1.47) : dite à Sora, sans changer le niveau', () => {
+    const p = buildPrompt(ctx({ speed: 'tres-lent', level: 4, jlpt: 'N3' }))
+    expect(p).toContain('très lente')
+    expect(p).toContain('Tu commences au palier 4')
   })
-  it('sans réglage, pas de section en plus', () => {
-    expect(buildPrompt(ctx())).not.toContain('### 9.')
+  it('sans aide à voix haute, pas de consigne de voiture', () => {
+    expect(buildPrompt(ctx())).not.toContain('Aide à voix haute')
   })
 })

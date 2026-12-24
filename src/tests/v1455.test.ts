@@ -25,7 +25,7 @@ import { flushLogs, keepLog, newLogId, readQueue, toLogText, type LogCtx } from 
 const ctx = (id = 'a'): LogCtx => ({ id, at: Date.UTC(2026, 11, 24, 18), scene: 'resto-kyoto', title: 'Restaurant', rep: 2, mode: 'fluide', version: '1.45.5' })
 const snap = (p: Partial<Snapshot> = {}): Snapshot => ({
   status: 'ended', level: 2, goals: [1], errors: [{ type: 'particule', point: 'に/で', said: '窓で座りたい', correct: '窓のそばに座りたいです', fr: '', explain: 'に = là où tu restes' }],
-  successes: [], facts: [], newWord: null, elapsed: 90, maxSec: 840, hearing: false, peak: 0, sceneEnded: false,
+  successes: [], facts: [], newWord: null, elapsed: 90, maxSec: 840, hearing: false, peak: 0, sceneEnded: false, jlpt: 'N5', speed: 'lent',
   lines: [{ id: 1, who: 'sora', text: 'いらっしゃいませ！', lang: 'ja' }, { id: 2, who: 'me', text: '窓で\n 座りたい' }, { id: 3, who: 'sora', text: 'Attends Arnold', lang: 'fr' }, { id: 4, who: 'me', text: '  ' }],
   waits: [900, 3000, 1500], ...p,
 })

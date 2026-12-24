@@ -24,6 +24,9 @@ export interface SessionLog {
   goals: number
   level: number
   mode: 'fluide' | 'strict'
+  /** v1.47 : niveau choisi, et note de la conversation (estimate.ts). Rangés ici parce qu'une ancienne version garde les séances telles quelles. */
+  j?: string
+  ev?: { j: string; s: number[]; n: number; good: string; work: string }
 }
 
 export interface KaiwaMemory {

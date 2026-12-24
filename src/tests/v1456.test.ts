@@ -12,7 +12,7 @@ const NOW = Date.UTC(2026, 11, 24, 9)
 const old = (type: string, point: string, n = 1, last = NOW - 1000) => ({ [`${type}:${point}`]: { type, point, n, ok: 0, last } })
 const mem = (...e: Array<ReturnType<typeof old>>): KaiwaMemory => ({ ...emptyMemory(), errs: Object.assign({}, ...e) })
 const err = (type: string, point: string, x: Partial<ErrorRec> = {}): ErrorRec => ({ type, point, said: '', correct: '', fr: '', explain: '', ...x })
-const snap = (errors: ErrorRec[], successes: string[]): Snapshot => ({ status: 'ended', lines: [], level: 2, goals: [], errors, successes, facts: [], newWord: null, elapsed: 200, maxSec: 840, hearing: false, peak: 0, sceneEnded: false })
+const snap = (errors: ErrorRec[], successes: string[]): Snapshot => ({ status: 'ended', lines: [], level: 2, goals: [], errors, successes, facts: [], newWord: null, elapsed: 200, maxSec: 840, hearing: false, peak: 0, sceneEnded: false, jlpt: 'N5', speed: 'lent' })
 
 describe('v1.45.6 — version et sauvegarde', () => {
   it('version identique partout, copie de sécurité en tête', () => {

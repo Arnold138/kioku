@@ -58,6 +58,7 @@ export const FAMILIES: Family[] = [
   { id: 'streak', name: 'Séries' },
   { id: 'regular', name: 'Régularité' },
   { id: 'level', name: 'Niveaux' },
+  { id: 'sora', name: 'Parler avec Sora' },
   { id: 'exam', name: 'Examens' },
   { id: 'village', name: 'Village' },
   { id: 'kanji', name: 'Kanji' },
@@ -273,6 +274,15 @@ export const ACHIEVEMENTS: Achievement[] = [
     { id: 'cj10', name: 'Premières formes', desc: '10 formes justes à l\'entraînement Conjugaison', emoji: '🔀', tier: 'bronze', test: (s) => s.conjugated >= 10 },
     { id: 'cj100', name: 'Mécanique bien huilée', desc: '100 formes justes', emoji: '⚙️', tier: 'silver', test: (s) => s.conjugated >= 100 },
     { id: 'cj500', name: 'Mille visages', desc: '500 formes justes', emoji: '🎭', tier: 'gold', test: (s) => s.conjugated >= 500 }
+  ]),
+  // v1.47 — parler avec Sora : gagnés à la fin d'une conversation (kaiwa/estimate.ts), pas par les révisions
+  ...fam('sora', [
+    { id: 'soGame', name: 'Bien deviné', desc: 'Trouver la réponse au jeu de Sora', emoji: '🎲', tier: 'bronze', test: () => false },
+    { id: 'soJa', name: 'Tout en japonais', desc: 'Une conversation avec Sora sans parler français', emoji: '🗣️', tier: 'silver', test: () => false },
+    { id: 'so10', name: 'Habitué de Sora', desc: '10 conversations notées dans un même niveau', emoji: '☎️', tier: 'silver', test: () => false },
+    { id: 'soN5', name: 'Sora N5 réussi', desc: '5 bonnes conversations en N5, dans 3 séances différentes', emoji: '🌸', tier: 'silver', test: () => false },
+    { id: 'soN4', name: 'Sora N4 réussi', desc: '5 bonnes conversations en N4, dans 3 séances différentes', emoji: '🍃', tier: 'gold', test: () => false },
+    { id: 'soN3', name: 'Sora N3 réussi', desc: '5 bonnes conversations en N3, dans 3 séances différentes', emoji: '🎋', tier: 'platinum', test: () => false }
   ]),
   ...fam('misc', [
     { id: 'early', name: 'Lève-tôt', desc: 'Réviser avant 8 h', emoji: '🌅', tier: 'bronze', test: (s) => s.hour >= 5 && s.hour < 8 },

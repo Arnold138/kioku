@@ -27,7 +27,7 @@ function withKnown(jps: string[], s: AppState = emptyState()): AppState {
 
 const err = (p: Partial<ErrorRec> = {}): ErrorRec => ({ type: 'particule', point: 'に/で', said: '窓のそばで座りたいです', correct: '窓のそばに座りたいです', correct_kana: 'まどのそばにすわりたいです', fr: 'Je voudrais m\'asseoir près de la fenêtre', explain: 'S\'asseoir quelque part → に', ...p })
 
-const snap = (p: Partial<Snapshot> = {}): Snapshot => ({ status: 'ended', lines: [], level: 3, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 300, maxSec: 840, hearing: false, peak: 0, sceneEnded: false, ...p })
+const snap = (p: Partial<Snapshot> = {}): Snapshot => ({ status: 'ended', lines: [], level: 3, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 300, maxSec: 840, hearing: false, peak: 0, sceneEnded: false, jlpt: 'N5', speed: 'lent', ...p })
 
 describe('v1.36 — version et sécurité', () => {
   it('version identique partout', () => {
