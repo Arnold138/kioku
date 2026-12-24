@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore, APP_VERSION } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
-import { keepAwake, setMicAudioSession } from '../lib/tts'
+import { keepAwake, setMicAudioSession, speakFr, unlockSpeech } from '../lib/tts'
+import { CarLive } from './KaiwaCar'
 import { getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
 import { GlossSheet } from './TapSentence'
 import { buildVocab } from '../lib/kaiwa/vocab'
@@ -10,7 +11,7 @@ import { buildPrompt } from '../lib/kaiwa/prompt'
 import { startLevel, clampLevel, LEVEL_NAME } from '../lib/kaiwa/level'
 import { EASY_START } from '../lib/kaiwa/struggle'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory } from '../lib/kaiwa/memory'
-import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repOf, sceneById, sceneOfDay, type Scene } from '../lib/kaiwa/scenes'
+import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
 import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
 import { flushLogs, keepLog, newLogId, type LogCtx } from '../lib/kaiwa/log'
@@ -53,7 +54,10 @@ export function Kaiwa() {
   const picked = useRef(false)
   const setSceneId = (id: string) => { picked.current = true; setSceneIdState(id) }
   const scene = sceneById(sceneId) ?? VOYAGE[0]
-  const rep = repOf(mem.reps[scene.id] ?? 0)
+  const played = mem.reps[scene.id] ?? 0
+  const rep = repOf(played)
+  // v1.45.7 : la mission de la séance en cours est figée au départ (au bilan, le compteur a déjà avancé d'une fois)
+  const [playing, setPlaying] = useState(0)
   const vocab = useMemo(() => buildVocab(state, items), [state.cards, items]) // eslint-disable-line react-hooks/exhaustive-deps
   const errs = useMemo(() => frequentErrors(mem, Date.now()), [mem])
 
@@ -88,8 +92,12 @@ export function Kaiwa() {
   useEffect(() => {
     if (phase !== 'live') return
     let release = () => {}
-    void keepAwake().then((r) => { release = r })
-    return () => release()
+    let done = false
+    const hold = () => { if (!document.hidden) void keepAwake().then((r) => { release(); release = r; if (done) r() }) }
+    hold()
+    // v1.46 : iPhone laisse l'écran s'éteindre après un passage dans une autre app → on redemande au retour
+    document.addEventListener('visibilitychange', hold)
+    return () => { done = true; document.removeEventListener('visibilitychange', hold); release() }
   }, [phase])
 
   // v1.45.3 : quand il revient dans l'app, le son de Sora et le micro repartent tout seuls
@@ -129,21 +137,25 @@ export function Kaiwa() {
   const micStream = useRef<Promise<MediaStream> | null>(null)
   const releaseMic = () => { releaseMicStream(micStream.current); micStream.current = null }
 
-  const open = async (m: KaiwaMode) => {
+  // v1.46 : séance en voiture (mains libres, rien à regarder)
+  const [car, setCar] = useState(false)
+
+  const open = async (m: KaiwaMode, inCar = false) => {
     // v1.44.1 : toujours en facile au départ (une phrase, lentement) ; il monte quand il dit « on va un peu plus loin »
     const level = clampLevel(Math.min(startLevel(mem.level).level, EASY_START))
-    const voiceHelp = prefs.fr === 'voice'
-    const system = buildPrompt({ scene, rep, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: prefs.ptt, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const voiceHelp = inCar || prefs.fr === 'voice'
+    const system = buildPrompt({ scene, rep, played, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, slow: prefs.slow })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, slow: prefs.slow, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: scene.id, title: scene.title, rep, mode: m, version: APP_VERSION }
     setUsedMode(m)
+    setPlaying(played)
     setSnap(s.snapshot)
     await s.start()
     return s
   }
 
-  const start = async () => {
+  const start = async (inCar = false) => {
     // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
     setMicAudioSession(true)
     // une séance précédente (ou en erreur) est fermée sans bruit
@@ -153,8 +165,11 @@ export function Kaiwa() {
     releaseMic()
     micStream.current = requestMicStream() // tout de suite, pendant le tap
     setNotice(null)
+    setCar(inCar)
+    if (inCar) unlockSpeech() // les voix du téléphone (révision sans réseau) doivent aussi être débloquées par ce toucher
     setPhase('live')
-    const s = await open(mode)
+    const s = await open(inCar ? 'fluide' : mode, inCar)
+    if (inCar) return // en voiture : toujours en Direct (un échec est dit à voix haute, avec « Réessayer »)
     // v1.40 : si le mode Direct ne se connecte pas, on bascule tout seul en Pas à pas (la séance ne s'arrête jamais là)
     if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login' && s.snapshot.errorKind !== 'mic') {
       session.current = null
@@ -186,6 +201,7 @@ export function Kaiwa() {
       setMem(m)
       void saveMemory(m)
       setPhase('bilan')
+      if (car) void speakFr('C\'est enregistré. À bientôt !')
       getStatus().then(setStatus).catch(() => {})
     } else {
       // séance trop courte (ou qui n'a pas démarré) : rien n'est compté, retour au choix
@@ -224,14 +240,16 @@ export function Kaiwa() {
           prefs={prefs}
           setPrefs={setPrefs}
           nbWords={vocab.known.length}
-          go={start}
+          go={() => void start()}
+          goCar={() => void start(true)}
         />
       )}
-      {phase === 'live' && snap && (
-        <Live snap={snap} scene={scene} rep={rep} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
+      {phase === 'live' && snap && car && <CarLive snap={snap} sceneId={scene.id} session={session.current} end={() => void finish()} retry={() => void start(true)} />}
+      {phase === 'live' && snap && !car && (
+        <Live snap={snap} scene={scene} played={playing} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
       )}
       {phase === 'bilan' && snap && (
-        <Bilan snap={snap} scene={scene} rep={rep} cards={cards} acc={finalAcc} left={left} again={replayScene} close={() => setKaiwa(false)} />
+        <Bilan snap={snap} scene={scene} played={playing} next={played} cards={cards} acc={finalAcc} left={left} again={replayScene} close={() => setKaiwa(false)} />
       )}
     </motion.div>
   )
@@ -239,8 +257,8 @@ export function Kaiwa() {
 
 // ═════════ 1 · Choisir la séance ═════════
 export function Setup(p: {
-  close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: 1 | 2 | 3; reps: Record<string, number>
-  errs: string[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void
+  close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
+  errs: string[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void; goCar?: () => void
 }) {
   const blocked = p.statusErr || (p.status && !p.status.ready)
   const canGo = !!p.status?.ready && p.left >= 60
@@ -285,7 +303,7 @@ export function Setup(p: {
         </div>
 
         <div className="kw-mission">
-          <span className="kw-eyebrow">Mission{p.scene.kind === 'voyage' ? ` · répétition ${p.rep} / 3` : ''}</span>
+          <span className="kw-eyebrow">Mission{p.scene.kind === 'voyage' ? ` · ${repLabel(p.reps[p.scene.id] ?? 0)}` : ''}</span>
           {goalsFor(p.scene, p.rep).map((g, i) => <span key={i} className="kw-goal"><i>{i + 1}</i>{g}</span>)}
         </div>
 
@@ -312,6 +330,7 @@ export function Setup(p: {
       <button className="kw-go" onClick={p.go} disabled={!canGo}>
         {p.status && p.left < 60 ? 'Plus de minutes ce mois-ci' : 'Commencer à parler'}
       </button>
+      {p.goCar && <button className="kw-go-car" onClick={p.goCar} disabled={!canGo || noLive}>En voiture</button>}
     </>
   )
 }
@@ -351,8 +370,8 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 // ═════════ 2 · La conversation ═════════
-export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, notice, retry }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null; retry?: () => void }) {
-  const goals = goalsFor(scene, rep)
+export function Live({ snap, scene, played, prefs, setPrefs, session, end, known, notice, retry }: { snap: Snapshot; scene: Scene; played: number; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null; retry?: () => void }) {
+  const goals = goalsFor(scene, repOf(played))
   // v1.45.3 : les idées se rabattent (glisser vers le bas ou toucher la poignée) pour voir ce que Sora a dit
   const [hintsFolded, setHintsFolded] = useState(false)
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
@@ -398,7 +417,7 @@ export function Live({ snap, scene, rep, prefs, setPrefs, session, end, known, n
       {/* v1.40.1 : écran épuré façon ChatGPT voix — en-tête collé en haut, réglages en petit, Sora en grand */}
       <div className="lis-top kw-top">
         <button className="icon-btn" onClick={end} aria-label="Terminer la conversation">{Icon.close()}</button>
-        <span className="lis-t kw-title" title={goals.join(' · ')}>{scene.title}<small>{scene.kind === 'voyage' ? `Répétition ${rep}/3 · ` : ''}{fmt(snap.elapsed)}</small></span>
+        <span className="lis-t kw-title" title={goals.join(' · ')}>{scene.title}<small>{scene.kind === 'voyage' ? `${repLabel(played)} · ` : ''}{fmt(snap.elapsed)}</small></span>
         <span className="kw-level" title="Palier de difficulté">{LEVEL_NAME[snap.level]}</span>
       </div>
       <div className="kw-toolbar">
@@ -623,13 +642,13 @@ function marked(text: string, unknown: string[], newWord?: string) {
 }
 
 // ═════════ 3 · Le bilan ═════════
-export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { snap: Snapshot; scene: Scene; rep: 1 | 2 | 3; cards: NewCard[]; acc: number | null; left: number; again: () => void; close: () => void }) {
-  const goals = goalsFor(scene, rep)
+export function Bilan({ snap, scene, played, next, cards, acc, left, again, close }: { snap: Snapshot; scene: Scene; played: number; next: number; cards: NewCard[]; acc: number | null; left: number; again: () => void; close: () => void }) {
+  const goals = goalsFor(scene, repOf(played))
   const naturals = snap.errors.filter((e) => e.type === 'naturel' && e.natural)
   const turns = snap.lines.filter((l) => l.who === 'me').length
   const ok = snap.goals.length
   const title = ok === 3 ? 'Mission réussie' : ok > 0 ? 'Bien joué' : 'Séance terminée'
-  const nextRep = scene.kind === 'voyage' && rep < 3
+  const nextRep = scene.kind === 'voyage'
   const swipe = useSwipeDown(close)
   return (
     <>
@@ -639,7 +658,7 @@ export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { sn
       </div>
       <div className="kw-scroll bilan" onTouchStart={swipe.start} onTouchMove={swipe.move} onTouchEnd={swipe.end}>
         <div className="kw-bhead">
-          <span className="kw-eyebrow">{scene.title}{scene.kind === 'voyage' ? ` · ${rep} / 3` : ''}</span>
+          <span className="kw-eyebrow">{scene.title}{scene.kind === 'voyage' ? ` · ${repLabel(played)}` : ''}</span>
           <h2 className="kw-h big">{title}</h2>
           <span className="kw-sub">{fmt(snap.elapsed)} · {turns} réplique{turns > 1 ? 's' : ''}</span>
         </div>
@@ -697,7 +716,7 @@ export function Bilan({ snap, scene, rep, cards, acc, left, again, close }: { sn
         )}
         {snap.summary && <p className="kw-fine">{snap.summary}</p>}
       </div>
-      {nextRep && <button className="kw-go" onClick={again}>Rejouer la scène ({rep + 1} / 3)</button>}
+      {nextRep && <button className="kw-go" onClick={again}>Rejouer la scène · {repLabel(next)}</button>}
       <button className="kw-quit" onClick={close}>Terminer</button>
     </>
   )

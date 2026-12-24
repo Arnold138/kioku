@@ -192,8 +192,8 @@ describe('v1.36 — le prompt de Sora', () => {
 })
 
 describe('v1.36 — scènes rejouées', () => {
-  it('répétition 1 → 2 → 3, puis reste à 3', () => {
-    expect([0, 1, 2, 3, 7].map(repOf)).toEqual([1, 2, 3, 3, 3])
+  it('répétition 1 → 2 → 3, puis de nouvelles missions (v1.45.7)', () => {
+    expect([0, 1, 2, 3, 7].map(repOf)).toEqual([1, 2, 3, 4, 5])
   })
   it('scène du jour : celle commencée et pas finie, sinon une nouvelle', () => {
     expect(sceneOfDay({}).id).toBe(VOYAGE[0].id)
