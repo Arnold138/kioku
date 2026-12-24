@@ -68,16 +68,16 @@ export async function offlineDrill(cards: DrillCard[], io: DrillIo): Promise<num
   return n
 }
 
-/** Petit signal sonore (deux notes) : descendant = réseau perdu, montant = Sora est revenue. */
-export function chime(ctx: BaseAudioContext, kind: 'lost' | 'back') {
-  const notes = kind === 'lost' ? [523, 392] : [392, 523]
+/** Petit signal sonore : deux notes qui descendent = réseau perdu, qui montent = Sora est revenue, une note brève = à toi. */
+export function chime(ctx: BaseAudioContext, kind: 'lost' | 'back' | 'turn') {
+  const notes = kind === 'turn' ? [660] : kind === 'lost' ? [523, 392] : [392, 523]
   notes.forEach((f, i) => {
     const t = ctx.currentTime + i * 0.16
     const o = ctx.createOscillator()
     const g = ctx.createGain()
     o.frequency.value = f
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.18, t + 0.02)
+    g.gain.exponentialRampToValueAtTime(kind === 'turn' ? 0.09 : 0.18, t + 0.02)
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15)
     o.connect(g).connect(ctx.destination)
     o.start(t)

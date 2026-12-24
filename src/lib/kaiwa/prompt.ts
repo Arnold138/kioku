@@ -7,6 +7,8 @@ import type { Level } from './level'
 export interface PromptCtx {
   scene: Scene
   rep: Rep
+  /** v1.46.1 : il parle depuis sa voiture (bruit, une seule personne parle à la fois) */
+  car?: boolean
   /** v1.45.7 : nombre de fois où il a déjà joué cette scène */
   played?: number
   level: Level
@@ -81,6 +83,7 @@ function helpBlock(c: PromptCtx): string {
   if (c.voiceHelp && c.mode === 'fluide') {
     bits.push(`**Aide à voix haute (Arnold conduit, il ne regarde pas l'écran)** : après chaque réplique en japonais, redis-la tout de suite en français, en une phrase courte et naturelle (「…」, c'est-à-dire : « … »). Puis attends sa réponse. Quand il bloque, souffle-lui en français une façon simple de répondre (« Tu peux dire : … »), puis dis la phrase japonaise lentement, et attends.`)
   }
+  if (c.car) bits.push('**En voiture** : il y a du bruit. Fais des répliques courtes (une phrase, puis sa traduction). Si tu n\'entends pas une vraie phrase, ne devine pas : dis seulement 「もう一度お願いします」. Ne répète pas ce qu\'il vient de dire.')
   return bits.length ? `\n\n### 9. Réglages d'Arnold pour cette séance\n\n${bits.join('\n')}` : ''
 }
 

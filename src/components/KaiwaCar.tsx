@@ -9,12 +9,13 @@ import { Icon } from './ui'
 /** Une coupure plus courte que ça passe inaperçue : la révision ne démarre pas pour rien. */
 export const DRILL_AFTER = 5000
 
-export function carState(s: Pick<Snapshot, 'status' | 'offline' | 'paused' | 'explaining'>): { title: string; sub?: string } {
+export function carState(s: Pick<Snapshot, 'status' | 'offline' | 'paused' | 'explaining'> & { hearing?: boolean }): { title: string; sub?: string } {
   if (s.offline) return { title: 'Pas de réseau', sub: 'On révise en attendant Sora' }
   if (s.paused) return { title: 'En pause', sub: 'Dis « on reprend »' }
   if (s.status === 'connecting') return { title: 'Connexion' }
   if (s.status === 'thinking') return { title: 'Un instant' }
-  if (s.status === 'speaking') return { title: 'Sora parle' }
+  // v1.46.1 : « À toi » seulement quand le micro est vraiment ouvert
+  if (s.status === 'speaking' || s.hearing === false) return { title: 'Sora parle' }
   return { title: 'À toi', sub: s.explaining ? 'Dis « c\'est bon » pour reprendre' : undefined }
 }
 
@@ -53,8 +54,9 @@ export function CarLive({ snap, sceneId, session, end, retry }: { snap: Snapshot
     return () => { if (error) stopSpeaking() }
   }, [error])
 
+  const soraTalks = snap.status === 'speaking' || (snap.status === 'listening' && !snap.hearing)
   useEffect(() => {
-    if (snap.status !== 'speaking' || !session) return
+    if (!soraTalks || !session) return
     let raf = 0
     let smooth = 0
     const loop = () => {
@@ -64,14 +66,14 @@ export function CarLive({ snap, sceneId, session, end, retry }: { snap: Snapshot
     }
     raf = requestAnimationFrame(loop)
     return () => { cancelAnimationFrame(raf); if (orb.current) orb.current.style.transform = '' }
-  }, [snap.status, session])
+  }, [soraTalks, session])
 
   const st = error ? { title: 'Arrêté', sub: error } : carState(snap)
   const quiet = !!(snap.offline || snap.paused || error)
   return (
     <div className="kw-car">
       <button className="icon-btn kw-car-x" onClick={end} aria-label="Terminer la conversation">{Icon.close()}</button>
-      <div ref={orb} className={'kw-orb ' + (snap.offline ? 'offline' : quiet ? 'muted' : snap.status)} aria-hidden="true"><span /></div>
+      <div ref={orb} className={'kw-orb ' + (snap.offline ? 'offline' : quiet ? 'muted' : soraTalks ? 'speaking' : snap.status)} aria-hidden="true"><span /></div>
       <div className="kw-car-t" aria-live="polite">
         <b>{st.title}</b>
         {st.sub && <small>{st.sub}</small>}

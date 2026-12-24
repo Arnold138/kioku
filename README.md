@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.46.1 — En voiture, chacun son tour
+
+- **Sora finit ses phrases** : elle s'entendait elle-même par les haut-parleurs et se coupait la parole. Maintenant, **ton micro est fermé tant qu'elle parle**.
+- **Ton micro se rouvre tout seul** dès qu'elle a fini. Un petit son te dit « à toi », sans regarder l'écran.
+- **Il se ferme tout seul** quand ta phrase est finie (1,4 s de silence), puis Sora répond. Et ça tourne en boucle.
+- **Le bruit de la route ne compte pas** : Kioku apprend le bruit autour de toi et attend une vraie phrase. Un choc ou un clignotant ne part pas.
+- **Moins de « Pas de réseau » pour rien** : une coupure d'une ou deux secondes est ignorée.
+- **Si Sora ne répond pas**, Kioku renvoie ta phrase, puis refait la connexion. Le micro ne reste jamais bloqué.
+- **À savoir** : en voiture, tu ne peux plus couper la parole à Sora. Attends le petit son.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.46.1` prise au premier lancement. Hors voiture, 会話 marche comme avant.
+
 ## Nouveautés de la version 1.46 — Sora en voiture, mains libres
 
 - **Un bouton « En voiture »** sous « Commencer à parler ». Tu le touches avant de démarrer, puis tu poses le téléphone : plus rien à lire ni à toucher.

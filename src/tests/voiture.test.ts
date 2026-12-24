@@ -7,7 +7,7 @@ import { ALL_SCENES } from '../lib/kaiwa/scenes'
 import { drillCards } from '../lib/kaiwa/cardrill'
 import { carState } from '../components/KaiwaCar'
 const h = vi.hoisted(() => ({
-  online: true, tokens: [] as Array<Record<string, unknown>>, mic: null as null | ((pcm: ArrayBuffer, peak: number) => void), refuse: false,
+  online: true, playing: false, tokens: [] as Array<Record<string, unknown>>, mic: null as null | ((pcm: ArrayBuffer, peak: number) => void), refuse: false,
 }))
 vi.mock('../lib/kaiwa/api', () => {
   class KaiwaError extends Error { constructor(m: string, public kind = 'other') { super(m) } }
@@ -25,7 +25,7 @@ vi.mock('../lib/kaiwa/audio', async (orig) => ({
   ...(await orig<typeof import('../lib/kaiwa/audio')>()),
   newAudioContext: () => ({ state: 'running', resume: async () => {} }),
   openMic: async (cb: (pcm: ArrayBuffer, peak: number) => void) => { h.mic = cb; return { stop() {} } },
-  Player: class { playing = false; unlock = async () => {}; push() {} stop() {} close() {} level() { return 0 } },
+  Player: class { get playing() { return h.playing } unlock = async () => {}; push() { h.playing = true } stop() { h.playing = false } close() {} level() { return 0 } },
 }))
 
 import { KaiwaSession, type Snapshot } from '../lib/kaiwa/session'
@@ -64,13 +64,23 @@ async function open(car: boolean) {
   await go(20)
   return s
 }
+/** 100 ms de son au volume donné (0 → 1) */
+const pcm = (v: number) => new Int16Array(1600).fill(Math.round(v * 32767)).buffer
+/** `s` secondes de micro, avec un volume qui bouge un peu comme un vrai bruit */
+async function mic(s: number, v: number) {
+  for (let i = 0; i < Math.round(s * 10); i++) { h.mic!(pcm(v * (0.85 + (i % 4) * 0.1)), v); await go(100) }
+}
+const ROAD = 0.03
+const VOICE = 0.14
+const sentRt = (k: string) => FakeWs.all.flatMap((w) => w.sent).filter((x) => x.includes(`"${k}"`)).length
+const audio = () => ws().say({ serverContent: { modelTurn: { parts: [{ inlineData: { data: 'AAAA', mimeType: 'audio/pcm;rate=24000' } }] } } })
 const turn = () => ws().say({ serverContent: { outputTranscription: { text: 'お茶とコーヒー、どちらがいいですか。' }, turnComplete: true } })
 
 beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('WebSocket', FakeWs)
   FakeWs.all = []
-  Object.assign(h, { online: true, tokens: [], mic: null, refuse: false })
+  Object.assign(h, { online: true, playing: false, tokens: [], mic: null, refuse: false })
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
@@ -104,9 +114,11 @@ describe('Voiture : le réseau saute', () => {
 
   it('le retour du réseau relance tout de suite, sans attendre le prochain essai', async () => {
     const s = await open(true)
+    vi.stubGlobal('navigator', { onLine: false })
     h.online = false
     s.network(false)
     await go(30_000)
+    expect(snap.offline).toBe(true)
     h.online = true
     s.network(true)
     await go(50)
@@ -117,11 +129,15 @@ describe('Voiture : le réseau saute', () => {
   it('connexion morte sans prévenir : l’audio qui s’empile suffit à le voir', async () => {
     const s = await open(true)
     turn()
+    await go(8000)
+    await mic(1.5, ROAD)
     ws().bufferedAmount = STUCK_BYTES + 1
     h.online = false
-    h.mic!(new ArrayBuffer(3200), 0)
-    await go(10)
+    await mic(3, VOICE)
+    expect(snap.offline).toBeFalsy()
+    await mic(3, VOICE)
     expect(snap.offline).toBe(true)
+    expect(snap.cuts![0]).toContain('audio bloqué')
     await s.stop()
   })
 
@@ -146,7 +162,8 @@ describe('Voiture : le réseau saute', () => {
     expect(FakeWs.all).toHaveLength(1)
     turn()
     await go(2)
-    h.mic!(new ArrayBuffer(3200), 0.2)
+    for (let i = 0; i < 5; i++) h.mic!(pcm(ROAD), 0)
+    for (let i = 0; i < 10; i++) h.mic!(pcm(VOICE), 0)
     await go(50)
     expect(FakeWs.all).toHaveLength(2)
     expect(snap.status).toBe('listening')
@@ -167,6 +184,114 @@ describe('Voiture : le réseau saute', () => {
     await go(60_000)
     expect(snap.status).toBe('ended')
     expect(h.tokens).toHaveLength(n)
+  })
+})
+
+describe('v1.46.1 — voiture : chacun son tour', () => {
+  it('20 tours de suite avec le bruit de la route : micro fermé, rouvert, jamais coincé', async () => {
+    const s = await open(true)
+    expect(h.tokens[0].ptt).toBe(true) // Google ne décide plus tout seul de couper Sora
+    await mic(1, ROAD)
+    for (let n = 1; n <= 20; n++) {
+      audio()
+      turn()
+      expect(snap.status).toBe('listening')
+      // la fin de sa phrase sort encore des haut-parleurs : son écho, même fort, ne part pas
+      await mic(3, 0.3)
+      expect(snap.hearing).toBe(false)
+      expect(sentRt('activityStart')).toBe(n - 1)
+      h.playing = false
+      await mic(1, ROAD)
+      expect(snap.hearing).toBe(true)
+      await mic(1.5, ROAD)
+      expect(sentRt('activityStart')).toBe(n - 1)
+      await mic(2, VOICE)
+      expect(sentRt('activityStart')).toBe(n)
+      await mic(0.8, ROAD) // il cherche ses mots
+      expect(sentRt('activityEnd')).toBe(n - 1)
+      await mic(1, VOICE)
+      await mic(1.6, ROAD)
+      expect(sentRt('activityEnd')).toBe(n)
+      expect(snap.hearing).toBe(false)
+      expect(snap.status).toBe('thinking')
+    }
+    expect(FakeWs.all).toHaveLength(1)
+    expect(snap.cuts).toBeUndefined()
+    await s.stop()
+  })
+
+  it('un choc ne part pas, un petit « はい » part', async () => {
+    const s = await open(true)
+    turn()
+    h.playing = false
+    await go(9000)
+    turn()
+    await mic(2, ROAD)
+    await mic(0.2, 0.5)
+    await mic(2, ROAD)
+    expect(sentRt('activityStart')).toBe(0)
+    await mic(0.4, VOICE)
+    await mic(2, ROAD)
+    expect(sentRt('activityStart')).toBe(1)
+    expect(sentRt('activityEnd')).toBe(1)
+    await s.stop()
+  })
+
+  it('la fenêtre s’ouvre pendant sa phrase : la fin est repérée quand même', async () => {
+    const s = await open(true)
+    await mic(1, 0.01)
+    turn()
+    await go(8000)
+    await mic(1.5, 0.01)
+    await mic(2, VOICE)
+    await mic(8, 0.04)
+    expect(sentRt('activityStart')).toBe(1)
+    expect(sentRt('activityEnd')).toBe(1)
+    await s.stop()
+  })
+
+  it('Sora ne répond pas : phrase renvoyée, puis connexion refaite, micro rendu', async () => {
+    const s = await open(true)
+    turn()
+    await go(8000)
+    turn()
+    await mic(1.5, ROAD)
+    await mic(2, VOICE)
+    await mic(1.6, ROAD)
+    await go(9000)
+    expect(ws().sent.join()).toContain('inlineData')
+    expect(FakeWs.all).toHaveLength(1)
+    await go(9000)
+    expect(FakeWs.all).toHaveLength(2)
+    expect(snap.cuts![0]).toContain('ne répond plus')
+    turn()
+    await go(8000)
+    await mic(1.5, ROAD)
+    expect(snap.hearing).toBe(true)
+    await s.stop()
+  })
+
+  it('coupure d’une seconde annoncée par le téléphone : on ne se reconnecte pas', async () => {
+    const s = await open(true)
+    turn()
+    vi.stubGlobal('navigator', { onLine: false })
+    s.network(false)
+    await go(1000)
+    s.network(true)
+    await go(10_000)
+    expect(FakeWs.all).toHaveLength(1)
+    expect(snap.cuts).toBeUndefined()
+    await s.stop()
+  })
+
+  it('hors voiture : le micro reste ouvert et on peut toujours couper Sora', async () => {
+    const s = await open(false)
+    expect(h.tokens[0].ptt).toBe(false)
+    audio()
+    h.mic!(pcm(VOICE), VOICE)
+    expect(sentRt('audio')).toBe(1)
+    expect(sentRt('activityStart')).toBe(0)
+    await s.stop()
   })
 })
 
@@ -245,7 +370,7 @@ describe('Voiture : sans réseau', () => {
 describe('v1.46 — écran et phrases', () => {
   it('version identique partout, copie de sécurité en tête', () => {
     expect(APP_VERSION).toBe(pkg.version)
-    expect(storeSrc).toContain('=> safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457)')
+    expect(storeSrc).toContain('safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457)')
   })
   it('chaque scène a de quoi réviser, en phrases faciles', () => {
     for (const s of ALL_SCENES) {

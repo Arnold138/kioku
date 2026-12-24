@@ -37,7 +37,7 @@ describe('v1.45.1 — vrai français et correction immédiate', () => {
 describe('v1.45.1 — idées plus rapides, pas de compteur', () => {
   it('idées préparées en avance et affichées après 4 s', () => {
     expect(sessionSrc).toContain('prefetchHints()')
-    expect(sessionSrc).toContain('wait(4000')
+    expect(sessionSrc).toContain('wait(this.o.car ? 9000 : 4000') // v1.46.1 : 9 s en voiture
     expect(sessionSrc).not.toContain('wait(7000')
   })
   it('plus de « min restantes ce mois » sur le bouton Terminer', () => {
