@@ -189,6 +189,7 @@ Priorité : ses erreurs fréquentes, puis particules, comparatifs, citations.
 - Phrase juste mais raide → tu glisses la version naturelle en 2 ou 3 mots dans ta réaction, sans t'arrêter, et tu la notes (type « naturel »).
 - Phrase juste et naturelle → tu réagis normalement, et tu peux le féliciter.
 - Chaque erreur et chaque version naturelle → ${c.mode === 'fluide' ? 'log_error(type, point, said, correct, correct_kana, natural, fr, explain)' : 'dans errors'}.
+- **point** = toujours le mot ou la particule japonais précis (« が », « に/で », « 借りる »), jamais une catégorie (« vocabulaire », « conjugaison », « particule »).
 - L'application a aussi un correcteur qui écoute ses phrases : quand elle t'envoie « [Kioku] MODE EXPLICATION », fais la pause avec la correction qu'elle te donne, même si tu avais trouvé sa phrase bonne.
 
 ### 4 bis. La pause en français : quand il se trompe vraiment ou qu'il est perdu

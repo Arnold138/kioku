@@ -55,30 +55,72 @@ export function sanitizeMemory(x: unknown): KaiwaMemory {
 
 export const errKey = (type: string, point: string) => `${type.trim().toLowerCase()}:${point.trim()}`
 
-/** Les points faibles du moment : les plus fréquents des 21 derniers jours, pas encore réussis 3 fois de suite. */
+const JP_RUN = /[\u3041-\u309f\u30a1-\u30ff\u3005\u4e00-\u9fff]+/g
+const runs = (t = '') => t.match(JP_RUN) ?? []
+
+/**
+ * v1.45.6 : le mot ou la particule précis derrière une faute. « Particule が » et « particule が » → « が » ;
+ * « vocabulaire » → le mot japonais cité dans l'explication ; vide si on ne sait vraiment pas de quel mot il s'agit.
+ */
+export function precisePoint(e: { type?: string; point?: string; correct?: string; correct_kana?: string; explain?: string }): string {
+  const p = (e.point ?? '').trim()
+  const jp = runs(p)
+  if (jp.length) return [...new Set(jp)].join('/')
+  if (/poli/i.test(p)) return 'です/ます'
+  if (/verbe [êe]tre/i.test(p)) return 'です'
+  const good = `${e.correct ?? ''} ${e.correct_kana ?? ''}`
+  return runs(e.explain).filter((w) => w.length <= 8 && good.includes(w)).pop() ?? ''
+}
+
+/** « に/で » et « で/に » sont le même point. */
+const pointId = (p: string) => p.split('/').sort().join('/')
+const samePoint = (e: ErrStat, p: string) => { const q = precisePoint({ point: e.point }); return !!q && pointId(q) === pointId(p) }
+
+/**
+ * Les points faibles du moment : les plus fréquents des 21 derniers jours, pas encore réussis 3 fois de suite.
+ * v1.45.6 : les doublons sont regroupés et les vieilles fautes sans mot précis sont ignorées (elles restent dans la mémoire).
+ */
 export function frequentErrors(m: KaiwaMemory, now: number, max = 3): ErrStat[] {
-  return Object.values(m.errs)
-    .filter((e) => e.type !== 'naturel' && e.ok < 3 && now - e.last < 21 * 86400_000)
+  const by = new Map<string, ErrStat>()
+  for (const e of Object.values(m.errs)) {
+    if (e.type === 'naturel') continue
+    const point = precisePoint({ point: e.point })
+    if (!point) continue
+    const id = pointId(point)
+    const cur = by.get(id)
+    const last = !cur || e.last > cur.last ? e : cur
+    by.set(id, cur ? { ...last, point: cur.point, n: cur.n + e.n } : { ...e, point })
+  }
+  return [...by.values()]
+    .filter((e) => e.ok < 3 && now - e.last < 21 * 86400_000)
     .sort((a, b) => b.n - a.n || b.last - a.last)
     .slice(0, max)
 }
 
-export function addError(m: KaiwaMemory, e: { type: string; point: string; correct?: string }, now: number): KaiwaMemory {
-  const k = errKey(e.type, e.point)
-  const cur = m.errs[k]
+export function addError(m: KaiwaMemory, e: { type: string; point: string; correct?: string; correct_kana?: string; explain?: string }, now: number): KaiwaMemory {
+  const point = precisePoint(e)
+  if (!point) return m
+  const found = Object.entries(m.errs).find(([, x]) => x.type === e.type && samePoint(x, point))
+  const k = found?.[0] ?? errKey(e.type, point)
+  const cur = found?.[1]
   const next: ErrStat = cur
     ? { ...cur, n: cur.n + 1, ok: 0, last: now, ex: e.correct || cur.ex }
-    : { type: e.type, point: e.point, n: 1, ok: 0, last: now, ex: e.correct }
+    : { type: e.type, point, n: 1, ok: 0, last: now, ex: e.correct }
   return { ...m, errs: { ...m.errs, [k]: next } }
 }
 
-/** Il a réussi un point : on cherche l'erreur correspondante (même point, n'importe quel type). */
+/** Il a réussi un point : toutes les fautes sur ce point avancent (même point, n'importe quel type). */
 export function addSuccess(m: KaiwaMemory, point: string, now: number): KaiwaMemory {
-  const p = point.trim()
-  const hit = Object.entries(m.errs).find(([, e]) => e.point === p || e.point.includes(p) || p.includes(e.point))
-  if (!hit) return m
-  const [k, e] = hit
-  return { ...m, errs: { ...m.errs, [k]: { ...e, ok: e.ok + 1, last: Math.max(e.last, now - 1) } } }
+  const p = precisePoint({ point })
+  if (!p) return m
+  const all = Object.entries(m.errs)
+  let hits = all.filter(([, e]) => samePoint(e, p))
+  // à défaut, un point proche (jamais pour une particule seule : « が » n'est pas « が見えます »)
+  if (!hits.length) hits = all.filter(([, e]) => { const q = precisePoint({ point: e.point }); return q.length > 1 && p.length > 1 && (q.includes(p) || p.includes(q)) }).slice(0, 1)
+  if (!hits.length) return m
+  const errs = { ...m.errs }
+  for (const [k, e] of hits) errs[k] = { ...e, ok: e.ok + 1, last: Math.max(e.last, now - 1) }
+  return { ...m, errs }
 }
 
 export function addFact(m: KaiwaMemory, fact: string): KaiwaMemory {
