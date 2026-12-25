@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.48.1 — Sora avance, et la mission a une fin
+
+- **La correction disparaît** dès que tu passes à une autre phrase. Pendant une pause, elle reste le temps que tu redises la phrase. Tu retrouves toutes tes erreurs au bilan.
+- **Sora ne repose plus la même question** : si tu y as déjà répondu, Kioku le lui rappelle et elle passe à la suite. Après une pause, ta phrase redite compte comme ta réponse.
+- **Si tu ne dis rien**, elle te relance **une seule fois**.
+- **Elle reste dans le thème**. Si tu choisis Osaka au lieu de Kyoto, elle garde ton choix.
+- **Mission réussie** : tes objectifs sont comptés pendant l'appel. Dès qu'ils sont tous atteints, Sora conclut et un bouton **« Mission réussie · Voir le bilan »** apparaît. Tu peux partir ou continuer. En discussion libre, le bouton apparaît aussi, mais Sora continue de parler.
+- **Idées pour répondre** : en rōmaji et en kana, les mots sont **séparés par des espaces**.
+- **Traduction** : ta phrase est traduite en entier, plus seulement un morceau.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.48.1` prise au premier lancement. La fonction `kaiwa` est mise à jour, sans appel en plus.
+
 ## Nouveautés de la version 1.48 — Un nouvel accueil, très simple
 
 - **Une baie japonaise** : un torii dans l'eau, et **Sora en lune** au milieu. La **lumière suit l'heure** (matin, journée, soir, nuit), avec un bonjour en japonais.

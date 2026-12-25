@@ -66,6 +66,8 @@ export interface CheckResult {
   grave?: boolean
   /** v1.45.6 : points faibles employés correctement dans cette phrase */
   used?: string[]
+  /** v1.48.1 : objectifs servis par cette phrase (n = numéro, k = nombre de phrases) */
+  goals?: Array<{ n: number; k?: number }>
 }
 
 /** Une vraie erreur à expliquer tout de suite : phrase en japonais, jugée incorrecte, avec une correction. */

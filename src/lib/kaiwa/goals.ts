@@ -42,7 +42,8 @@ export function countGoals(raw: unknown, goals: string[], mine: string[]): numbe
 /**
  * Les objectifs réussis. Assez de phrases → réussi. Sinon, ce que Sora a coché en direct reste acquis,
  * sauf pour les objectifs à plusieurs phrases : là, c'est le compte qui décide.
+ * v1.48.1 : `sure` = Kioku les a déjà comptés pendant l'appel → la relecture n'enlève rien (« Mission réussie » reste vrai).
  */
-export function doneGoals(goals: string[], live: number[], counts: number[]): number[] {
-  return goals.flatMap((g, i) => (counts[i] >= needFor(g) || (needFor(g) === 1 && live.includes(i + 1)) ? [i + 1] : []))
+export function doneGoals(goals: string[], live: number[], counts: number[], sure = false): number[] {
+  return goals.flatMap((g, i) => (counts[i] >= needFor(g) || ((sure || needFor(g) === 1) && live.includes(i + 1)) ? [i + 1] : []))
 }

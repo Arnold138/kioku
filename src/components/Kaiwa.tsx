@@ -12,7 +12,7 @@ import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, nextJlpt, RATE_OF, SPEEDS, speedNa
 import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
-import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
+import { hintKana, KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
 import { flushLogs, keepLog, newLogId, type LogCtx } from '../lib/kaiwa/log'
 import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
@@ -159,7 +159,7 @@ export function Kaiwa() {
     const level = LEVEL_OF[jlpt]
     const voiceHelp = inCar || prefs.fr === 'voice'
     const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
     setUsedMode(m)
@@ -416,7 +416,8 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
   const [hintsFolded, setHintsFolded] = useState(false)
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
   const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
-  const lastErr = [...snap.errors].reverse().find((e) => e.type !== 'naturel')
+  // v1.48.1 : seulement la faute de la phrase en cours (avant : la dernière de la séance, qui restait affichée)
+  const lastErr = snap.card
   const [reveal, setReveal] = useState(false)
   useEffect(() => setReveal(false), [lastErr])
   // v1.37 : il bloque depuis quelques secondes → les idées de début de phrase arrivent toutes seules
@@ -491,6 +492,9 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
         </div>
       )}
 
+      {/* v1.48.1 : objectifs atteints → il peut partir quand il veut, ou continuer à parler */}
+      {snap.mission && !snap.explaining && <button className="kw-done" onClick={end}><b>Mission réussie</b><span>Voir le bilan</span></button>}
+
       {snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? (
         <Hints hints={snap.hints} state={snap.hintsState} retry={() => session?.hints(known)} display={prefs.display} fr={prefs.fr !== 'off'} folded={hintsFolded} setFolded={setHintsFolded} />
       ) : null}
@@ -537,10 +541,10 @@ function Hints({ hints, state, retry, display, fr, folded, setFolded }: { hints?
         <div key={i} className={'kw-hint' + (open === i ? ' open' : '')}>
           <button className="kw-hint-main" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
             {/* v1.38 : la phrase entière et sa traduction tout de suite (plus besoin de toucher) ; toucher = lecture en kana/rōmaji */}
-            <span className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? toRomaji(h.kana) : display === 'kana' ? h.kana : h.full}</span>
+            <span className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? toRomaji(hintKana(h)) : display === 'kana' ? hintKana(h) : h.full}</span>
             <small>
-              {open === i && display === 'kanji' && <span className="jp">{h.kana}</span>}
-              {open === i && <span>{toRomaji(h.kana)}</span>}
+              {open === i && display === 'kanji' && <span className="jp">{hintKana(h)}</span>}
+              {open === i && <span>{toRomaji(hintKana(h))}</span>}
               {/* v1.45.3 : FR coché → la traduction tout de suite ; sinon en touchant l'idée */}
               {(fr || open === i) && <em>{h.fr}{h.point && open === i ? ` · ${h.point}` : ''}</em>}
             </small>
@@ -594,6 +598,9 @@ export function useLiveFr(text: string, done: boolean, on: boolean): string | nu
   const sentences = on ? (text.match(SENT_RE) ?? []).map((x) => x.trim()).filter(Boolean) : []
   const rest = on ? text.replace(SENT_RE, '').trim() : ''
   const [still, setStill] = useState('')
+  // v1.48.1 : un morceau dont la traduction échoue est redemandé (2 fois au plus), sinon la phrase restait traduite à moitié
+  const [again, setAgain] = useState(0)
+  const fails = useRef<Record<string, number>>({})
   useEffect(() => {
     if (!on || done || rest.length < 4) return
     const t = setTimeout(() => setStill(rest), 300)
@@ -604,17 +611,35 @@ export function useLiveFr(text: string, done: boolean, on: boolean): string | nu
   useEffect(() => {
     if (!on) return
     let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
     for (const p of parts) {
       if (map[p] !== undefined) continue
-      toFr(p).then((f) => { if (alive && f) setMap((m) => ({ ...m, [p]: f })) }).catch(() => {})
+      toFr(p).then((f) => { if (alive && f) setMap((m) => ({ ...m, [p]: f })) }).catch(() => {
+        const n = (fails.current[p] = (fails.current[p] ?? 0) + 1)
+        if (alive && n <= 2) { clearTimeout(timer); timer = setTimeout(() => setAgain((x) => x + 1), 1200 * n) }
+      })
     }
-    return () => { alive = false }
-  }, [key, on]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { alive = false; clearTimeout(timer) }
+  }, [key, on, again]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!on || !parts.length) return null
   // un morceau pas encore traduit garde la traduction de son début (pas de clignotement)
   const shown = parts.map((p) => map[p] ?? Object.keys(map).filter((k) => p.startsWith(k)).sort((a, b) => b.length - a.length).map((k) => map[k])[0] ?? '')
   const out = shown.filter(Boolean).join(' ')
   return out || null
+}
+
+/** v1.48.1 : une phrase finie, traduite en une fois ; un échec est réessayé une fois. */
+function useWholeFr(text: string, on: boolean): string | null {
+  const [got, setGot] = useState<{ t: string; fr: string } | null>(null)
+  useEffect(() => {
+    if (!on || !text) return
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ask = (left: number) => void toFr(text).then((fr) => { if (alive && fr) setGot({ t: text, fr }) }).catch(() => { if (alive && left) timer = setTimeout(() => ask(left - 1), 1500) })
+    ask(1)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [text, on])
+  return on && got?.t === text ? got.fr : null
 }
 
 function SoraFr({ line }: { line: Line }) {
@@ -627,7 +652,8 @@ function SoraFr({ line }: { line: Line }) {
 /** v1.45.3 : sa propre phrase traduite aussi (FR coché). */
 function MeFr({ line }: { line: Line }) {
   const ja = /[\u3040-\u30ff\u4e00-\u9fff]/.test(line.text)
-  const fr = useLiveFr(line.text, !!line.done, ja)
+  // v1.48.1 : sa phrase est traduite en entier, d'un coup (morceau par morceau, 「はい。京都。駅…」 donnait seulement « Kyoto. »)
+  const fr = useWholeFr(line.text.trim(), !!line.done && ja)
   if (!ja || !fr) return null
   return <small className="kw-me-fr">{fr}</small>
 }
@@ -724,7 +750,7 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
   // v1.47.2 : le résultat vérifié dès qu'il arrive ; sans réseau, ce que Sora a coché en direct
   const checked = ended ? sessions?.find((l) => l.d === ended.d)?.gl : undefined
   const waiting = !checked && !!ended?.pending
-  const done = checked?.ok ?? (waiting ? snap.goals.filter((n) => needFor(goals[n - 1]) === 1) : snap.goals)
+  const done = checked?.ok ?? (waiting && !snap.goalsSure ? snap.goals.filter((n) => needFor(goals[n - 1]) === 1) : snap.goals)
   const ok = done.length
   const title = ok === 3 ? 'Mission réussie' : ok > 0 ? 'Bien joué' : 'Séance terminée'
   const nextRep = scene.kind === 'voyage'

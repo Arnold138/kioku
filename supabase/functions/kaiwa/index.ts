@@ -307,10 +307,11 @@ const HINTS_SCHEMA = {
           start: { type: 'STRING', description: 'le début de phrase à dire, en japonais (2 à 6 mots), qui finit par « … »' },
           full: { type: 'STRING', description: 'une phrase complète possible qui commence ainsi, en japonais' },
           kana: { type: 'STRING', description: 'la phrase complète en kana' },
+          words: { type: 'ARRAY', items: { type: 'STRING' }, description: 'la phrase complète en kana, découpée mot par mot dans l’ordre ; chaque particule (は, が, を, に, で, の…) et です sont à part, un verbe garde sa terminaison. Ex. ["まどの"] est faux, ["まど", "の", "せき", "が", "いい", "です"] est juste. Mis bout à bout, les morceaux redonnent kana, sans ponctuation' },
           fr: { type: 'STRING', description: 'traduction française de la phrase complète' },
           point: { type: 'STRING', description: 'le point de grammaire utile, très court (ex. « より », « 〜たい », « に/で »)' },
         },
-        required: ['start', 'full', 'kana', 'fr'],
+        required: ['start', 'full', 'kana', 'words', 'fr'],
       },
     },
   },
@@ -368,16 +369,26 @@ const CHECK_SCHEMA = {
   required: ['heard', 'lang', 'verdict'],
 }
 
-async function check(b: { audio?: string; mime?: string; heard?: string; sora?: string; level?: number; jlpt?: string; weak?: string[] }) {
+// v1.48.1 : les objectifs servis par cette phrase, dans le même appel. L'app compte et décide.
+const CHECK_GOALS = {
+  type: 'ARRAY',
+  description: 'les objectifs de la scène que cette réponse sert ; liste vide si aucun',
+  items: { type: 'OBJECT', properties: { n: { type: 'INTEGER', description: 'numéro de l’objectif' }, k: { type: 'INTEGER', description: 'nombre de phrases différentes de sa réponse qui le servent' } }, required: ['n', 'k'] },
+}
+const CHECK_GOALS_RULE = ` Remplis aussi goals, sans que cela change ton verdict : les objectifs que sa réponse sert. Juge le sens, pas la forme : une phrase simple, courte ou avec une faute mais compréhensible compte, une réponse à la question de Sora aussi (Sora demande où il va, il répond 「大阪まで」 : il demande bien son billet). S'il choisit une autre ville, un autre plat ou un autre objet que celui écrit dans l'objectif, ça compte. Pour demander, dire ou choisir, il faut qu'il l'ait dit lui-même. Un simple はい, un merci ou une phrase hors sujet ne compte pas.`
+
+async function check(b: { goals?: string[]; audio?: string; mime?: string; heard?: string; sora?: string; level?: number; jlpt?: string; weak?: string[] }) {
   // v1.45.6 : ses points faibles (3 au plus), pour savoir ceux qu'il réussit, sans appel de plus
   const weak = (Array.isArray(b.weak) ? b.weak : []).slice(0, 3).map((w) => String(w).slice(0, 30)).join('、')
+  const goals = (Array.isArray(b.goals) ? b.goals : []).slice(0, 3).map((g, i) => `${i + 1}. ${String(g).slice(0, 120)}`).join(' ; ')
+  const schema = goals ? { ...CHECK_SCHEMA, properties: { ...CHECK_SCHEMA.properties, goals: CHECK_GOALS }, required: [...CHECK_SCHEMA.required, 'goals'] } : CHECK_SCHEMA
   const parts: unknown[] = []
   if (b.audio) parts.push({ inlineData: { mimeType: b.mime || 'audio/wav', data: b.audio } })
-  parts.push({ text: `Sora (son partenaire) venait de dire : 「${String(b.sora ?? '').slice(0, 300)}」\nTranscription automatique de sa réponse (peut être déjà « corrigée » par erreur, fie-toi d'abord à l'audio) : 「${String(b.heard ?? '').slice(0, 300)}」\nPalier : ${b.level ?? 3} sur 5.${weak ? `\nSes points à surveiller : ${weak}` : ''}` })
+  parts.push({ text: `Sora (son partenaire) venait de dire : 「${String(b.sora ?? '').slice(0, 300)}」\nTranscription automatique de sa réponse (peut être déjà « corrigée » par erreur, fie-toi d'abord à l'audio) : 「${String(b.heard ?? '').slice(0, 300)}」\nPalier : ${b.level ?? 3} sur 5.${weak ? `\nSes points à surveiller : ${weak}` : ''}${goals ? `\nObjectifs de la scène : ${goals}` : ''}` })
   const res = await generate('text', {
-    systemInstruction: { parts: [{ text: `Tu es un correcteur de japonais exigeant mais juste pour Arnold, un Français de niveau JLPT ${jlptOf(b.jlpt) ?? 'N4-N3'}, qui parle avec un partenaire japonais. Écoute sa réponse et juge-la. Sois franc : une phrase qu'un Japonais comprendrait mais qui n'est pas correcte est « big » (mauvais mot, mauvaise particule, mauvaise conjugaison, ordre faux, mot qui manque, ou prononciation qui change le mot : voyelle longue oubliée おばさん/おばあさん, っ oublié きて/きって, ん, つ/す, ら行…). Une formule juste en soi mais qui ne va pas avec la situation est aussi « big » (はじめまして à un serveur, こんにちは en partant, ください tout seul…) : dans explain, dis ce qu'on dit à ce moment-là. Une phrase correcte mais raide ou peu naturelle est « small ». Une phrase correcte et naturelle, ou une simple réponse courte correcte (はい, そうです…), est « ok ». S'il parle français ou ne dit rien de clair, verdict ok et lang fr ou none. Une phrase simple, courte mais juste est « ok » : ne lui demande jamais une tournure plus avancée que son niveau, ni un registre différent. Si ta phrase corrigée est la même que la sienne, le verdict est « ok ». Avant de dire « big », relis la question de Sora et demande-toi si sa phrase y répond correctement telle quelle : si oui, c'est « ok » (「駅から歩きます」 répond bien à « comment venez-vous ? »). Ne sont jamais des fautes : 僕 ou 私, に ou へ pour une direction, un sujet ou une particule は/を omis comme à l'oral, un mot répété parce qu'il hésite ou se reprend. Dans le doute entre une faute et un son mal entendu, dis « ok ». Quand verdict = big, remplis toujours grave. Ne corrige que la faute la plus importante. Jamais de rōmaji.` }] },
+    systemInstruction: { parts: [{ text: `Tu es un correcteur de japonais exigeant mais juste pour Arnold, un Français de niveau JLPT ${jlptOf(b.jlpt) ?? 'N4-N3'}, qui parle avec un partenaire japonais. Écoute sa réponse et juge-la. Sois franc : une phrase qu'un Japonais comprendrait mais qui n'est pas correcte est « big » (mauvais mot, mauvaise particule, mauvaise conjugaison, ordre faux, mot qui manque, ou prononciation qui change le mot : voyelle longue oubliée おばさん/おばあさん, っ oublié きて/きって, ん, つ/す, ら行…). Une formule juste en soi mais qui ne va pas avec la situation est aussi « big » (はじめまして à un serveur, こんにちは en partant, ください tout seul…) : dans explain, dis ce qu'on dit à ce moment-là. Une phrase correcte mais raide ou peu naturelle est « small ». Une phrase correcte et naturelle, ou une simple réponse courte correcte (はい, そうです…), est « ok ». S'il parle français ou ne dit rien de clair, verdict ok et lang fr ou none. Une phrase simple, courte mais juste est « ok » : ne lui demande jamais une tournure plus avancée que son niveau, ni un registre différent. Si ta phrase corrigée est la même que la sienne, le verdict est « ok ». Avant de dire « big », relis la question de Sora et demande-toi si sa phrase y répond correctement telle quelle : si oui, c'est « ok » (「駅から歩きます」 répond bien à « comment venez-vous ? »). Ne sont jamais des fautes : 僕 ou 私, に ou へ pour une direction, un sujet ou une particule は/を omis comme à l'oral, un mot répété parce qu'il hésite ou se reprend. Dans le doute entre une faute et un son mal entendu, dis « ok ». Quand verdict = big, remplis toujours grave. Ne corrige que la faute la plus importante. Jamais de rōmaji.${goals ? CHECK_GOALS_RULE : ''}` }] },
     contents: [{ role: 'user', parts }],
-    generationConfig: { responseMimeType: 'application/json', responseSchema: CHECK_SCHEMA, temperature: 0.1, maxOutputTokens: 1024 },
+    generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.1, maxOutputTokens: 1024 },
   }, true)
   const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
   return JSON.parse(raw)
