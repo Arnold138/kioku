@@ -29,6 +29,8 @@ export interface SessionLog {
   ev?: { j: string; s: number[]; n: number; good: string; work: string }
   /** v1.47.2 : objectifs revérifiés à la fin (goals.ts) : ceux qui sont réussis, et le nombre de phrases dites pour chacun */
   gl?: { ok: number[]; n: number[] }
+  /** v1.51 : discussion libre, quelques phrases qu'il a dites, pour que Sora demande la suite */
+  tk?: string[]
 }
 
 export interface KaiwaMemory {

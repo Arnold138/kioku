@@ -5,7 +5,7 @@ import server from '../../supabase/functions/kaiwa/index.ts?raw'
 import { ACHIEVEMENTS, APP_VERSION } from '../lib/store'
 import { StreamStretch } from '../lib/stretch'
 import { cycleSpeed, JLPTS, LEVEL_OF, nextJlpt, slowerThan, type Jlpt } from '../lib/kaiwa/level'
-import { checkReply, jpLength, MAX_LEN } from '../lib/kaiwa/vocab'
+import { checkReply, jpLength, MAX_LEN, maxLen } from '../lib/kaiwa/vocab'
 import { ALL_SCENES, goalsFor, sceneById } from '../lib/kaiwa/scenes'
 import { buildPrompt, tooHardNote, type PromptCtx } from '../lib/kaiwa/prompt'
 import { asksSlower, needsPause, sameAsSaid } from '../lib/kaiwa/struggle'
@@ -69,7 +69,7 @@ describe('v1.47 — les trois niveaux', () => {
     for (const scene of ALL_SCENES) for (const j of JLPTS) for (const mode of ['fluide', 'strict'] as const) {
       const p = buildPrompt(ctx({ scene, jlpt: j, level: LEVEL_OF[j], mode }))
       expect(p).toContain(`tu parles en ${j}`)
-      expect(p.split(`${MAX_LEN[LEVEL_OF[j]]} caractères japonais au maximum`).length).toBe(3)
+      expect(p.split(`${maxLen(LEVEL_OF[j], scene.kind === 'libre')} caractères japonais au maximum`).length).toBe(3)
       expect(p).not.toMatch(/entre JLPT N4 et N3|Le débit n'est pas le problème|undefined/)
       expect(p.trimEnd().split('### 10.')[1]).toContain(j)
     }

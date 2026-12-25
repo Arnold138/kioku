@@ -2,12 +2,13 @@
 // ou Strict (chaque réplique vérifiée avant d'être lue).
 import { call, reportUsage, KaiwaError } from './api'
 import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
-import { checkReply, jpLength, MAX_LEN } from './vocab'
+import { checkReply, jpLength, maxLen } from './vocab'
 import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
 import { askedAgain, asksRepeat, GoalTracker } from './mission'
 import { needFor } from './scenes'
 import { STAY_EVERY, stayNote } from './activities'
 import { startNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
+import { asksDeeper, deeperNote, DepthCoach, lastTold, RESUME_CHAT } from './chat'
 import { backNote, carCommand, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
 import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
@@ -124,6 +125,8 @@ export interface Snapshot {
   eased?: number
   /** v1.46.1 (voiture) : chaque coupure et sa cause, pour le journal */
   cuts?: string[]
+  /** v1.51 : relances soufflées à Sora en discussion libre, pour le journal */
+  digs?: number
   /** v1.47.1 : pauses demandées par l'app, pour le journal */
   pauses?: number
 }
@@ -410,6 +413,16 @@ export class KaiwaSession {
     return ++this.sinceStay % STAY_EVERY === 0 ? stayNote(this.o.stay) : null
   }
   private sinceStay = 0
+  /** v1.51 : en discussion libre, l'angle à creuser à la prochaine réplique (`ja` : Sora vient de parler japonais). */
+  private coach = new DepthCoach()
+  private digDue(reply: string, ja: boolean): string | null {
+    if (!this.o.chat || this.s.explaining) return null
+    // aide à voix haute : la réplique japonaise est suivie de sa traduction, ce n'est pas une explication
+    const spoke = ja || (!!this.o.voiceHelp && /[\u3040-\u30ff\u4e00-\u9fff]/.test(reply))
+    const n = this.coach.after(this.s.lines, spoke ? reply : null)
+    if (n) this.s = { ...this.s, digs: (this.s.digs ?? 0) + 1 }
+    return n
+  }
 
   /** Donnée entre deux tours, sans faire parler Sora. */
   private sendGoal() {
@@ -826,7 +839,7 @@ export class KaiwaSession {
       this.checked.add(last.id)
       const text = last.text.trim()
       const ja = /[\u3040-\u30ff\u4e00-\u9fff]/.test(text) && !/[a-zA-Zàéèç]{4,}/.test(text)
-      const c = ja ? checkReply(text, this.s.level, this.o.runs, this.s.newWord ? [this.s.newWord.word] : []) : null
+      const c = ja ? checkReply(text, this.s.level, this.o.runs, this.s.newWord ? [this.s.newWord.word] : [], this.o.chat) : null
       this.updateLine(last.id, { done: true, lang: ja ? 'ja' : 'fr', unknown: c?.unknown.length ? c.unknown : undefined })
       // v1.44.1 : l'écran suit la langue de Sora (français = explication en cours, japonais = scène reprise)
       if (text && Date.now() - this.explainAt > 4000 && !!this.s.explaining === ja) this.set({ explaining: !ja })
@@ -835,7 +848,7 @@ export class KaiwaSession {
       const before = lines.slice(0, lines.findIndex((l) => l.id === last.id))
       const again = ja && !this.s.explaining && !this.repeatOk && !asksRepeat([...before].reverse().find((l) => l.who === 'me')?.text ?? '') ? askedAgain(before, text) : null
       if (again) { this.set({ repeats: (this.s.repeats ?? 0) + 1 }); this.sendText(repeatNote(again.q, again.answer), false) }
-      if (c && !c.ok) this.sendText(tooHardNote(c.unknown, c.tooLong, c.questions, this.s.level), false)
+      if (c && !c.ok) this.sendText(tooHardNote(c.unknown, c.tooLong, c.questions, this.s.level, false, this.o.chat), false)
       // v1.41.1 : erreurs notées par Sora pendant ce tour ; deux tours ratés de suite → pause en français tout de suite
       // v1.47.1 : si le correcteur a jugé cette phrase, c'est lui qui décide ; sinon (réseau, quota) ce filet reste là
       const errs = this.judged ? 0 : realErrors(this.s.errors.slice(this.errsAtTurn))
@@ -846,7 +859,7 @@ export class KaiwaSession {
         if (this.struggle.turn(errs, !ja)) {
           this.sendText(struggleNote(this.s.level), true)
         } else {
-          const stay = this.stayDue()
+          const stay = this.stayDue() ?? this.digDue(text, ja)
           if (stay) this.sendText(stay, false)
         }
       }
@@ -902,7 +915,7 @@ export class KaiwaSession {
     const jp = text.replace(/[^\u3040-\u30ff\u3400-\u9fff\u3005]+/g, '')
     if (!jp || this.s.explaining) return
     const p = this.s.said ?? { n: 0, long: 0 }
-    this.s = { ...this.s, said: { n: p.n + 1, long: p.long + (jpLength(jp) > MAX_LEN[this.s.level] ? 1 : 0) } }
+    this.s = { ...this.s, said: { n: p.n + 1, long: p.long + (jpLength(jp) > maxLen(this.s.level, this.o.chat) ? 1 : 0) } }
   }
 
   /** v1.45.5 : mesure de la réactivité, sans redessiner l'écran. */
@@ -1022,7 +1035,8 @@ export class KaiwaSession {
         const nl = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen, silent: t.silent })
         // v1.44.1 : pas de montée automatique au-dessus du niveau choisi (il la demande : « on va un peu plus loin »)
         this.lv = nl.level > this.ceil ? { ...nl, level: this.ceil } : nl
-        if (asksHarder(heard) && !this.s.explaining) { this.lv = { level: clampLevel(this.lv.level + 1), streak: 0, misses: 0 }; this.ceil = clampLevel(Math.max(this.ceil, this.lv.level)); this.strictNote = harderNote(this.lv.level) }
+        if (this.o.chat && asksDeeper(heard)) this.strictNote = deeperNote(lastTold(this.s.lines))
+        else if (asksHarder(heard) && !this.s.explaining) { this.lv = { level: clampLevel(this.lv.level + 1), streak: 0, misses: 0 }; this.ceil = clampLevel(Math.max(this.ceil, this.lv.level)); this.strictNote = harderNote(this.lv.level) }
         if (asksSlower(heard)) this.setSpeed(slowerThan(this.s.speed))
         if (asksEasier(heard)) this.lv = { level: clampLevel(this.lv.level - 1), streak: 0, misses: 0 }
         // v1.41.1 : deux tours ratés de suite → au prochain tour, Sora fait la pause en français
@@ -1031,13 +1045,13 @@ export class KaiwaSession {
       // contrôle de la réplique, une seule réécriture si besoin
       if (r.lang !== 'fr') {
         const allow = this.s.newWord ? [this.s.newWord.word] : r.new_word?.word ? [r.new_word.word] : []
-        let c = checkReply(r.reply, this.lv.level, this.o.runs, allow)
+        let c = checkReply(r.reply, this.lv.level, this.o.runs, allow, this.o.chat)
         const again = t.wav && !asksRepeat(heard) ? askedAgain(this.s.lines, r.reply) : null
         if (again) this.set({ repeats: (this.s.repeats ?? 0) + 1 })
         if (!c.ok || again) {
-          const fix = (c.ok ? '' : tooHardNote(c.unknown, c.tooLong, c.questions, this.lv.level, true)) + (again ? ` ${repeatNote(again.q, again.answer, true)}` : '') + ` Ta réplique était : 「${r.reply}」. Arnold avait dit : 「${heard || '(rien)'}」. Ne note aucune erreur cette fois (errors vide).`
+          const fix = (c.ok ? '' : tooHardNote(c.unknown, c.tooLong, c.questions, this.lv.level, true, this.o.chat)) + (again ? ` ${repeatNote(again.q, again.answer, true)}` : '') + ` Ta réplique était : 「${r.reply}」. Arnold avait dit : 「${heard || '(rien)'}」. Ne note aucune erreur cette fois (errors vide).`
           const r2 = await call<StrictReply>('strict', { system: this.o.system, history: this.history, text: fix, sec: 3 })
-          const c2 = r2.lang === 'fr' ? null : checkReply(r2.reply, this.lv.level, this.o.runs, allow)
+          const c2 = r2.lang === 'fr' ? null : checkReply(r2.reply, this.lv.level, this.o.runs, allow, this.o.chat)
           // on garde l'analyse du premier passage (erreurs, objectifs…) et seulement la nouvelle réplique
           if (!c2 || c2.unknown.length <= c.unknown.length) {
             r = { ...r, reply: r2.reply, kana: r2.kana, lang: r2.lang, new_word: r.new_word ?? r2.new_word ?? null }
@@ -1047,7 +1061,7 @@ export class KaiwaSession {
         this.applyStrict(r, c.unknown)
       } else this.applyStrict(r, [])
       this.history.push({ role: 'model', text: r.reply })
-      const gn = [heard ? this.stayDue() : null, this.goalNote()].filter(Boolean).join(' ')
+      const gn = [heard ? this.stayDue() ?? this.digDue(r.reply, r.lang !== 'fr') : null, this.goalNote()].filter(Boolean).join(' ')
       if (gn) this.strictNote = this.strictNote ? `${this.strictNote} ${gn}` : gn
       this.busy = false
       await this.say(r.reply, r.lang === 'fr' ? 'fr' : 'ja')
@@ -1195,6 +1209,19 @@ export class KaiwaSession {
     }
     if (this.turnActed) return
     if (this.carOrder(t)) return
+    // v1.51 : « aller plus loin dans la discussion » = de vraies questions, pas un japonais plus difficile
+    // La transcription arrive par morceaux (« plus loin… » puis « dans la discussion ») : on attend la fin pour choisir.
+    if (!this.s.explaining && this.o.chat && (asksDeeper(t) || asksHarder(t))) {
+      this.turnActed = true
+      clearTimeout(this.orderTimer)
+      this.orderTimer = setTimeout(() => {
+        if (this.closed) return
+        const said = [...this.s.lines].reverse().find((l) => l.who === 'me')?.text ?? t
+        if (asksDeeper(said)) this.deeper()
+        else this.harder()
+      }, 900)
+      return
+    }
     if (!this.s.explaining && asksHarder(t)) { this.turnActed = true; this.harder(); return }
     if (asksEasier(t)) { this.turnActed = true; void this.simpler(); return }
     if (this.s.explaining) {
@@ -1367,7 +1394,7 @@ export class KaiwaSession {
     if (!this.s.explaining) return
     this.set({ explaining: false })
     this.explainAt = Date.now()
-    const note = resumeNote(this.s.level, this.o.stay)
+    const note = resumeNote(this.s.level, this.o.stay ?? (this.o.chat ? RESUME_CHAT : ''))
     if (this.o.mode === 'fluide') {
       this.player.stop()
       this.sendText(note, true)
@@ -1376,6 +1403,12 @@ export class KaiwaSession {
       this.player.stop()
       void this.strictTurn({ note })
     }
+  }
+
+  private deeper() {
+    const note = deeperNote(lastTold(this.s.lines))
+    this.player.stop()
+    this.sendText(note, true)
   }
 
   /** v1.44.1 : « on va un peu plus loin » → un palier au-dessus, et Sora le confirme en français. */

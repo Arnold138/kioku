@@ -69,14 +69,20 @@ export function unknownWords(text: string, runs: Set<string>): string[] {
   return out
 }
 
-/** Nombre de questions dans une réplique. */
-export const questionCount = (text: string) => (text.match(/[？?]/g) ?? []).length
+/** Nombre de questions dans une réplique. v1.51 : une réaction (「えっ？」「ほんと？」) avant la vraie question n'en est pas une. */
+export const questionCount = (text: string) => {
+  const n = (t: string) => (t.match(/[？?]/g) ?? []).length
+  return n(text.replace(/(^|[\s、。！!？?])(えっ|え|へえ|ほんとう?|本当|まじで?)(ですか)?[？?](?=.*[？?])/g, '$1'))
+}
 
 /** Longueur « parlée » d'une réplique japonaise (sans ponctuation ni espaces). */
 export const jpLength = (text: string) => text.replace(/[\s、。！？!?「」『』…・〜ー,.]/g, '').length
 
 /** Longueur maximale d'une réplique selon le palier (en caractères japonais). v1.47 : N5 = 20, N4 = 35, N3 = 60. */
 export const MAX_LEN: Record<number, number> = { 1: 15, 2: 20, 3: 35, 4: 60, 5: 80 }
+
+/** v1.51 : en discussion libre, une place pour une réaction avant la question (N5 : 30 au lieu de 20). */
+export const maxLen = (level: number, chat = false) => (chat && level === 2 ? 30 : MAX_LEN[level] ?? 35)
 
 export interface Check {
   ok: boolean
@@ -86,10 +92,10 @@ export interface Check {
 }
 
 /** Contrôle d'une réplique japonaise de Sora à un palier donné (mode Strict, et alertes du mode Fluide). */
-export function checkReply(text: string, level: number, runs: Set<string>, allowNew: string[] = []): Check {
+export function checkReply(text: string, level: number, runs: Set<string>, allowNew: string[] = [], chat = false): Check {
   const unknown = unknownWords(text, runs).filter((w) => !allowNew.some((a) => a.includes(w) || w.includes(a)))
   const allowed = level >= 5 ? 1 : 0
-  const tooLong = jpLength(text) > (MAX_LEN[level] ?? 35)
+  const tooLong = jpLength(text) > maxLen(level, chat)
   const questions = questionCount(text)
   return { ok: unknown.length <= allowed && !tooLong && questions <= 1, unknown, tooLong, questions }
 }
