@@ -4,6 +4,15 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.49.1 — La discussion libre, bien visible
+
+- **« Discussion libre » est le grand bouton en haut de l'écran Sora** : « Raconte ta journée, parle de tout et de rien ». Un toucher et ça commence, sans thème ni mission à choisir.
+- **Le bouton marche tout de suite**, même si le réseau est lent. Avant, il restait gris en attendant le serveur.
+- **Sora t'appelle comme un ami** : elle te salue et te demande ta journée. Avant, elle pouvait t'accueillir comme une serveuse (« いらっしゃいませ »).
+- **C'est toi qui choisis de quoi on parle** : Sora te suit, avec une petite question facile à la fois. Pendant l'appel, elle ne te pousse plus vers un objectif. Ce que tu as raconté est toujours compté au bilan.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.49.1` prise au premier lancement.
+
 ## Nouveautés de la version 1.49 — Les phrases à trous, lisibles sans les kanji
 
 - **Trois cases à cocher** sur les phrases à trous et les phrases à remettre dans l'ordre : **かな**, **rōmaji**, **français**. Une seule, plusieurs ou aucune.

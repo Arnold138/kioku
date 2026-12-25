@@ -159,7 +159,7 @@ export function Kaiwa() {
     const level = LEVEL_OF[jlpt]
     const voiceHelp = inCar || prefs.fr === 'voice'
     const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', chat: sc.kind === 'libre', level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
     setUsedMode(m)
@@ -300,6 +300,8 @@ export function Setup(p: {
   const bar = barOf(p.sessions ?? [], jlpt)
   const up = bar.ready ? nextJlpt(jlpt) : null
   const empty = !!p.status && p.left < 60
+  // v1.49.1 : la discussion libre se lance sans attendre la réponse du serveur (le bouton restait gris sur un réseau lent)
+  const canTalk = canGo || (!p.status && !p.statusErr)
   const go = (inCar = false) => { setSheet(null); p.go(inCar) }
   const row = (s: Scene, sub: ReactNode) => (
     <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
@@ -321,7 +323,10 @@ export function Setup(p: {
         </div>
         {up && <button className="kw-link" onClick={() => p.setPrefs({ jlpt: up })}>Tu es prêt : passer en {up}</button>}
         {blocked && <SetupHelp err={p.statusErr} status={p.status} />}
-        <button className="sp-cta" onClick={() => p.talk()} disabled={!canGo}>{empty ? 'Plus de minutes ce mois-ci' : 'Discuter librement'}</button>
+        <button className="sp-cta sp-talk" onClick={() => p.talk()} disabled={!canTalk}>
+          <span><b>Discussion libre</b><small>{empty ? 'Plus de minutes ce mois-ci' : 'Raconte ta journée, parle de tout et de rien'}</small></span>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></svg>
+        </button>
         {/* v1.44.2 : les minutes ne s'affichent que quand il en reste moins de 30 */}
         {p.status && !empty && p.left < 1800 && <p className="kw-fine tnum">Il reste {mins(p.left)} min ce mois-ci.</p>}
 

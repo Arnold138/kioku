@@ -174,6 +174,22 @@ describe('v1.48.1 — la mission', () => {
     expect(sent('Mission réussie')).toBe(0)
     await s.stop()
   })
+  it('v1.49.1 : en discussion libre, Sora appelle en ami et aucun objectif ne lui est soufflé', async () => {
+    const goals = ['Dire ce qu\'il aime', 'Dire ce qu\'il a fait aujourd\'hui']
+    const three = ok([{ n: 1, k: 3 }])
+    const s = await open({ goals, closing: false, chat: true })
+    expect(sent('Salue Arnold comme un ami')).toBe(1)
+    expect(sent('en jouant ton rôle')).toBe(0)
+    await talk('山が好きです。海が好きです。犬が好きです。', three, 'いいですね。')
+    expect(snap.goals).toEqual([1]) // toujours compté pour le bilan
+    expect(sent('Objectif 1 atteint')).toBe(0)
+    await s.stop()
+    const scene = await open({ goals, closing: true })
+    expect(sent('en jouant ton rôle')).toBe(1)
+    await talk('山が好きです。海が好きです。犬が好きです。', three, 'いいですね。')
+    expect(sent('Objectif 1 atteint')).toBe(1)
+    await scene.stop()
+  })
   it('compte : Sora ne coche pas seule un objectif à 3 phrases, une phrase redite compte une fois', async () => {
     const s = await open({ goals: ['Dire ce qu\'il aime'] })
     ws().say({ toolCall: { functionCalls: [{ id: '1', name: 'objective_done', args: { n: 1 } }] } })

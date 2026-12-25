@@ -48,7 +48,7 @@ describe("v1.48 — l'accueil", () => {
 
 describe("v1.48 — l'écran Sora", () => {
   it('discuter, puis les thèmes, puis les autres possibilités', () => {
-    const at = ['Discuter librement', 'Thèmes de voyage', 'Autres possibilités'].map((t) => kaiwa.lastIndexOf(t))
+    const at = ['<b>Discussion libre</b>', 'Thèmes de voyage', 'Autres possibilités'].map((t) => kaiwa.lastIndexOf(t))
     expect(at[0]).toBeGreaterThan(0)
     expect(at).toEqual([...at].sort((a, b) => a - b))
   })

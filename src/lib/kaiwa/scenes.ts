@@ -99,7 +99,7 @@ export const VOYAGE: Scene[] = [
 const OTHER = (id: string, kind: SceneKind, title: string, sub: string, setup: string, goals: string[], easy?: string[]): Scene => ({ id, kind, title, sub, setup, goals: [goals, goals, goals], easy, twists: [] })
 
 export const POUR_TOI: Scene[] = [
-  OTHER('libre', 'libre', 'Libre', 'Ta journée, tes envies', 'Conversation libre entre amis. Tu prends de ses nouvelles et tu rebondis sur ses réponses.',
+  OTHER('libre', 'libre', 'Discussion libre', 'Ta journée, tout et rien', 'Conversation libre entre amis. Tu prends de ses nouvelles et tu rebondis sur ses réponses.',
     ['Raconter sa journée', 'Donner son avis sur quelque chose', 'Parler de ses projets'],
     ['Dire ce qu\'il a fait aujourd\'hui', 'Dire ce qu\'il aime', 'Dire ce qu\'il veut faire (〜たい)']),
   OTHER('particules', 'particules', 'Particules', 'Tes erreurs fréquentes', 'Vraie conversation (pas un exercice) construite pour lui faire employer ses erreurs fréquentes au moins 8 fois.',

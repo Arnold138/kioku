@@ -6,7 +6,7 @@ import { checkReply, jpLength, MAX_LEN } from './vocab'
 import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
 import { askedAgain, asksRepeat, GoalTracker } from './mission'
 import { needFor } from './scenes'
-import { closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, softNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
+import { startNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, softNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
 import { backNote, carCommand, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
 import { bare, PauseRule, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
@@ -140,6 +140,8 @@ export interface SessionOpts {
   /** v1.48.1 : les objectifs de la séance ; closing = Sora conclut quand ils sont tous atteints */
   goals?: string[]
   closing?: boolean
+  /** v1.49.1 : discussion libre → aucun rôle à jouer, et aucun objectif soufflé à Sora pendant l'appel */
+  chat?: boolean
   /** Voiture : mode voiture (reconnexion automatique, ordres à la voix). Absent = comportement inchangé. */
   car?: boolean
   level: Level
@@ -397,6 +399,7 @@ export class KaiwaSession {
     if (!this.goalDue || this.s.explaining) return null
     this.goalDue = false
     if (this.s.mission) return this.o.closing ? closeNote(!!this.o.car) : null
+    if (this.o.chat) return null
     return nextGoalNote(this.o.goals!, this.s.goals)
   }
 
@@ -448,7 +451,7 @@ export class KaiwaSession {
     this.live = true
     this.set({ status: 'thinking', hearing: !this.o.ptt && !this.o.car })
     this.lastServer = Date.now()
-    this.sendText('(Début de la séance. Ouvre la scène en jouant ton rôle.)', true)
+    this.sendText(startNote(!!this.o.chat), true)
   }
 
   /** Demande un jeton et ouvre la connexion à Gemini (`handle` : pour reprendre la même conversation). */
