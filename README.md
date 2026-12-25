@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.50 — 24 thèmes, comme si tu étais au Japon
+
+- **16 nouveaux thèmes** (24 en tout) : arrivée à Haneda, taxi, envoi de valise, ramen, izakaya, sushi au comptoir, café rétro, hôtel, bain de quartier, temple, kimono, cérémonie du thé, vêtements, jeux rétro à Akihabara, bar avec un inconnu, salle de sport. Chacun a **6 missions et 6 imprévus**.
+- **Rangés par moment du voyage** : manger, se déplacer, dormir, vivre le Japon, acheter, rencontres, soucis. Touche un groupe pour l'ouvrir.
+- **Les 8 anciens thèmes sont retravaillés** de la même façon, et ta progression dessus est gardée.
+- **La fiche du lieu** : avant de commencer, tu lis où tu es, ta mission, **4 phrases qu'on te dira vraiment** (touche pour écouter) et un usage **bon à savoir**.
+- **Sora joue une vraie personne** : deux personnages par lieu, qui alternent d'une mission à l'autre. Elle suit le vrai déroulé (au konbini : réchauffer, sac, baguettes, paiement) et garde les mêmes prix et horaires jusqu'au bout.
+- **À ton niveau** : les phrases du lieu sont dites telles quelles, puis redites plus simplement si tu ne comprends pas.
+- **À savoir** : les prix sont ceux de la scène. Certains sont relevés en décembre 2026, d'autres sont des ordres de grandeur : vérifie sur place.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.50` prise au premier lancement. La fonction `kaiwa` ne change pas.
+
 ## Nouveautés de la version 1.49.1 — La discussion libre, bien visible
 
 - **« Discussion libre » est le grand bouton en haut de l'écran Sora** : « Raconte ta journée, parle de tout et de rien ». Un toucher et ça commence, sans thème ni mission à choisir.

@@ -1,6 +1,7 @@
 // v1.36 — Kioku 会話 : les séances. Chaque scène de voyage se rejoue 3 fois, avec des objectifs qui changent un peu.
 
 import type { Jlpt } from './level'
+import { JAPON } from './scenes-japon'
 
 export type SceneKind = 'voyage' | 'libre' | 'particules' | 'debat' | 'histoire' | 'jeux'
 
@@ -21,6 +22,7 @@ export interface Scene {
 
 const V = (id: string, title: string, sub: string, setup: string, goals: Scene['goals'], twists: string[]): Scene => ({ id, kind: 'voyage', title, sub, setup, goals, twists })
 
+/** Les 8 premières scènes, puis les 16 de la v1.50 (scenes-japon.ts). L'ordre compte pour la scène du jour ; à l'écran, elles sont rangées par moment du voyage (places.ts). */
 export const VOYAGE: Scene[] = [
   V('resto-kyoto', 'Restaurant à Kyoto', 'Une table pour 2, commander', "Tu es serveur dans un petit restaurant d'obanzai (cuisine familiale de Kyoto) à Gion, un soir. Arnold arrive avec sa compagne.",
     [['Dire combien vous êtes', 'Demander une table près de la fenêtre', 'Commander avec 〜をください'],
@@ -40,7 +42,7 @@ export const VOYAGE: Scene[] = [
      ['Dire que quelque chose ne marche pas dans la chambre', 'Demander de changer de chambre', 'Demander ce qu\'on peut visiter à Hakone']],
     ['la chambre n\'est pas encore prête', 'l\'onsen privé est complet ce soir', 'le dîner est plus tôt que prévu',
      'il n\'y a plus de yukata à sa taille', 'la climatisation est en panne', 'il y a du brouillard, on ne voit pas le mont Fuji']),
-  V('gare-shinkansen', 'Gare et shinkansen', 'Billet, quai, place côté fenêtre', 'Tu es au guichet de la gare de Tokyo. Arnold veut aller à Kyoto en shinkansen.',
+  V('gare-shinkansen', 'Gare et shinkansen', 'Billet, quai, place côté fenêtre', 'Tu es au guichet de la gare de Tokyo. Arnold veut prendre le shinkansen : pour Kyoto, sauf s\'il te dit une autre ville.',
     [['Demander un billet pour Kyoto', 'Demander une place côté fenêtre', 'Demander de quel quai part le train'],
      ['Demander le prochain train', 'Comparer Nozomi et Hikari (le plus rapide)', 'Demander combien de temps dure le trajet'],
      ['Changer l\'heure de son billet', 'Demander une place côté mont Fuji', 'Demander où acheter un bentō'],
@@ -94,6 +96,7 @@ export const VOYAGE: Scene[] = [
      ['Expliquer un plat de son pays', 'Demander un mot du dialecte d\'Osaka', 'Dire ce qu\'il veut faire demain']],
     ['il n\'y a plus de sauce', 'la file est très longue', 'il fait tomber une takoyaki',
      'il n\'y a plus de place pour s\'asseoir', 'le vendeur lui fait goûter une sauce très piquante', 'il commence à pleuvoir']),
+  ...JAPON,
 ]
 
 const OTHER = (id: string, kind: SceneKind, title: string, sub: string, setup: string, goals: string[], easy?: string[]): Scene => ({ id, kind, title, sub, setup, goals: [goals, goals, goals], easy, twists: [] })
@@ -153,6 +156,7 @@ const NEED: Record<string, number> = {
   'Dire ce qu\'il veut faire (〜たい)': 3,
   'Raconter ce qu\'il a fait aujourd\'hui': 3,
   'Expliquer un plat de son pays': 3,
+  'Raconter ce qu\'on a visité': 3,
   'Employer juste son point faible 3 fois': 3,
   'Poser 3 questions simples': 3,
   'Poser 5 questions justes': 5,
