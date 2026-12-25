@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { useStore, APP_VERSION } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
@@ -11,12 +11,12 @@ import { buildPrompt } from '../lib/kaiwa/prompt'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
 import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
-import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
+import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
 import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
 import { flushLogs, keepLog, newLogId, type LogCtx } from '../lib/kaiwa/log'
 import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
-import { Icon } from './ui'
+import { Icon, Sheet } from './ui'
 
 type Display = 'kanji' | 'kana' | 'romaji'
 type Fr = 'off' | 'screen' | 'voice'
@@ -153,22 +153,25 @@ export function Kaiwa() {
   // v1.46 : séance en voiture (mains libres, rien à regarder)
   const [car, setCar] = useState(false)
 
-  const open = async (m: KaiwaMode, inCar = false) => {
+  const open = async (m: KaiwaMode, inCar = false, sc: Scene = scene) => {
+    const done = mem.reps[sc.id] ?? 0
     // v1.47 : la séance démarre au palier du niveau choisi ; il monte quand il dit « on va un peu plus loin »
     const level = LEVEL_OF[jlpt]
     const voiceHelp = inCar || prefs.fr === 'voice'
-    const system = buildPrompt({ scene, rep, played, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), car: inCar })
+    const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), car: inCar })
     const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
-    logCtx.current = { id: newLogId(), at: Date.now(), scene: scene.id, title: scene.title, rep, mode: m, version: APP_VERSION }
+    logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
     setUsedMode(m)
-    setPlaying(played)
+    setPlaying(done)
     setSnap(s.snapshot)
     await s.start()
     return s
   }
 
-  const start = async (inCar = false) => {
+  // v1.48 : « Discuter librement » et la voiture lancent leur séance dans le même toucher, sans passer par le choix d'un thème
+  const start = async (inCar = false, sc: Scene = scene) => {
+    if (sc.id !== sceneId) setSceneId(sc.id)
     // iPhone : catégorie « lecture + micro » AVANT de créer le son et d'ouvrir le micro (sinon Safari refuse le micro)
     setMicAudioSession(true)
     // une séance précédente (ou en erreur) est fermée sans bruit
@@ -181,14 +184,14 @@ export function Kaiwa() {
     setCar(inCar)
     if (inCar) unlockSpeech() // les voix du téléphone (révision sans réseau) doivent aussi être débloquées par ce toucher
     setPhase('live')
-    const s = await open(inCar ? 'fluide' : mode, inCar)
+    const s = await open(inCar ? 'fluide' : mode, inCar, sc)
     if (inCar) return // en voiture : toujours en Direct (un échec est dit à voix haute, avec « Réessayer »)
     // v1.40 : si le mode Direct ne se connecte pas, on bascule tout seul en Pas à pas (la séance ne s'arrête jamais là)
     if (mode === 'fluide' && s.snapshot.status === 'error' && s.snapshot.errorKind !== 'capped' && s.snapshot.errorKind !== 'login' && s.snapshot.errorKind !== 'mic') {
       session.current = null
       void s.stop()
       setNotice('Le mode Direct ne répond pas pour l\'instant : on continue en Pas à pas.')
-      await open('strict')
+      await open('strict', false, sc)
     }
   }
 
@@ -237,7 +240,10 @@ export function Kaiwa() {
     if (phase === 'live' && snap?.status === 'ended') void finish()
   }, [phase, snap?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // v1.48 : « rejouer » rouvre directement la mission du thème qu'il vient de faire
+  const [reopen, setReopen] = useState(false)
   const replayScene = () => {
+    setReopen(scene.kind !== 'libre')
     session.current = null
     setSnap(null)
     setCards([])
@@ -245,7 +251,7 @@ export function Kaiwa() {
   }
 
   return (
-    <motion.div className={'study neon kaiwa' + (phase === 'live' ? ' kw-live' : '')} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.div className={'study neon kaiwa' + (phase === 'live' ? ' kw-live' : phase === 'setup' ? ' kw-pick' : '')} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
       {phase === 'setup' && (
         <Setup
           close={() => setKaiwa(false)}
@@ -262,8 +268,9 @@ export function Kaiwa() {
           prefs={prefs}
           setPrefs={setPrefs}
           nbWords={vocab.known.length}
-          go={() => void start()}
-          goCar={() => void start(true)}
+          reopen={reopen}
+          go={(inCar) => void start(inCar)}
+          talk={(inCar) => void start(inCar, sceneById('libre'))}
         />
       )}
       {phase === 'live' && snap && car && <CarLive snap={snap} sceneId={scene.id} session={session.current} end={() => void finish()} retry={() => void start(true)} />}
@@ -278,94 +285,85 @@ export function Kaiwa() {
 }
 
 // ═════════ 1 · Choisir la séance ═════════
+/** v1.48 : tout Sora au même endroit. Discuter d'abord, puis les thèmes, puis les autres possibilités. */
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
-  errs: string[]; jlpt?: Jlpt; sessions?: SessionLog[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number; go: () => void; goCar?: () => void
+  errs: string[]; jlpt?: Jlpt; sessions?: SessionLog[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number
+  reopen?: boolean; go: (inCar?: boolean) => void; talk: (inCar?: boolean) => void
 }) {
+  const [sheet, setSheet] = useState<'mission' | 'options' | null>(p.reopen ? 'mission' : null)
+  const [more, setMore] = useState(false)
   const blocked = p.statusErr || (p.status && !p.status.ready)
   const canGo = !!p.status?.ready && p.left >= 60
   const noLive = !!p.status?.ready && !p.status.models.live
   const jlpt = p.jlpt ?? 'N5'
   const bar = barOf(p.sessions ?? [], jlpt)
   const up = bar.ready ? nextJlpt(jlpt) : null
+  const empty = !!p.status && p.left < 60
+  const go = (inCar = false) => { setSheet(null); p.go(inCar) }
+  const row = (s: Scene, sub: ReactNode) => (
+    <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
+      <span><b>{s.title}</b><small>{sub}</small></span>
+      {s.kind === 'voyage' && <Dots n={p.reps[s.id] ?? 0} />}
+    </button>
+  )
   return (
     <>
-      <div className="lis-top">
-        <button className="icon-btn" onClick={p.close} aria-label="Fermer">{Icon.close()}</button>
-        <span className="lis-t">会話 · Parler</span>
-        {/* v1.44.2 : plus de compteur de minutes à l'écran (il ne s'affiche que quand il en reste moins de 30) */}
-        <span className="lis-left tnum">{p.status && p.left < 1800 ? `${mins(p.left)} min` : ''}</span>
+      <div className="sp-bar">
+        <button className="sp-round" onClick={p.close} aria-label="Retour à l'accueil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg></button>
+        <button className="sp-set" onClick={() => setSheet('options')} aria-label={`Réglages de Sora : ${jlpt}, ${speedName(p.prefs.speed)}`}>{jlpt} · {speedName(p.prefs.speed)}</button>
+        <button className="sp-round" onClick={() => p.talk(true)} disabled={!canGo || noLive} aria-label="Parler en voiture"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 16v-3.5L6 7h12l2 5.500V16zM4 16v2.500M20 16v2.500M4.500 12h15M7.500 14.200h.01M16.500 14.200h.01" /></svg></button>
       </div>
       <div className="kw-scroll">
-        <h2 className="kw-h">On parle de quoi ?</h2>
+        <div className="sp-h">
+          <h2>Sora</h2>
+          <span className="tnum">{jlpt} · {bar.pct} %</span>
+        </div>
+        {up && <button className="kw-link" onClick={() => p.setPrefs({ jlpt: up })}>Tu es prêt : passer en {up}</button>}
         {blocked && <SetupHelp err={p.statusErr} status={p.status} />}
+        <button className="sp-cta" onClick={() => p.talk()} disabled={!canGo}>{empty ? 'Plus de minutes ce mois-ci' : 'Discuter librement'}</button>
+        {/* v1.44.2 : les minutes ne s'affichent que quand il en reste moins de 30 */}
+        {p.status && !empty && p.left < 1800 && <p className="kw-fine tnum">Il reste {mins(p.left)} min ce mois-ci.</p>}
 
-        {/* v1.47 : le niveau de Sora, pour toutes les séances */}
-        <div className="kw-lv">
-          <div className="kw-lv-h">
-            <b>{jlpt} · {bar.pct} %</b>
-            <Seg value={jlpt} options={JLPTS.map((j) => [j, j] as [Jlpt, string])} onChange={(j) => p.setPrefs({ jlpt: j })} />
-          </div>
-          <LevelBar pct={bar.pct} />
-          {up && <button className="kw-link" onClick={() => p.setPrefs({ jlpt: up })}>Tu es prêt : passer en {up}</button>}
-        </div>
-
-        <p className="kw-sec">Voyage · chaque scène 3 fois</p>
-        <div className="kw-list">
-          {VOYAGE.map((s) => (
-            <button key={s.id} className={'kw-scene' + (p.scene.id === s.id ? ' on' : '')} onClick={() => p.pick(s.id)} aria-pressed={p.scene.id === s.id}>
-              <span className="kw-scene-t"><b>{s.title}</b><small>{s.sub}</small></span>
-              <Dots n={p.reps[s.id] ?? 0} />
-            </button>
-          ))}
-        </div>
-
-        <p className="kw-sec">Pour toi</p>
-        <div className="kw-grid2">
-          {POUR_TOI.map((s) => (
-            <button key={s.id} className={'kw-tile' + (p.scene.id === s.id ? ' on' : '') + (s.kind === 'particules' ? ' warm' : '')} onClick={() => p.pick(s.id)} aria-pressed={p.scene.id === s.id}>
-              <b>{s.title}</b>
-              <small>{s.kind === 'particules' ? (p.errs.length ? <span className="jp">{p.errs.join(' · ')}</span> : 'Tes points faibles') : s.sub}</small>
-            </button>
-          ))}
-        </div>
-
-        <p className="kw-sec">Pour le plaisir</p>
-        <div className="kw-grid3">
-          {PLAISIR.map((s) => (
-            <button key={s.id} className={'kw-tile sm' + (p.scene.id === s.id ? ' on' : '')} onClick={() => p.pick(s.id)} aria-pressed={p.scene.id === s.id}><b>{s.title}</b></button>
-          ))}
-        </div>
-
-        <div className="kw-mission">
-          <span className="kw-eyebrow">Mission{p.scene.kind === 'voyage' ? ` · ${repLabel(p.reps[p.scene.id] ?? 0)}` : ''}</span>
-          {goalsFor(p.scene, p.rep, jlpt).map((g, i) => <span key={i} className="kw-goal"><i>{i + 1}</i>{g}{needFor(g) > 1 && !/\d/.test(g) ? ` · ${needFor(g)} phrases` : ''}</span>)}
-        </div>
-
-        <div className="kw-opts">
-          <div className="kw-opt">
-            <span>Mode<small>{p.prefs.mode === 'strict' ? 'Chaque phrase vérifiée, quelques secondes d\'attente' : noLive ? 'Indisponible pour l\'instant : Pas à pas à la place' : 'Comme un appel : elle répond tout de suite, tu peux la couper'}</small></span>
-            <Seg value={p.prefs.mode} options={[['fluide', 'Direct'], ['strict', 'Pas à pas']]} onChange={(mode) => p.setPrefs({ mode })} />
-          </div>
-          <div className="kw-opt">
-            <span>Parole<small>{p.prefs.ptt ? 'Tu tiens le bouton pendant que tu parles' : 'Tu parles quand tu veux'}</small></span>
-            <Seg value={p.prefs.ptt ? 'ptt' : 'libre'} options={[['libre', 'Libre'], ['ptt', 'Appuyer']]} onChange={(v) => p.setPrefs({ ptt: v === 'ptt' })} />
-          </div>
-          <div className="kw-opt">
-            <span>Français<small>{p.prefs.fr === 'voice' ? 'Sora redit en français et te souffle quoi répondre · voiture' : p.prefs.fr === 'screen' ? 'Traduction sous chaque réplique de Sora' : 'Tout en japonais'}</small></span>
-            <Seg value={p.prefs.fr} options={[['off', 'Non'], ['screen', 'Écran'], ['voice', 'Voix']]} onChange={(fr) => p.setPrefs({ fr })} />
-          </div>
-          <div className="kw-opt">
-            <span>Vitesse<small>Tu peux aussi la changer en parlant</small></span>
-            <Seg value={p.prefs.speed} options={SPEEDS} onChange={(speed) => p.setPrefs({ speed })} />
-          </div>
-        </div>
-        <p className="kw-fine">Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
+        <p className="sp-sec">Thèmes de voyage</p>
+        {VOYAGE.map((s) => row(s, s.sub))}
+        <p className="sp-sec">Autres possibilités</p>
+        {[...POUR_TOI, ...PLAISIR].filter((s) => s.kind !== 'libre').map((s) => row(s, s.kind === 'particules' && p.errs.length ? <span className="jp">{p.errs.join(' · ')}</span> : s.sub))}
+        <p className="kw-fine" style={{ marginTop: 18 }}>Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
       </div>
-      <button className="kw-go" onClick={p.go} disabled={!canGo}>
-        {p.status && p.left < 60 ? 'Plus de minutes ce mois-ci' : 'Commencer à parler'}
-      </button>
-      {p.goCar && <button className="kw-go-car" onClick={p.goCar} disabled={!canGo || noLive}>En voiture</button>}
+
+      <Sheet open={sheet === 'mission'} onClose={() => setSheet(null)}>
+        <div className="sp-sheet">
+          <h2>{p.scene.title}</h2>
+          <small>{p.scene.sub}{p.scene.kind === 'voyage' ? ` · ${repLabel(p.reps[p.scene.id] ?? 0)}` : ''}</small>
+          <ol>
+            {goalsFor(p.scene, p.rep, jlpt).map((g, i) => <li key={i}><i>{i + 1}</i><span>{goalForYou(g)}{needFor(g) > 1 && !/\d/.test(g) ? ` · ${needFor(g)} phrases` : ''}</span></li>)}
+          </ol>
+          <button className="sp-cta" onClick={() => go()} disabled={!canGo}>{empty ? 'Plus de minutes ce mois-ci' : 'Commencer'}</button>
+          <button className="sp-alt" onClick={() => go(true)} disabled={!canGo || noLive}>En voiture</button>
+        </div>
+      </Sheet>
+
+      <Sheet open={sheet === 'options'} onClose={() => setSheet(null)}>
+        <div className="sp-sheet">
+          <h2>Sora</h2>
+          <div className="sp-opt"><span>Niveau</span><Seg value={jlpt} options={JLPTS.map((j) => [j, j] as [Jlpt, string])} onChange={(j) => p.setPrefs({ jlpt: j })} /></div>
+          <div className="sp-opt"><span>Vitesse</span><Seg value={p.prefs.speed} options={SPEEDS} onChange={(speed) => p.setPrefs({ speed })} /></div>
+          <div className="sp-opt"><span>Français</span><Seg value={p.prefs.fr} options={[['off', 'Non'], ['screen', 'Écran'], ['voice', 'Voix']]} onChange={(fr) => p.setPrefs({ fr })} /></div>
+          {more ? (
+            <>
+              <div className="sp-opt">
+                <span>Mode<small>{p.prefs.mode === 'strict' ? 'Chaque phrase est vérifiée' : noLive ? 'Indisponible pour l\'instant' : 'Comme un appel'}</small></span>
+                <Seg value={p.prefs.mode} options={[['fluide', 'Direct'], ['strict', 'Pas à pas']]} onChange={(mode) => p.setPrefs({ mode })} />
+              </div>
+              <div className="sp-opt">
+                <span>Parole<small>{p.prefs.ptt ? 'Tu tiens le bouton' : 'Quand tu veux'}</small></span>
+                <Seg value={p.prefs.ptt ? 'ptt' : 'libre'} options={[['libre', 'Libre'], ['ptt', 'Appuyer']]} onChange={(v) => p.setPrefs({ ptt: v === 'ptt' })} />
+              </div>
+            </>
+          ) : <button className="sp-alt" onClick={() => setMore(true)}>Plus d'options</button>}
+        </div>
+      </Sheet>
     </>
   )
 }
@@ -458,7 +456,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
       {/* v1.40.1 : écran épuré façon ChatGPT voix — en-tête collé en haut, réglages en petit, Sora en grand */}
       <div className="lis-top kw-top">
         <button className="icon-btn" onClick={end} aria-label="Terminer la conversation">{Icon.close()}</button>
-        <span className="lis-t kw-title" title={goals.join(' · ')}>{scene.title}<small>{scene.kind === 'voyage' ? `${repLabel(played)} · ` : ''}{fmt(snap.elapsed)}</small></span>
+        <span className="lis-t kw-title" title={goals.map(goalForYou).join(' · ')}>{scene.title}<small>{scene.kind === 'voyage' ? `${repLabel(played)} · ` : ''}{fmt(snap.elapsed)}</small></span>
         <span className="kw-level" title="Niveau de Sora">{snap.jlpt}{snap.level > LEVEL_OF[snap.jlpt] ? ' +' : ''}</span>
       </div>
       <div className="kw-toolbar">
@@ -753,7 +751,7 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
           {goals.map((g, i) => {
             const won = done.includes(i + 1)
             const need = needFor(g)
-            return <span key={i} className={'kw-goal' + (won ? ' done' : ' miss')}><i>{won ? '✓' : waiting ? '…' : '–'}</i>{g}{!won && need > 1 && checked ? ` · ${Math.min(checked.n[i] ?? 0, need)}/${need} phrases` : ''}</span>
+            return <span key={i} className={'kw-goal' + (won ? ' done' : ' miss')}><i>{won ? '✓' : waiting ? '…' : '–'}</i>{goalForYou(g)}{!won && need > 1 && checked ? ` · ${Math.min(checked.n[i] ?? 0, need)}/${need} phrases` : ''}</span>
           })}
         </div>
         {cards.length > 0 && (

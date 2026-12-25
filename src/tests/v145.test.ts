@@ -26,17 +26,8 @@ describe('v1.45 — barre du bas en icônes seules', () => {
   })
 })
 
-describe('v1.45 — accueil à deux boutons', () => {
-  const dock = home.slice(home.indexOf('className="home3-dock"'), home.indexOf('</nav>'))
-  it('seulement Sora (à gauche) et Réviser (à droite) au-dessus de la barre, sans texte', () => {
-    const sora = dock.indexOf('sora-pearl'), rev = dock.indexOf('dock-review')
-    expect(sora).toBeGreaterThan(0)
-    expect(rev).toBeGreaterThan(sora)
-    expect(dock).toContain('dock-badge')
-    expect(dock).not.toContain('Apprendre')
-    expect(dock).not.toContain('<span>Sora</span>')
-    expect(dock).not.toContain('<span>Réviser</span>')
-  })
+// v1.48 : les deux boutons de l'accueil sont remplacés par « Parler avec Sora » puis Réviser (voir v148.test.ts)
+describe('v1.45 — Apprendre dans le menu de Réviser', () => {
   it('Apprendre est proposé quand on touche Réviser', () => {
     expect(modeSheet).toContain('title="Apprendre"')
     expect(home).toContain('onLearn=')

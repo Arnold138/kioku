@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.48 — Un nouvel accueil, très simple
+
+- **Une baie japonaise** : un torii dans l'eau, et **Sora en lune** au milieu. La **lumière suit l'heure** (matin, journée, soir, nuit), avec un bonjour en japonais.
+- **Deux choix seulement** : **Parler avec Sora**, puis **Réviser** avec le nombre de cartes à revoir.
+- **La chambre animée s'ouvre avec l'icône maison**, en haut. Retouche l'icône pour revenir. Elle n'est chargée que quand tu l'ouvres : **l'app démarre plus légère**.
+- **Tout Sora au même endroit** : **Discuter librement** en un toucher, puis les **thèmes de voyage**, puis les autres possibilités (particules, débat, histoire, jeux).
+- **Touche un thème** pour voir ta mission, puis **Commencer** ou **En voiture**. Les missions te disent « tu ».
+- **Niveau, vitesse et français** se règlent en haut de l'écran Sora (N5 · Lent). « Mode » et « Parole » sont dans « Plus d'options ». L'icône voiture lance une discussion libre, mains libres.
+- **À savoir** : le réglage « Ciel » (Réglages) fixe aussi la lumière de l'accueil. Si tu avais choisi le village, l'icône maison ouvre le village.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.48` prise au premier lancement. Rien à déployer côté serveur.
+
 ## Nouveautés de la version 1.47.2 — Sora ne rate plus tes objectifs
 
 - **Les objectifs sont revérifiés à la fin** : Sora oubliait souvent de les cocher pendant l'appel. Maintenant, toute la conversation est relue et **Kioku compte tes phrases**.
