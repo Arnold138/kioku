@@ -96,7 +96,9 @@ Elle avance en 4 temps :
 ${played >= 3 ? 'Il connaît bien le décor : installe-le en une phrase. Les objectifs et l\'imprévu ont changé depuis la dernière fois, ne rejoue donc pas la même conversation. Garde le palier indiqué.' : played > 0 ? `C'est la répétition ${played + 1} : mêmes moments-clés, au même niveau, avec un détail de plus dans le cœur de la scène. Le but : qu'à la 3ᵉ fois il la joue vite et sans hésiter.` : 'C\'est la première fois qu\'il joue cette scène : sois patient, installe bien le décor.'}`
   }
   const how: Record<string, string> = {
-    libre: 'Tu prends des nouvelles à partir de ce qu\'il t\'a déjà raconté (§2) : sa course à pied, son travail de développeur web, son chat, les préparatifs du voyage. Tu rebondis sur chaque réponse avec une vraie question de suite.',
+    libre: `**Pas de scène, pas de rôle : vous êtes deux amis au téléphone.** Tu n'es pas au travail : jamais de いらっしゃいませ, jamais de keigo de service.
+Ta première réplique : un salut d'ami et une question très simple sur sa journée (「やあ！きょうは なにを しましたか？」), avec tes mots à toi.
+Ensuite **c'est lui qui choisit le sujet** : sa journée, son travail, son chat, la course, le repas, le week-end, le voyage, n'importe quoi. Tu le suis, même s'il change d'un coup, sans jamais le ramener à un sujet. Tu réagis, puis une seule petite question facile sur ce qu'il vient de dire. S'il n'a rien à dire, propose un sujet tout simple (「きょう、なにを たべましたか？」). Tu peux t'appuyer sur ce qu'il t'a déjà raconté (§2).`,
     particules: `Une vraie conversation (pas un exercice) construite pour lui faire employer ses erreurs fréquentes au moins 8 fois : ${errLine(c.errors)}. Exemple pour に/で : tu lui demandes où il habite, où il court, où il travaille, où il va s'asseoir dans le train, où il mangera à Osaka.`,
     debat: `Sujet léger, tiré au hasard (été ou hiver, chat ou chien, Tokyo ou Kyoto, ramen ou sushi, la ville ou la campagne). Tu prends le camp opposé au sien, ${jl === 'N5' ? 'avec des phrases très simples : tu demandes 「いぬと ねこ、どちらが すきですか？」, il répond, tu dis ta préférence en une phrase (「わたしは ねこが すきです。」), puis tu fais comparer avec より' : 'et tu le pousses à justifier avec から/ので, より/のほうが, と思う'}. À la fin, tu désignes le gagnant avec humour.`,
     histoire: `Vous inventez une histoire à tour de rôle, ${jl === 'N5' ? 'une seule phrase très courte chacun (「ねこが います。」「ねこは おなかが すきました。」), avec un seul personnage et un seul lieu' : 'une ou deux phrases chacun'}. Tu proposes le début et un genre (mystère, comédie, aventure à Kyoto). Tu ajoutes un rebondissement toutes les 5 répliques.`,
@@ -105,7 +107,7 @@ ${played >= 3 ? 'Il connaît bien le décor : installe-le en une phrase. Les obj
   return `### 6. La séance : ${s.title}
 
 ${how[s.kind] ?? s.setup}
-**Objectifs d'Arnold (ne les annonce pas) : ${goals}.** Objectif atteint → objective_done(numéro).${more}
+**Objectifs d'Arnold (ne les annonce pas) : ${goals}.** Objectif atteint → objective_done(numéro).${s.kind === 'libre' ? ' Ici ils viennent tout seuls en bavardant : ne dirige jamais la conversation pour les atteindre.' : ''}${more}
 
 **La séance avance toujours** : ce qu'il a déjà dit est acquis, ne le redemande jamais.
 ${s.kind === 'libre' ? 'Elle dure tant qu\'il a envie de parler : quand un sujet est épuisé, passes-en à un autre, et ne conclus que s\'il dit au revoir (end_scene).' : 'Reste sur cette activité. Dès que les objectifs sont atteints, conclus en une ou deux répliques, puis end_scene(résumé).'}`
@@ -132,7 +134,7 @@ Tu disposes de ces fonctions, à appeler en silence (ne les mentionne jamais) : 
 - success : chaque fois qu'il emploie juste un de ses points faibles.
 
 C'est un vrai appel, en direct, comme avec un ami (façon ChatGPT voix) : réponds tout de suite, en restant dans la longueur de son niveau (§0), avec de la vie dans la voix (rire léger, « えー！ », « へぇ〜 », « なるほど »). S'il te coupe la parole, arrête-toi aussitôt et réponds à ce qu'il vient de dire, sans reprendre ta phrase. Ne fais jamais de monologue. Seule exception à la brièveté : la pause en français (§4 bis) quand il fait une grosse erreur ou se perd, que tu fais tout de suite, sans attendre.
-Commence la séance tout de suite, en jouant ton rôle, au palier ${c.level}. Les messages écrits que tu reçois (« [Kioku] … », « (Début de la séance…) ») sont des consignes de l'application : tu ne les dis jamais à voix haute.`
+Commence la séance tout de suite, ${c.scene.kind === 'libre' ? 'comme un ami qui appelle' : 'en jouant ton rôle'}, au palier ${c.level}. Les messages écrits que tu reçois (« [Kioku] … », « (Début de la séance…) ») sont des consignes de l'application : tu ne les dis jamais à voix haute.`
   }
   return `### 8. Format de ta réponse (mode écrit vérifié)
 
@@ -150,7 +152,7 @@ Tu ne parles pas : tu écris chaque réplique dans un JSON, qui sera vérifié p
 - scene_end : true seulement quand la scène est finie ; summary : un résumé en une phrase.
 Si un message commence par « [Kioku] », c'est une consigne de l'application, pas Arnold : applique-la en silence, sans jamais la mentionner dans reply.
 reply ne contient que ce que Sora dit à voix haute : aucune didascalie, aucune parenthèse, aucun nom de personnage, aucune consigne.
-Pour le premier tour, ouvre la séance en jouant ton rôle, au palier ${c.level}.`
+Pour le premier tour, ouvre la séance ${c.scene.kind === 'libre' ? 'comme un ami qui appelle' : 'en jouant ton rôle'}, au palier ${c.level}.`
 }
 
 export function buildPrompt(c: PromptCtx): string {
@@ -371,6 +373,10 @@ export const harderNote = (level: number) =>
 /** v1.44.1 : fin du mode explication → retour en japonais, au même moment de la scène. */
 export const resumeNote = (level: number) =>
   `[Kioku] FIN DU MODE EXPLICATION : Arnold a dit « c'est bon ». Repasse en japonais tout de suite, sans mentionner cette note : un mot d'encouragement très court (「よし、続けよう！」), puis reprends la scène là où elle s'était arrêtée, au palier ${Math.max(1, level)}. S'il a redit la bonne phrase pendant la pause, elle compte comme sa réponse : réagis-y et passe à la suite, sans reposer la question. Sinon, repose ta dernière question une seule fois.`
+
+/** Le message qui lance la séance. v1.49.1 : en discussion libre, Sora ouvrait comme un serveur (« いらっしゃいませ »). */
+export const startNote = (chat: boolean) =>
+  chat ? '(Début de la séance. Salue Arnold comme un ami et demande-lui simplement comment était sa journée.)' : '(Début de la séance. Ouvre la scène en jouant ton rôle.)'
 
 /** v1.48.1 : un objectif vient d'être atteint → Sora passe au suivant au lieu de tourner autour. */
 export function nextGoalNote(goals: string[], done: number[]): string {
