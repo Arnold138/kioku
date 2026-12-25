@@ -70,3 +70,30 @@ export function glossInRange(id: string, jp: string, start: number, end: number)
   }
   return out
 }
+
+const toGloss = ([s, r, base, baseR, fr, g]: string[]): Gloss => ({ s, r, base: base || undefined, baseR: baseR || undefined, fr: fr || undefined, g: g || undefined })
+
+/** v1.49 : les mots d'une phrase, sans les recaler sur le texte. */
+export const glossWords = (id: string): Gloss[] | null => data?.[id]?.map(toGloss) ?? null
+
+let dict: { of: Raw; map: Map<string, Gloss> } | null = null
+/** v1.49 : découpe un texte avec les mots connus (le plus long d'abord). Sert aux blocs intrus. Ce qui est inconnu est sauté.
+ * `more` : les mots du deck, pour ceux qu'aucune phrase n'explique. */
+export function segmentGloss(jp: string, more: Array<[string, string]> = []): Gloss[] {
+  if (!data) return []
+  if (dict?.of !== data) {
+    const map = new Map<string, Gloss>()
+    for (const ws of Object.values(data)) for (const w of ws) if (!map.has(w[0])) map.set(w[0], toGloss(w))
+    for (const [s, fr] of more) if (!map.has(s)) map.set(s, { s, r: s, fr })
+    dict = { of: data, map }
+  }
+  const out: Gloss[] = []
+  for (let i = 0; i < jp.length;) {
+    let n = Math.min(12, jp.length - i)
+    while (n > 0 && !dict.map.has(jp.slice(i, i + n))) n--
+    // un kana seul est une particule ou un bout de mot : il ne dit rien
+    if (n > 1 || (n === 1 && !/[ぁ-ヿ]/.test(jp[i]))) out.push(dict.map.get(jp.slice(i, i + n))!)
+    i += Math.max(1, n)
+  }
+  return out
+}

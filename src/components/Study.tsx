@@ -15,6 +15,10 @@ import { blocksFor, useBlocksReady } from '../lib/blocks'
 import { GapCard, type GapResult as BlockResult } from './GapCard'
 import { ExoScreen } from './ExoScreen'
 import { TapSentence } from './TapSentence'
+import { AidChips, useReadAid } from './AidChips'
+import { tokensFr } from '../lib/readaid'
+import { useGlossReady } from '../lib/gloss'
+import { toRomaji } from '../lib/romaji'
 import { ALL } from '../lib/queue'
 import { LEECH_AT } from '../lib/insights'
 import { dayKey } from '../lib/scheduler'
@@ -32,11 +36,17 @@ import { FormBack, FormFront, FormsSheet } from './Conjugation'
 /** v1.13 — carte à trous : la phrase (en kana) avec le mot caché, sa traduction, et ton astuce en indice. */
 function ClozeFront({ it, cz }: { it: Item; cz: Cloze }) {
   const [hint, setHint] = useState(false)
+  const aid = useReadAid()
+  const glossOk = useGlossReady()
+  const fr = useMemo(() => tokensFr(cz.sentence.id, cz.tokens, cz.sentence.jp), [cz, glossOk])
   return (
     <div className="face front">
       <span className="chip kind accent">Phrase à trous</span>
+      <AidChips only={['ro', 'fr']} />
       <div className="cloze-line jp">
-        {cz.tokens.map((t, i) => (i === cz.index ? <span key={i} className="cloze-gap" aria-label="mot caché">？</span> : <span key={i}>{t}</span>))}
+        {cz.tokens.map((t, i) => (i === cz.index ? <span key={i} className="cloze-gap" aria-label="mot caché">？</span> : (
+          <span key={i} className="cloze-w">{t}{aid.ro && <small className="aid-l">{toRomaji(t)}</small>}{aid.fr && fr[i] && <small className="aid-l fr">{fr[i]}</small>}</span>
+        )))}
       </div>
       <div className="hint" style={{ maxWidth: 300 }}>{cz.sentence.fr}</div>
       {hint ? (
@@ -356,7 +366,9 @@ export function Study() {
   const sayOn = !exo && !!sb && !!item && isSayCard(item.id, state.cards[cardKey ?? '']?.r ?? 0)
   const sayRef = useRef(false)
   sayRef.current = sayOn
-  const noRo = romajiHidden(cardKey ? state.cards[cardKey] : undefined)
+  // v1.49 : pour les phrases, c'est la case « rōmaji » qui décide ; pour les mots, il disparaît après 2 réussites (v1.21)
+  const readAid = useReadAid()
+  const noRo = item?.kind === 'sentence' ? !readAid.ro : romajiHidden(cardKey ? state.cards[cardKey] : undefined)
 
   // Gestes (iPhone) : une fois la carte retournée, glisser à droite = Bien, à gauche = Oublié.
   const [dx, setDx] = useState(0)
@@ -677,7 +689,7 @@ export function Study() {
             ) : sb ? (
               <>
                 {s.revealed ? <div className="face front" />
-                  : <GapCard key={cardKey} it={item} sb={sb} noRo={noRo} seed={(state.cards[cardKey!]?.r ?? 0) + hashId(item.id)} onDone={(r) => { setBlockRes(r); reveal() }} />}
+                  : <GapCard key={cardKey} it={item} sb={sb} seed={(state.cards[cardKey!]?.r ?? 0) + hashId(item.id)} onDone={(r) => { setBlockRes(r); reveal() }} />}
                 <Back it={item} dir="r" typed={null} tr={null} banner={blockRes} noRo={noRo} extras={<Extras it={item} cardKey={`${item.id}:r`} ctx={ctx} lapses={lapses} />} />
               </>
             ) : (

@@ -47,9 +47,9 @@ export function ExoScreen({ it, sb, exo, cardKey, seed, noRo, pct, round, result
             <h2>{it.fr.replace(/ ([?!:;»])/g, '\u00a0$1')}</h2>
           </div>
           {!sb ? null
-            : exo === 'order' ? <OrderCard it={it} sb={sb} noRo={noRo} seed={seed} onDone={onAnswer} />
+            : exo === 'order' ? <OrderCard it={it} sb={sb} seed={seed} onDone={onAnswer} />
             : exo === 'write' ? <WriteCard it={it} onDone={onAnswer} />
-            : <GapCard it={it} sb={sb} noRo={noRo} seed={seed} bare onDone={onAnswer} />}
+            : <GapCard it={it} sb={sb} seed={seed} bare onDone={onAnswer} />}
         </motion.div>
       ) : (
         <motion.div key={`${cardKey}-a`} className="exo-main" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>

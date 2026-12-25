@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.49 — Les phrases à trous, lisibles sans les kanji
+
+- **Trois cases à cocher** sur les phrases à trous et les phrases à remettre dans l'ordre : **かな**, **rōmaji**, **français**. Une seule, plusieurs ou aucune.
+- **かな** : la lecture en kana, sous les kanji, avec des espaces entre les mots.
+- **rōmaji** : coché au départ. Avant, il disparaissait après deux bonnes réponses. Pour les phrases, **c'est maintenant toi qui décides**.
+- **français** : le sens de chaque bloc, mot à mot. La particule n'est pas donnée : c'est elle qu'il faut trouver.
+- **Ton choix est gardé** d'une carte à l'autre, et sur tous tes appareils.
+- **Des aides plus grandes** et plus claires, sans parenthèses.
+- **À savoir** : le mot à mot vient d'un dictionnaire, il peut sonner bizarre. La vraie traduction reste en haut. Pour les cartes de mots, rien ne change : le rōmaji s'en va toujours après deux réussites.
+
+**Sécurité** : format de sauvegarde inchangé (un réglage optionnel en plus), copie `kioku:backup:avant-v1.49` prise au premier lancement.
+
 ## Nouveautés de la version 1.48 — Un nouvel accueil, très simple
 
 - **Une baie japonaise** : un torii dans l'eau, et **Sora en lune** au milieu. La **lumière suit l'heure** (matin, journée, soir, nuit), avec un bonjour en japonais.
