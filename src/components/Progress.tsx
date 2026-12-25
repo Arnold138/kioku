@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { ACHIEVEMENTS, FAMILIES, TIERS, type Tier } from '../lib/achievements'
@@ -11,6 +11,9 @@ import { ScrollSheet } from './Scroll'
 import { goldCount, scrollKanji } from '../lib/scroll'
 import { Weak } from './Weak'
 import { forecast, weakCards, weakGroups } from '../lib/insights'
+
+// v1.52 : chargé à part, il a besoin des notes de Sora
+const Bilan = lazy(() => import('./Bilan').catch((): { default: () => JSX.Element } => ({ default: () => <></> })))
 
 export function Progress() {
   const { state, items } = useStore()
@@ -64,8 +67,10 @@ export function Progress() {
     <div className="stack">
       <div>
         <h1 className="large-title">Progrès</h1>
-        <p className="subtitle">Ta route vers le N2, ville après ville.</p>
+        <p className="subtitle">Ce que tu as fait, et où ça te mène.</p>
       </div>
+
+      <Suspense fallback={<div className="glass-card bl-wait" aria-busy="true" />}><Bilan /></Suspense>
 
       <JlptRoute />
 

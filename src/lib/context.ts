@@ -16,7 +16,7 @@ export function exampleFor(wordId: string): Item | undefined {
 const isKanji = (ch: string | undefined) => !!ch && /[一-鿿]/.test(ch)
 
 /** `needle` apparaît dans `hay` sans être collé à un autre kanji (évite « 行 » dans « 銀行 »). */
-function includesStandalone(hay: string, needle: string): boolean {
+export function includesStandalone(hay: string, needle: string): boolean {
   let from = 0
   for (;;) {
     const i = hay.indexOf(needle, from)
@@ -31,7 +31,7 @@ function includesStandalone(hay: string, needle: string): boolean {
 
 const VERB_LIKE = new Set(['v', 'i'])
 
-function stemOf(it: Item): { jp: string; kana: string } {
+export function stemOf(it: Item): { jp: string; kana: string } {
   // verbes et adjectifs en い : on retire la dernière syllabe (mot de dictionnaire → radical)
   if (VERB_LIKE.has(it.pos) && it.jp.length > 1) return { jp: it.jp.slice(0, -1), kana: it.kana.slice(0, -1) }
   return { jp: it.jp, kana: it.kana }

@@ -10,7 +10,7 @@ import { buildVocab } from '../lib/kaiwa/vocab'
 import { activityOf } from '../lib/kaiwa/activities'
 import { buildPrompt, seedOf } from '../lib/kaiwa/prompt'
 import { chatStart, toldFrom } from '../lib/kaiwa/chat'
-import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
+import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, LS_PREFS, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
 import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
@@ -25,7 +25,7 @@ type Display = 'kanji' | 'kana' | 'romaji'
 type Fr = 'off' | 'screen' | 'voice'
 /** v1.38 : fr = traduction française (à l'écran, ou dite à voix haute pour la voiture) ; v1.47 : speed = vitesse de la voix, jlpt = niveau choisi (absent = celui de la dernière conversation, sinon N5) */
 interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; speed: Speed; jlpt?: Jlpt; v40?: boolean }
-export const LS_PREFS = 'kioku:kaiwa:prefs'
+export { LS_PREFS }
 export function loadPrefs(): Prefs {
   // v1.40 : le mode Direct (voix en temps réel, façon ChatGPT) devient le mode par défaut, une fois pour toutes
   const d: Prefs = { mode: 'fluide', ptt: false, display: 'kanji', show: false, fr: 'screen', speed: 'lent', v40: true }

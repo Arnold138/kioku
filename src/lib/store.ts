@@ -17,7 +17,8 @@ import {
   totalXp,
   type Settings
 } from './state'
-import { type CardState, type Rating, answer, answerPractice, dayKey, dayNumber, isDue, newCard } from './scheduler'
+import { type CardState, type Rating, answer, answerPractice, dayKey, dayNumber, isDue, isKnown, newCard } from './scheduler'
+import { KEPT_PREFIX, NEW_PREFIX } from './firsts'
 import { isNaturalId } from './natural'
 import { type CustomCard, type Item, buildCatalog, parseCardId } from './deck'
 import { knownSnap, type KnownSnap } from './roundmem'
@@ -41,7 +42,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.51.0'
+export const APP_VERSION = '1.52.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -110,6 +111,7 @@ const LS_BACKUP50 = 'kioku:backup:avant-v1.50'
 const LS_BACKUP501 = 'kioku:backup:avant-v1.50.1'
 const LS_BACKUP502 = 'kioku:backup:avant-v1.50.2'
 const LS_BACKUP51 = 'kioku:backup:avant-v1.51'
+const LS_BACKUP52 = 'kioku:backup:avant-v1.52'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -275,9 +277,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP502)) safeSet(LS_BACKUP502, raw)
   // v1.51 : copie avant la vraie discussion avec Sora
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP51)) safeSet(LS_BACKUP51, raw)
+  // v1.52 : copie avant le bilan du jour
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP52)) safeSet(LS_BACKUP52, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP51) ?? safeGet(LS_BACKUP502) ?? safeGet(LS_BACKUP501) ?? safeGet(LS_BACKUP50) ?? safeGet(LS_BACKUP491) ?? safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481) ?? safeGet(LS_BACKUP48) ?? safeGet(LS_BACKUP472) ?? safeGet(LS_BACKUP471) ?? safeGet(LS_BACKUP47) ?? safeGet(LS_BACKUP461) ?? safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456) ?? safeGet(LS_BACKUP455) ?? safeGet(LS_BACKUP454) ?? safeGet(LS_BACKUP453) ?? safeGet(LS_BACKUP452) ?? safeGet(LS_BACKUP451) ?? safeGet(LS_BACKUP45) ?? safeGet(LS_BACKUP441) ?? safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP52) ?? safeGet(LS_BACKUP51) ?? safeGet(LS_BACKUP502) ?? safeGet(LS_BACKUP501) ?? safeGet(LS_BACKUP50) ?? safeGet(LS_BACKUP491) ?? safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481) ?? safeGet(LS_BACKUP48) ?? safeGet(LS_BACKUP472) ?? safeGet(LS_BACKUP471) ?? safeGet(LS_BACKUP47) ?? safeGet(LS_BACKUP461) ?? safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456) ?? safeGet(LS_BACKUP455) ?? safeGet(LS_BACKUP454) ?? safeGet(LS_BACKUP453) ?? safeGet(LS_BACKUP452) ?? safeGet(LS_BACKUP451) ?? safeGet(LS_BACKUP45) ?? safeGet(LS_BACKUP441) ?? safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)
@@ -314,6 +318,7 @@ interface UndoInfo {
   prevCombo?: number // combo avant cette réponse (v1.6)
   prevBestCombo?: number
   shinyJoined?: boolean // la carte est entrée dans la collection shiny à cette réponse (v1.11)
+  noted?: string[] // v1.52 : dates posées pour le bilan du jour à cette réponse (clés de `ach`)
 }
 
 export interface Session {
@@ -859,10 +864,14 @@ export const useStore = create<Store>((set, get) => {
         xp,
         sec
       })
+      // v1.52 : pour le bilan, le jour où une carte est découverte, et celui où elle est retenue pour la première fois
+      const noted = dir === 'r' && !(card.s === 'new' && s.practice)
+        ? [...(wasNew ? [NEW_PREFIX + itemId] : []), ...(!isKnown(card) && isKnown(out.card) ? [KEPT_PREFIX + itemId] : [])].filter((k) => !state.ach[k])
+        : []
       commit({
         cards: card.s === 'new' && s.practice ? state.cards : { ...state.cards, [key]: out.card },
         daily,
-        ...(shiny.joins ? { ach: { ...state.ach, [shinyKey(key)]: now } } : {})
+        ...(shiny.joins || noted.length ? { ach: { ...state.ach, ...(shiny.joins ? { [shinyKey(key)]: now } : {}), ...Object.fromEntries(noted.map((k) => [k, now])) } } : {})
       })
       if (shiny.joins)
         pushToast({
@@ -905,7 +914,7 @@ export const useStore = create<Store>((set, get) => {
         seen: newSeen ? [...s.seen, itemId] : s.seen,
         combo,
         bestCombo: Math.max(s.bestCombo ?? 0, combo),
-        undo: { cardKey: key, prevCard, prevDay, xp, wasNew, forgot: r === 1, hard: r === 2, shownAt: s.shownAt, practice: s.practice, requeued, newMissed, newSeen, prevCombo, prevBestCombo: s.bestCombo ?? 0, shinyJoined: shiny.joins }
+        undo: { cardKey: key, prevCard, prevDay, xp, wasNew, forgot: r === 1, hard: r === 2, shownAt: s.shownAt, practice: s.practice, requeued, newMissed, newSeen, prevCombo, prevBestCombo: s.bestCombo ?? 0, shinyJoined: shiny.joins, noted }
       }
       ns = pickNext(ns, now)
       set({ session: ns })
@@ -966,9 +975,10 @@ export const useStore = create<Store>((set, get) => {
         daily[day] = d
       }
       let ach = state.ach
-      if (u.shinyJoined) {
+      if (u.shinyJoined || u.noted?.length) {
         ach = { ...state.ach }
-        delete ach[shinyKey(u.cardKey)]
+        if (u.shinyJoined) delete ach[shinyKey(u.cardKey)]
+        for (const k of u.noted ?? []) delete ach[k]
       }
       commit({ cards, daily, ach })
       const missed = u.newMissed ? s.missed.filter((k) => k !== u.cardKey) : s.missed

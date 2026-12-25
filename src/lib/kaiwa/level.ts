@@ -65,3 +65,9 @@ export function nextLevel(s: LevelState, t: { heard: string; errors: number; sor
   if (streak >= 3 || (len > t.soraLen && len >= 12)) return { level: clampLevel(s.level + 1), streak: 0, misses: 0 }
   return { ...s, streak, misses: 0 }
 }
+
+export const LS_PREFS = 'kioku:kaiwa:prefs'
+/** v1.52 : le niveau choisi dans les réglages de Sora sur cet appareil (absent = pas encore choisi). */
+export function chosenJlpt(): Jlpt | undefined {
+  try { return asJlpt(JSON.parse(localStorage.getItem(LS_PREFS) ?? '{}')?.jlpt) ?? undefined } catch { return undefined }
+}
