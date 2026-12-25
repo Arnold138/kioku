@@ -33,7 +33,7 @@ export interface EvalJob {
   /** v1.47.2 : false = conversation trop courte pour une note, on ne vérifie que les objectifs */
   noted?: boolean
   /** v1.47.2 : de quoi compter les phrases de chaque objectif au retour */
-  goals?: { list: string[]; live: number[]; mine: string[] }
+  goals?: { list: string[]; live: number[]; mine: string[]; sure?: boolean }
 }
 
 /** Y a-t-il quelque chose à relire ? Une phrase en japonais suffit pour vérifier les objectifs. */
@@ -47,7 +47,7 @@ export function evalJob(s: Snapshot, d: number, title: string, goals: string[]):
     j: s.jlpt,
     tries: 0,
     noted: isCounted(s),
-    goals: { list: goals, live: s.goals, mine },
+    goals: { list: goals, live: s.goals, mine, ...(s.goalsSure ? { sure: true } : {}) },
     body: {
       jlpt: s.jlpt,
       scene: title,
@@ -154,7 +154,7 @@ export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown>
         const raw = await ask(job.body)
         ev = toEvaluation(raw, job.j)
         const n = job.goals && countGoals(raw, job.goals.list, job.goals.mine)
-        if (n) gl = { ok: doneGoals(job.goals!.list, job.goals!.live, n), n }
+        if (n) gl = { ok: doneGoals(job.goals!.list, job.goals!.live, n, job.goals!.sure), n }
       } catch { /* pas de réseau, limite atteinte… */ }
       const rest = read().filter((q) => q.d !== job.d)
       if (!ev) { write(job.tries >= 2 ? rest : [...rest, { ...job, tries: job.tries + 1 }]); continue }

@@ -1,0 +1,64 @@
+// v1.48.1 — Kioku 会話 : la mission en direct. Le correcteur dit, phrase par phrase, quels objectifs Arnold vient de servir,
+// et Kioku compte. Il repère aussi quand Sora repose une question à laquelle Arnold a déjà répondu.
+import { needFor } from './scenes'
+import type { Line } from './session'
+import { bare } from './struggle'
+
+const JP = /[\u3040-\u30ff\u4e00-\u9fff]/
+const sentences = (t: string) => (t.match(/[^。！？!?\n]+/g) ?? []).filter((s) => JP.test(s) && bare(s).length >= 4).length
+
+/** Les objectifs atteints pendant l'appel, d'après le correcteur. */
+export class GoalTracker {
+  private turns = new Map<number, { said: string; hits: number[] }>()
+  constructor(private goals: string[]) {}
+
+  /** `served` : réponse du serveur, une entrée { n: objectif, k: nombre de phrases }. Rend les objectifs atteints. */
+  add(turn: number, said: string, served: unknown): number[] {
+    const text = bare(said)
+    if (Array.isArray(served) && text) {
+      const max = Math.max(1, sentences(said))
+      const hits = this.goals.map((g, i) => {
+        const k = Math.max(0, ...served.filter((x) => Number(x?.n) === i + 1).map((x) => Math.floor(Number(x.k ?? 1)) || 0))
+        // raconter demande de vraies phrases : « はい » ne compte pas
+        return needFor(g) > 1 && text.length < 4 ? 0 : Math.min(k, max)
+      })
+      // il reprend la même phrase plus longue : le même tour est remplacé, pas ajouté
+      this.turns.set(turn, { said: text, hits })
+    }
+    return this.done()
+  }
+
+  private done(): number[] {
+    const seen = new Set<string>()
+    const n = this.goals.map(() => 0)
+    for (const t of this.turns.values()) {
+      if (seen.has(t.said)) continue // la même phrase redite compte une fois
+      seen.add(t.said)
+      t.hits.forEach((k, i) => { n[i] += k })
+    }
+    return this.goals.flatMap((g, i) => (n[i] >= needFor(g) ? [i + 1] : []))
+  }
+}
+
+/** Petites relances qu'on peut redire sans tourner en rond. */
+const SMALL = /^(それから|それで|(だれ|誰)と|どうでしたか|どうですか|どうして(ですか)?|そうですか|(ほんとう|ほんと|本当)ですか|いいですか|大丈夫ですか|(なん|何)ですか|あなたは(どうですか)?|(ほか|他)には?)$/
+
+const questions = (t: string) =>
+  (t.match(/[^。！？!?\n]+[？?]?/g) ?? []).filter((q) => /[？?]$/.test(q) || /か$/.test(q.trim())).map(bare).filter((q) => q.length >= 5 && !SMALL.test(q))
+
+/** Sora vient-elle de reposer une question à laquelle il a déjà répondu ? `before` : la conversation avant cette réplique. */
+export function askedAgain(before: Pick<Line, 'who' | 'text'>[], reply: string): { q: string; answer: string } | null {
+  const now = questions(reply)
+  if (!now.length) return null
+  for (let i = before.length - 1; i >= 0; i--) {
+    if (before[i].who !== 'sora') continue
+    const q = questions(before[i].text).find((x) => now.includes(x))
+    if (!q) continue
+    const next = before[i + 1]
+    if (next?.who === 'me' && JP.test(next.text)) return { q, answer: next.text.trim() }
+  }
+  return null
+}
+
+/** Il demande lui-même de répéter : redire la question est normal. */
+export const asksRepeat = (t: string) => /(もう一回|もう一度|もういちど|もういっかい|ゆっくり|わからない|わかりません|分から|え[？?]|何ですか|r[ée]p[èe]te|redis)/i.test(t)

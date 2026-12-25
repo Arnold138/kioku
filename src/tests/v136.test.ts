@@ -147,7 +147,7 @@ describe('v1.36 — le prompt de Sora', () => {
     for (const g of goalsFor(scene, 1)) expect(p).toContain(g)
     expect(p).toContain('Tu commences au palier 3')
     expect(p).toContain('semi-marathons')
-    expect(p).toContain('20 à 30 répliques')
+    expect(p).toContain('dès que les objectifs sont atteints, la mission est réussie')
     expect(p).toContain('Les explications en français')
     expect(p).toContain('set_level')
     expect(p).toMatch(/dans \d+ jours/)

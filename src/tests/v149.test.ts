@@ -17,7 +17,7 @@ describe('v1.49 — version et sauvegarde', () => {
   it('version identique partout, copie avant la mise à jour', () => {
     expect(APP_VERSION).toBe(pkg.version)
     expect(storeSrc).toContain("'kioku:backup:avant-v1.49'")
-    expect(storeSrc).toContain('safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP48)')
+    expect(storeSrc).toContain('safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481)')
   })
   it('ancienne sauvegarde : le réglage est absent, le rōmaji est affiché', () => {
     expect(DEFAULT_SETTINGS.readAid).toBeUndefined()
