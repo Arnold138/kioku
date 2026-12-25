@@ -7,7 +7,8 @@ import { CarLive } from './KaiwaCar'
 import { getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
 import { GlossSheet } from './TapSentence'
 import { buildVocab } from '../lib/kaiwa/vocab'
-import { buildPrompt } from '../lib/kaiwa/prompt'
+import { activityOf } from '../lib/kaiwa/activities'
+import { buildPrompt, seedOf } from '../lib/kaiwa/prompt'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
 import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
@@ -159,8 +160,10 @@ export function Kaiwa() {
     // v1.47 : la séance démarre au palier du niveau choisi ; il monte quand il dit « on va un peu plus loin »
     const level = LEVEL_OF[jlpt]
     const voiceHelp = inCar || prefs.fr === 'voice'
-    const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', chat: sc.kind === 'libre', level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const now = Date.now()
+    const act = activityOf(sc, { rep: repOf(done), jlpt, errors: errs, seed: seedOf(now) })
+    const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now, voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), car: inCar })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', chat: sc.kind === 'libre', start: act?.start, stay: act?.stay, level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
     setUsedMode(m)

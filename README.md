@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.50.2 — Chaque thème reste dans son thème
+
+- **Le jeu est un vrai jeu** : avant, Sora croyait devoir jouer un rôle, faisait le serveur et te parlait de thé. Maintenant, 3 manches : un objet à deviner avec des indices, un lieu du Japon, puis c'est **toi qui fais deviner Sora**. Kioku tire l'objet et le lieu au sort.
+- **Débat, histoire et particules** avaient le même défaut. Le débat a **un seul sujet** et Sora prend le camp opposé ; l'histoire a un début et des rebondissements ; chaque question des particules vise tes erreurs.
+- **Les 24 thèmes de voyage** s'ouvrent avec le bon personnage, au bon endroit.
+- **Un rappel pendant l'appel** : toutes les 4 répliques, Kioku redit à Sora ce que vous êtes en train de faire, pour qu'elle ne glisse pas vers une discussion ordinaire.
+- **Si tu lui dis « on devait jouer »**, elle doit reconnaître l'erreur et reprendre la bonne activité.
+- **Ce qui ne change pas** : la discussion libre, et Sora qui te reprend à chaque faute.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.50.2` prise au premier lancement. La fonction `kaiwa` ne change pas.
+
 ## Nouveautés de la version 1.50.1 — Sora te reprend à chaque erreur, en vraie personne
 
 - **Dès qu'il y a une erreur, même petite, Sora s'arrête et te reprend** à voix haute, en français, comme au début. Depuis la v1.47.1, elle laissait passer les petites fautes : tu ne voyais plus que la carte de correction.

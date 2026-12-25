@@ -6,6 +6,7 @@ import { checkReply, jpLength, MAX_LEN } from './vocab'
 import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
 import { askedAgain, asksRepeat, GoalTracker } from './mission'
 import { needFor } from './scenes'
+import { STAY_EVERY, stayNote } from './activities'
 import { startNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
 import { backNote, carCommand, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
@@ -141,6 +142,9 @@ export interface SessionOpts {
   closing?: boolean
   /** v1.49.1 : discussion libre → aucun rôle à jouer, et aucun objectif soufflé à Sora pendant l'appel */
   chat?: boolean
+  /** v1.50.2 : la consigne d'ouverture de cette séance, et le rappel de ce qu'elle est (jeu, débat, scène…) */
+  start?: string
+  stay?: string
   /** Voiture : mode voiture (reconnexion automatique, ordres à la voix). Absent = comportement inchangé. */
   car?: boolean
   level: Level
@@ -400,6 +404,13 @@ export class KaiwaSession {
     return nextGoalNote(this.o.goals!, this.s.goals)
   }
 
+  /** v1.50.2 : toutes les quelques répliques, on redit à Sora ce que vous êtes en train de faire. */
+  private stayDue(): string | null {
+    if (!this.o.stay || this.s.explaining || this.s.mission) return null
+    return ++this.sinceStay % STAY_EVERY === 0 ? stayNote(this.o.stay) : null
+  }
+  private sinceStay = 0
+
   /** Donnée entre deux tours, sans faire parler Sora. */
   private sendGoal() {
     if (this.spoke || this.streaming || this.s.paused) return
@@ -448,7 +459,7 @@ export class KaiwaSession {
     this.live = true
     this.set({ status: 'thinking', hearing: !this.o.ptt && !this.o.car })
     this.lastServer = Date.now()
-    this.sendText(startNote(!!this.o.chat), true)
+    this.sendText(startNote(!!this.o.chat, this.o.start), true)
   }
 
   /** Demande un jeton et ouvre la connexion à Gemini (`handle` : pour reprendre la même conversation). */
@@ -834,6 +845,9 @@ export class KaiwaSession {
         this.lastMeTurn = Math.max(...lines.filter((l) => l.who === 'me').map((l) => l.id))
         if (this.struggle.turn(errs, !ja)) {
           this.sendText(struggleNote(this.s.level), true)
+        } else {
+          const stay = this.stayDue()
+          if (stay) this.sendText(stay, false)
         }
       }
     }
@@ -986,7 +1000,7 @@ export class KaiwaSession {
       if (!this.s.explaining && !t.note && heard && wantsHelp(heard)) {
         // v1.45.3 : il pose une question en français → Sora y répond vraiment, en français
         this.set({ explaining: true })
-        const r2 = await call<StrictReply>('strict', { system: this.o.system, history: [...this.history, { role: 'user', text: heard }], text: explainNote(this.lastCheck ?? undefined, true, this.helpContext(heard)), sec: 3 })
+        const r2 = await call<StrictReply>('strict', { system: this.o.system, history: [...this.history, { role: 'user', text: heard }], text: explainNote(this.lastCheck ?? undefined, true, this.helpContext(heard), this.o.stay), sec: 3 })
         this.lastCheck = null
         r = { ...r, reply: r2.reply, kana: r2.kana, fr: r2.fr, lang: 'fr' }
       } else if (chk && wrong && r.lang !== 'fr') {
@@ -1033,7 +1047,7 @@ export class KaiwaSession {
         this.applyStrict(r, c.unknown)
       } else this.applyStrict(r, [])
       this.history.push({ role: 'model', text: r.reply })
-      const gn = this.goalNote()
+      const gn = [heard ? this.stayDue() : null, this.goalNote()].filter(Boolean).join(' ')
       if (gn) this.strictNote = this.strictNote ? `${this.strictNote} ${gn}` : gn
       this.busy = false
       await this.say(r.reply, r.lang === 'fr' ? 'fr' : 'ja')
@@ -1330,7 +1344,7 @@ export class KaiwaSession {
     this.set({ explaining: true, stuck: false, hints: undefined, hintsState: undefined })
     this.explainAt = Date.now()
     this.clearSilence()
-    const note = explainNote(c ?? undefined, asked, q)
+    const note = explainNote(c ?? undefined, asked, q, this.o.stay)
     if (this.o.mode === 'fluide') {
       this.player.stop()
       this.sendText(note, true)
@@ -1353,7 +1367,7 @@ export class KaiwaSession {
     if (!this.s.explaining) return
     this.set({ explaining: false })
     this.explainAt = Date.now()
-    const note = resumeNote(this.s.level)
+    const note = resumeNote(this.s.level, this.o.stay)
     if (this.o.mode === 'fluide') {
       this.player.stop()
       this.sendText(note, true)

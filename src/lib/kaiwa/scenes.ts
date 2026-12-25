@@ -118,8 +118,8 @@ export const PLAISIR: Scene[] = [
     ['Inventer un personnage', 'Ajouter un rebondissement', 'Trouver une fin'],
     ['Dire qui est le personnage', 'Dire où il est', 'Dire ce qu\'il fait']),
   OTHER('jeux', 'jeux', 'Jeux', '20 questions, devine le lieu', 'Jeu : 20 questions (tu penses à un objet, il pose des questions oui/non), puis « devine le lieu » (un endroit du Japon en 3 indices).',
-    ['Poser 5 questions justes', 'Trouver la réponse', 'Faire deviner un objet à son tour'],
-    ['Poser 3 questions simples', 'Trouver la réponse', 'Faire deviner un objet à son tour']),
+    ['Poser 5 questions pour deviner', 'Trouver l\'objet ou le lieu secret', 'Faire deviner un objet à son tour'],
+    ['Poser 3 questions pour deviner', 'Trouver l\'objet ou le lieu secret', 'Faire deviner un objet à son tour']),
 ]
 
 export const ALL_SCENES: Scene[] = [...VOYAGE, ...POUR_TOI, ...PLAISIR]
@@ -158,8 +158,8 @@ const NEED: Record<string, number> = {
   'Expliquer un plat de son pays': 3,
   'Raconter ce qu\'on a visité': 3,
   'Employer juste son point faible 3 fois': 3,
-  'Poser 3 questions simples': 3,
-  'Poser 5 questions justes': 5,
+  'Poser 3 questions pour deviner': 3,
+  'Poser 5 questions pour deviner': 5,
 }
 export const needFor = (goal: string): number => NEED[goal] ?? 1
 
