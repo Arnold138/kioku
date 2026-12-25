@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.51 — Une vraie discussion avec Sora
+
+- **Sora creuse ce que tu racontes** : au lieu de dire 「いいですね」 et de changer de sujet, il reste sur ton sujet et va plus loin : avec qui, comment c'était, **une comparaison**, pourquoi, depuis quand, et la prochaine fois.
+- **Tout ça en N5** : comparer (より, どちらが), demander pourquoi (どうして) et demander comment c'était (どうでしたか) sont permis. En discussion libre, Sora a la place de réagir **puis** de poser sa question ; ça reste court.
+- **Fini le thé** : une phrase d'exemple dans ses consignes parlait de thé, et il la recopiait. Elle est supprimée.
+- **Kioku l'aide pendant l'appel** : l'app repère le type de questions qu'il a déjà posées et lui souffle un autre angle, surtout quand sa réplique ne demandait rien et après une correction.
+- **Sora a une vie** : Kyoto, son travail au magasin de vélos, sa petite sœur, ses goûts, et une petite nouvelle différente à chaque appel. Il répond vraiment quand tu lui demandes 「あなたは？」.
+- **Chaque appel s'ouvre autrement**, et Sora se souvient de ce que tu lui as raconté la dernière fois.
+- **« Aller plus loin dans la discussion »** veut maintenant dire de vraies questions. « Plus difficile » ou « on va un peu plus loin » monte toujours le niveau.
+- **Ce qui ne change pas** : Sora te reprend à chaque faute ; les scènes, jeux et débats gardent leurs règles.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.51` prise au premier lancement. Les phrases retenues sont rangées dans la mémoire de Sora, à part de ta progression. La fonction `kaiwa` ne change pas.
+
 ## Nouveautés de la version 1.50.2 — Chaque thème reste dans son thème
 
 - **Le jeu est un vrai jeu** : avant, Sora croyait devoir jouer un rôle, faisait le serveur et te parlait de thé. Maintenant, 3 manches : un objet à deviner avec des indices, un lieu du Japon, puis c'est **toi qui fais deviner Sora**. Kioku tire l'objet et le lieu au sort.
