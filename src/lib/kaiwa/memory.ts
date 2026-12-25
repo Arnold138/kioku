@@ -27,6 +27,8 @@ export interface SessionLog {
   /** v1.47 : niveau choisi, et note de la conversation (estimate.ts). Rangés ici parce qu'une ancienne version garde les séances telles quelles. */
   j?: string
   ev?: { j: string; s: number[]; n: number; good: string; work: string }
+  /** v1.47.2 : objectifs revérifiés à la fin (goals.ts) : ceux qui sont réussis, et le nombre de phrases dites pour chacun */
+  gl?: { ok: number[]; n: number[] }
 }
 
 export interface KaiwaMemory {

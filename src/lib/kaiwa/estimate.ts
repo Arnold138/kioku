@@ -1,6 +1,7 @@
 // v1.47 — Kioku 会話 : le niveau oral estimé. Après une conversation, un seul appel en arrière-plan relit le texte
 // et la note sur 20. La note est rangée avec la séance (memory.sessions), et la barre se recalcule à partir de là.
 import { call } from './api'
+import { countGoals, doneGoals, numberLines } from './goals'
 import { JLPTS, asJlpt, type Jlpt } from './level'
 import { loadLocal, saveMemory, type KaiwaMemory, type SessionLog } from './memory'
 import type { Snapshot } from './session'
@@ -29,19 +30,30 @@ export interface EvalJob {
   j: Jlpt
   body: Record<string, unknown>
   tries: number
+  /** v1.47.2 : false = conversation trop courte pour une note, on ne vérifie que les objectifs */
+  noted?: boolean
+  /** v1.47.2 : de quoi compter les phrases de chaque objectif au retour */
+  goals?: { list: string[]; live: number[]; mine: string[] }
 }
+
+/** Y a-t-il quelque chose à relire ? Une phrase en japonais suffit pour vérifier les objectifs. */
+export const isJudged = (s: Snapshot) => said(s).some((l) => JP.test(l.text))
 
 export function evalJob(s: Snapshot, d: number, title: string, goals: string[]): EvalJob {
   const errors = s.errors.filter((e) => e.type !== 'naturel' && !sameAsSaid(e)).slice(0, 12).map((e) => ({ said: e.said, correct: e.correct }))
+  const { lines, mine } = numberLines(s.lines)
   return {
     d,
     j: s.jlpt,
     tries: 0,
+    noted: isCounted(s),
+    goals: { list: goals, live: s.goals, mine },
     body: {
       jlpt: s.jlpt,
       scene: title,
-      goals: goals.map((g, i) => `${s.goals.includes(i + 1) ? 'atteint' : 'pas atteint'} : ${g}`),
-      lines: s.lines.filter((l) => l.text.trim()).slice(-90).map((l) => ({ role: l.who === 'sora' ? 'model' : 'user', text: l.text.slice(0, 300) })),
+      goals,
+      judgeGoals: true,
+      lines,
       errors,
       hints: s.allHints?.length ? Math.ceil(s.allHints.length / 3) : 0,
       eased: s.eased ?? 0,
@@ -116,6 +128,7 @@ export function soraTrophies(sessions: SessionLog[], s?: Snapshot, scene?: strin
   const out: string[] = []
   if (s && isCounted(s) && !said(s).some((l) => isFrench(l.text))) out.push('soJa')
   if (s && scene === 'jeux' && s.goals.includes(2)) out.push('soGame')
+  else if (sessions.some((l) => l.scene === 'jeux' && l.gl?.ok?.includes(2))) out.push('soGame')
   if (JLPTS.some((j) => barOf(sessions, j).count >= 10)) out.push('so10')
   for (const j of JLPTS) if (barOf(sessions, j).ready) out.push(`so${j}`)
   return out
@@ -136,13 +149,19 @@ export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown>
     let out: KaiwaMemory | null = null
     for (const job of read()) {
       let ev: Evaluation | null = null
-      try { ev = toEvaluation(await ask(job.body), job.j) } catch { /* pas de réseau, limite atteinte… */ }
+      let gl: SessionLog['gl']
+      try {
+        const raw = await ask(job.body)
+        ev = toEvaluation(raw, job.j)
+        const n = job.goals && countGoals(raw, job.goals.list, job.goals.mine)
+        if (n) gl = { ok: doneGoals(job.goals!.list, job.goals!.live, n), n }
+      } catch { /* pas de réseau, limite atteinte… */ }
       const rest = read().filter((q) => q.d !== job.d)
       if (!ev) { write(job.tries >= 2 ? rest : [...rest, { ...job, tries: job.tries + 1 }]); continue }
       write(rest)
       const m = loadLocal()
       if (!m.sessions.some((l) => l.d === job.d)) continue
-      out = { ...m, sessions: m.sessions.map((l) => (l.d === job.d ? { ...l, ev: ev! } : l)) }
+      out = { ...m, sessions: m.sessions.map((l) => (l.d === job.d ? { ...l, ...(job.noted === false ? {} : { ev: ev! }), ...(gl ? { gl, goals: gl.ok.length } : {}) } : l)) }
       await saveMemory(out)
     }
     return out

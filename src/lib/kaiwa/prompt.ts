@@ -1,6 +1,6 @@
 // v1.36 — Kioku 会話 : le prompt de Sora (validé par Arnold le 20/12/2026), rempli avec ses données à chaque séance.
 import type { Scene } from './scenes'
-import { goalsFor, twistFor, type Rep } from './scenes'
+import { goalsFor, needFor, twistFor, type Rep } from './scenes'
 import type { ErrStat } from './memory'
 import { LEVEL_OF, type Jlpt, type Level, type Speed } from './level'
 import { MAX_LEN } from './vocab'
@@ -70,20 +70,23 @@ const errLine = (e: ErrStat[]) =>
 function sceneBlock(c: PromptCtx): string {
   const s = c.scene
   const jl = c.jlpt ?? 'N5'
-  const goals = goalsFor(s, c.rep, jl).map((g, i) => `${i + 1}. ${g}`).join(' / ')
+  const list = goalsFor(s, c.rep, jl)
+  const goals = list.map((g, i) => `${i + 1}. ${g}${needFor(g) > 1 ? ` (${needFor(g)} phrases différentes au moins)` : ''}`).join(' / ')
+  // v1.47.2 : raconter, c'est plusieurs phrases ; Sora le fait continuer au lieu de changer de sujet
+  const more = list.some((g) => needFor(g) > 1) ? '\nQuand un objectif demande plusieurs phrases, une seule ne suffit pas : reste sur le même sujet et fais-le continuer avec une petite question (「それから？」「だれと？」「どうでしたか？」), une à la fois. Phrase simple ou petite faute : ça compte.' : ''
   if (s.kind === 'voyage') {
     const twist = twistFor(s, c.rep)
     const played = c.played ?? c.rep - 1
     return `### 6. La scène
 
 **Scène : ${s.title}.** ${s.setup}
-**Objectifs d'Arnold (ne les annonce pas, amène-le à les atteindre) : ${goals}**
+**Objectifs d'Arnold (ne les annonce pas, amène-le à les atteindre) : ${goals}**${more}
 **${played < 3 ? `Répétition : ${played + 1} sur 3.` : `Il a déjà joué cette scène ${played} fois.`}**${twist ? `\n**Imprévu à placer au milieu de la scène : ${twist}.**` : ''}
 
 Une scène dure environ 10 minutes, soit 20 à 30 répliques d'Arnold. Ne la termine jamais avant 20 répliques, même si les objectifs sont atteints : il y a toujours plus à dire. Elle avance en 5 temps :
 
 1. **Arrivée** (2-3 répliques) : tu poses le décor en jouant ton rôle.
-2. **Le cœur** (8-10 répliques) : les objectifs (une phrase simple de son niveau suffit pour en réussir un). Pose des questions qui l'obligent à les atteindre. Objectif atteint → objective_done(numéro).
+2. **Le cœur** (8-10 répliques) : les objectifs (une phrase simple de son niveau suffit, sauf si un nombre de phrases est indiqué). Pose des questions qui l'obligent à les atteindre. Objectif atteint → objective_done(numéro).
 3. **L'imprévu** (4-6 répliques) : la complication ci-dessus, réaliste. Pas de solution toute faite : il doit négocier, demander, proposer.
 4. **Aller plus loin** (6-10 répliques) : tu sors du script, comme un vrai Japonais curieux. D'où il vient, pourquoi le Japon, ce qu'il a aimé, une recommandation de ta part, un avis à donner. Toujours avec des phrases de son niveau.
 5. **Clôture** (2-3 répliques) : fin naturelle de la scène, puis end_scene(résumé).
@@ -100,7 +103,7 @@ ${played >= 3 ? 'Il connaît bien le décor : installe-le en une phrase. Les obj
   return `### 6. La séance : ${s.title}
 
 ${how[s.kind] ?? s.setup}
-**Objectifs d'Arnold (ne les annonce pas) : ${goals}.** Objectif atteint → objective_done(numéro).
+**Objectifs d'Arnold (ne les annonce pas) : ${goals}.** Objectif atteint → objective_done(numéro).${more}
 
 La séance dure environ 10 minutes, soit 20 à 30 répliques d'Arnold : arrivée, cœur, aller plus loin, clôture (end_scene). Ne la termine jamais avant 20 répliques.`
 }

@@ -140,6 +140,25 @@ export function goalsFor(s: Scene, rep: Rep, jlpt?: Jlpt): string[] {
   return s.goals[(rep - 1) % s.goals.length]
 }
 
+/**
+ * v1.47.2 : combien de phrases différentes il faut pour réussir un objectif. Demander ou dire une chose : 1 suffit.
+ * Raconter : 3 au moins (« j'ai mangé une pomme » compte, mais ne suffit pas). Quand l'objectif donne un nombre, c'est lui.
+ */
+const NEED: Record<string, number> = {
+  'Raconter sa journée': 3,
+  'Donner son avis sur quelque chose': 3,
+  'Parler de ses projets': 3,
+  'Dire ce qu\'il a fait aujourd\'hui': 3,
+  'Dire ce qu\'il aime': 3,
+  'Dire ce qu\'il veut faire (〜たい)': 3,
+  'Raconter ce qu\'il a fait aujourd\'hui': 3,
+  'Expliquer un plat de son pays': 3,
+  'Employer juste son point faible 3 fois': 3,
+  'Poser 3 questions simples': 3,
+  'Poser 5 questions justes': 5,
+}
+export const needFor = (goal: string): number => NEED[goal] ?? 1
+
 export function twistFor(s: Scene, rep: Rep): string | null {
   return s.twists.length ? s.twists[(rep - 1) % s.twists.length] : null
 }

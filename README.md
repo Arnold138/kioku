@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.47.2 — Sora ne rate plus tes objectifs
+
+- **Les objectifs sont revérifiés à la fin** : Sora oubliait souvent de les cocher pendant l'appel. Maintenant, toute la conversation est relue et **Kioku compte tes phrases**.
+- **Une phrase simple compte** : « aujourd'hui, j'ai mangé une pomme », c'est raconter sa journée. Même avec une petite faute.
+- **Il faut 3 phrases différentes** pour raconter (ta journée, tes goûts, tes projets, un avis). La même phrase redite ne compte qu'une fois.
+- **Pour demander ou dire une seule chose** (l'addition, l'heure du dîner…), **une phrase suffit**, comme avant.
+- **Il en manque ?** Le bilan te le dit : « 2/3 phrases ». Et Sora te relance (それから？) au lieu de changer de sujet.
+- **À savoir** : le résultat arrive quelques secondes après la fin. Sans réseau, il est calculé la prochaine fois.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.47.2` prise au premier lancement. La relecture est celle qui donne déjà la note, sans appel en plus (sauf pour une conversation trop courte pour être notée).
+
 ## Nouveautés de la version 1.47.1 — Sora t'arrête moins
 
 - **Une grosse faute** (le sens change, ou on ne comprend plus) : Sora fait **une seule pause** en français, jamais deux pour la même phrase.

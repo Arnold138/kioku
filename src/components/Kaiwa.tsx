@@ -9,9 +9,9 @@ import { GlossSheet } from './TapSentence'
 import { buildVocab } from '../lib/kaiwa/vocab'
 import { buildPrompt } from '../lib/kaiwa/prompt'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
-import { barOf, evalJob, evOf, flushEvals, isCounted, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
+import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
-import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
+import { VOYAGE, POUR_TOI, PLAISIR, goalsFor, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
 import { KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
 import { flushLogs, keepLog, newLogId, type LogCtx } from '../lib/kaiwa/log'
@@ -215,9 +215,11 @@ export function Kaiwa() {
       void saveMemory(m)
       // v1.47 : la note se calcule en arrière-plan, le bilan s'affiche tout de suite
       const counted = isCounted(sn)
-      setEnded({ d: now, counted, pending: counted })
+      // v1.47.2 : les objectifs sont revérifiés dans la même relecture, même si la conversation est trop courte pour une note
+      const judged = isJudged(sn)
+      setEnded({ d: now, counted, pending: judged })
       awardSora(soraTrophies(m.sessions, sn, scene.id))
-      if (counted) { queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(playing), sn.jlpt))); void estimate() }
+      if (judged) { queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(playing), sn.jlpt))); void estimate() }
       setPhase('bilan')
       if (car) void speakFr('C\'est enregistré. À bientôt !')
       getStatus().then(setStatus).catch(() => {})
@@ -337,7 +339,7 @@ export function Setup(p: {
 
         <div className="kw-mission">
           <span className="kw-eyebrow">Mission{p.scene.kind === 'voyage' ? ` · ${repLabel(p.reps[p.scene.id] ?? 0)}` : ''}</span>
-          {goalsFor(p.scene, p.rep, jlpt).map((g, i) => <span key={i} className="kw-goal"><i>{i + 1}</i>{g}</span>)}
+          {goalsFor(p.scene, p.rep, jlpt).map((g, i) => <span key={i} className="kw-goal"><i>{i + 1}</i>{g}{needFor(g) > 1 && !/\d/.test(g) ? ` · ${needFor(g)} phrases` : ''}</span>)}
         </div>
 
         <div className="kw-opts">
@@ -721,7 +723,11 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
   const goals = goalsFor(scene, repOf(played), snap.jlpt)
   const naturals = snap.errors.filter((e) => e.type === 'naturel' && e.natural)
   const turns = snap.lines.filter((l) => l.who === 'me').length
-  const ok = snap.goals.length
+  // v1.47.2 : le résultat vérifié dès qu'il arrive ; sans réseau, ce que Sora a coché en direct
+  const checked = ended ? sessions?.find((l) => l.d === ended.d)?.gl : undefined
+  const waiting = !checked && !!ended?.pending
+  const done = checked?.ok ?? (waiting ? snap.goals.filter((n) => needFor(goals[n - 1]) === 1) : snap.goals)
+  const ok = done.length
   const title = ok === 3 ? 'Mission réussie' : ok > 0 ? 'Bien joué' : 'Séance terminée'
   const nextRep = scene.kind === 'voyage'
   const swipe = useSwipeDown(close)
@@ -745,8 +751,9 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
         {ended && sessions && <LevelCard snap={snap} sessions={sessions} ended={ended} jlpt={jlpt ?? snap.jlpt} setJlpt={setJlpt ?? (() => {})} />}
         <div className="kw-mission">
           {goals.map((g, i) => {
-            const done = snap.goals.includes(i + 1)
-            return <span key={i} className={'kw-goal' + (done ? ' done' : ' miss')}><i>{done ? '✓' : '–'}</i>{g}</span>
+            const won = done.includes(i + 1)
+            const need = needFor(g)
+            return <span key={i} className={'kw-goal' + (won ? ' done' : ' miss')}><i>{won ? '✓' : waiting ? '…' : '–'}</i>{g}{!won && need > 1 && checked ? ` · ${Math.min(checked.n[i] ?? 0, need)}/${need} phrases` : ''}</span>
           })}
         </div>
         {cards.length > 0 && (
