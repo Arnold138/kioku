@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.47.1 — Sora t'arrête moins
+
+- **Une grosse faute** (le sens change, ou on ne comprend plus) : Sora fait **une seule pause** en français, jamais deux pour la même phrase.
+- **Une petite faute** (particule, politesse…) : elle **redit la bonne forme** dans sa réponse et la conversation continue. La faute reste dans le bilan.
+- **La même petite faute revient ?** Là, elle s'arrête pour t'expliquer.
+- **Moins de fausses corrections** : 僕 ou 私, に ou へ pour une direction, un mot répété en hésitant ne sont plus des fautes.
+- **Un bilan sans doublons** : la même faute n'est plus notée deux fois de suite.
+- **En voiture**, Sora ne te souffle plus la même aide en boucle : une fois, puis elle attend que tu parles.
+- **À savoir** : une petite faute peut t'échapper sur le moment. Tu la retrouves dans le bilan.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.47.1` prise au premier lancement. Aucun appel en plus pendant la conversation.
+
 ## Nouveautés de la version 1.47 — Sora à ton niveau : N5, N4 ou N3
 
 - **Tu choisis N5, N4 ou N3**, et ça vaut pour **toutes les séances** : restaurant, voyage, jeux, débat, histoire, voiture. Tu commences en **N5**.

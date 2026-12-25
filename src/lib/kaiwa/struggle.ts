@@ -62,6 +62,8 @@ export interface CheckResult {
   correct_kana?: string
   fr?: string
   explain?: string
+  /** v1.47.1 : faute qui change le sens ou empêche de comprendre (absent si le serveur est plus ancien) */
+  grave?: boolean
   /** v1.45.6 : points faibles employés correctement dans cette phrase */
   used?: string[]
 }
@@ -69,6 +71,26 @@ export interface CheckResult {
 /** Une vraie erreur à expliquer tout de suite : phrase en japonais, jugée incorrecte, avec une correction. */
 export const needsPause = (c: CheckResult | null | undefined): c is CheckResult =>
   !!c && c.lang === 'ja' && c.verdict === 'big' && !!c.correct && !sameAsSaid(c)
+
+/** v1.47.1 : faute grave = elle change le sens ou on ne comprend plus. Sans avis du serveur : tout sauf une particule. */
+export const isGrave = (c: CheckResult) => c.grave ?? c.type !== 'particule'
+
+/**
+ * v1.47.1 : quand couper la conversation ? Une faute grave : tout de suite. Une petite faute : Sora redit la bonne
+ * forme sans s'arrêter ; si la même revient dans la séance, là elle fait la pause.
+ */
+export class PauseRule {
+  private seen = new Set<string>()
+
+  judge(c: CheckResult | null | undefined): 'pause' | 'soft' | null {
+    if (!needsPause(c)) return null
+    const k = bare(c.point).replace(/particule/gi, '') || bare(c.correct)
+    const again = this.seen.has(k)
+    if (again) this.seen.delete(k)
+    else this.seen.add(k)
+    return again || isGrave(c) ? 'pause' : 'soft'
+  }
+}
 
 /** v1.44.1 : « on va un peu plus loin » → il veut que ça monte d'un cran. */
 export const asksHarder = (t: string) =>
@@ -81,7 +103,7 @@ export const asksEasier = (t: string) =>
 /** v1.47 : il parle de la vitesse (« moins vite », « ゆっくり ») → la voix de Sora ralentit d'un cran. */
 export const asksSlower = (t: string) => /(moins vite|plus lentement|trop vite|ralenti|ゆっくり)/i.test(t)
 
-const bare = (t = '') => t.replace(/[\s、。！？!?「」『』…・,.]/g, '')
+export const bare = (t = '') => t.replace(/[\s、。！？!?「」『』…・,.]/g, '')
 /** v1.47 : le correcteur propose exactement ce qu'il a dit → ce n'est pas une faute (vu le 24/12 avec 「車がありますか」). */
 export const sameAsSaid = (c: { heard?: string; said?: string; correct?: string }) =>
   !!bare(c.correct) && (bare(c.correct) === bare(c.heard) || bare(c.correct) === bare(c.said))

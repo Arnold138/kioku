@@ -49,6 +49,7 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
     out.push(`attente de Sora : médiane ${sec(w[Math.floor(w.length / 2)])} s, max ${sec(w[w.length - 1])} s (${w.length} mesures)`)
   }
   if (s.said) out.push(`niveau ${s.jlpt} · vitesse ${s.speed} · répliques trop longues : ${s.said.long} sur ${s.said.n}${s.eased ? ` · « Plus simple » : ${s.eased}` : ''}`)
+  if (s.pauses || s.softs) out.push(`pauses demandées par l'app : ${s.pauses ?? 0} · petites fautes reprises sans pause : ${s.softs ?? 0}`)
   for (const l of s.lines) if (l.text.trim()) out.push(`${l.who === 'sora' ? (l.lang === 'fr' ? 'S(fr)' : 'S') : 'A'}: ${one(l.text)}`)
   for (const e of s.errors) out.push(`! ${one(`${e.type} ${e.point}`)} : ${one(e.said)} → ${one(e.correct)}${e.explain ? ` (${one(e.explain)})` : ''}`)
   const hints = [...new Set((s.allHints ?? []).map((h) => one(h.full)))]
