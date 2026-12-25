@@ -4,7 +4,7 @@ import storeSrc from '../lib/store.ts?raw'
 import server from '../../supabase/functions/kaiwa/index.ts?raw'
 import { APP_VERSION } from '../lib/store'
 import { buildPrompt, type PromptCtx } from '../lib/kaiwa/prompt'
-import { PauseRule, type CheckResult } from '../lib/kaiwa/struggle'
+import { needsPause, type CheckResult } from '../lib/kaiwa/struggle'
 import { VOYAGE } from '../lib/kaiwa/scenes'
 
 const h = vi.hoisted(() => ({
@@ -70,29 +70,24 @@ async function talk(heard: string, check: Partial<CheckResult> | null, reply: st
   content({ turnComplete: true })
   await go(50)
 }
-const de = { verdict: 'big', grave: false, type: 'particule', point: 'で', said: '山は', correct: '山で仕事をしました。' } as const
-const sens = { verdict: 'big', grave: true, type: 'vocabulaire', point: '借りる', said: 'かします', correct: '本を借ります。' } as const
+const de = { verdict: 'big', type: 'particule', point: 'で', explain: 'Il faut で pour le lieu.', said: '山は', correct: '山で仕事をしました。' } as const
+const sens = { verdict: 'big', type: 'vocabulaire', point: '借りる', said: 'かします', correct: '本を借ります。' } as const
 
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('WebSocket', FakeWs); h.wait = 0 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('v1.47.1 — quand Sora s’arrête', () => {
-  it('petite faute : pas de pause, la bonne forme est donnée à Sora, la faute va au bilan', async () => {
+  // v1.50.1 : Arnold veut être repris à chaque erreur, même petite (remplace « petite faute : pas de pause »)
+  it('petite faute : Sora s’arrête dès la première fois, avec la bonne phrase et l’explication', async () => {
     const s = await open()
-    await talk('山は仕事しました', de, 'あ、山で！大変でしたね。')
-    expect(sent('MODE EXPLICATION')).toBe(0)
-    expect(sent('Petite faute')).toBe(1)
-    expect(ws().sent.find((x) => x.includes('Petite faute'))).toContain('"turnComplete":false')
-    expect(snap.explaining).toBeFalsy()
-    expect(snap.errors).toHaveLength(1)
-    expect(snap.softs).toBe(1)
-    await s.stop()
-  })
-  it('la même petite faute revient : une pause', async () => {
-    const s = await open()
-    await talk('山は仕事しました', de, '山で！')
-    await talk('海は泳ぎました', { ...de, correct: '海で泳ぎました。' }, 'いいですね。')
+    await talk('山は仕事しました', de, 'いいですね。')
     expect(sent('MODE EXPLICATION')).toBe(1)
+    const note = ws().sent.find((x) => x.includes('MODE EXPLICATION'))!
+    expect(note).toContain('山で仕事をしました。')
+    expect(note).toContain('Il faut で pour le lieu.')
+    expect(note).toContain('si tu veux dire ça, il faut dire')
+    expect(snap.explaining).toBe(true)
+    expect(snap.errors).toHaveLength(1)
     expect(snap.pauses).toBe(1)
     await s.stop()
   })
@@ -109,7 +104,7 @@ describe('v1.47.1 — quand Sora s’arrête', () => {
     expect(snap.pauses).toBe(1)
     await s.stop()
   })
-  it('verdict arrivé après la réponse de Sora : la note part quand même, sans la faire parler', async () => {
+  it('verdict arrivé après la réponse de Sora : elle le reprend quand même', async () => {
     const s = await open()
     h.wait = 4000
     h.check = { lang: 'ja', heard: '山は仕事しました', ...de }
@@ -117,9 +112,16 @@ describe('v1.47.1 — quand Sora s’arrête', () => {
     for (let i = 0; i < 12; i++) { h.mic!(new ArrayBuffer(3200), 0); await go(100) }
     content({ ...audio, outputTranscription: { text: 'はい。' } })
     content({ turnComplete: true })
-    expect(sent('Petite faute')).toBe(0)
+    expect(sent('MODE EXPLICATION')).toBe(0)
     await go(4000)
-    expect(sent('Petite faute')).toBe(1)
+    expect(sent('MODE EXPLICATION')).toBe(1)
+    await s.stop()
+  })
+  it('phrase juste, ou juste mais raide : aucune pause', async () => {
+    const s = await open()
+    await talk('山で仕事をしました', { verdict: 'ok' }, 'いいですね。')
+    await talk('はい、行きます', { verdict: 'small', type: 'naturel', correct: 'ええ、行きますよ。' }, 'そうですか。')
+    expect(sent('MODE EXPLICATION')).toBe(0)
     await s.stop()
   })
   it('correcteur muet : deux tours ratés notés par Sora déclenchent encore la pause', async () => {
@@ -148,24 +150,18 @@ describe('v1.47.1 — quand Sora s’arrête', () => {
 })
 
 describe('v1.47.1 — règles et textes', () => {
-  it('serveur plus ancien (sans « grave ») : une particule ne coupe pas, un mauvais mot si', () => {
-    const r = new PauseRule()
-    expect(r.judge({ ...de, lang: 'ja', grave: undefined })).toBe('soft')
-    expect(r.judge({ ...sens, lang: 'ja', grave: undefined })).toBe('pause')
-    expect(r.judge({ lang: 'ja', verdict: 'small', correct: 'x' })).toBeNull()
-    expect(r.judge(null)).toBeNull()
+  it('une vraie faute déclenche la pause, quel que soit son type ; pas une phrase raide', () => {
+    expect(needsPause({ ...de, lang: 'ja' })).toBe(true)
+    expect(needsPause({ ...sens, lang: 'ja' })).toBe(true)
+    expect(needsPause({ lang: 'ja', verdict: 'small', correct: 'x' })).toBe(false)
+    expect(needsPause(null)).toBe(false)
+    expect(server).toContain('même petite et facile à comprendre')
   })
-  it('après la pause, il faut deux nouvelles fautes pareilles pour s’arrêter encore', () => {
-    const r = new PauseRule()
-    const c = { ...de, lang: 'ja' as const }
-    expect([1, 2, 3, 4].map(() => r.judge(c))).toEqual(['soft', 'pause', 'soft', 'pause'])
-  })
-  it('consignes : en Direct, c’est l’app qui décide des pauses', () => {
+  it('consignes : en Direct, c’est l’app qui lance les pauses, à chaque faute (v1.50.1)', () => {
     const ctx = (mode: 'fluide' | 'strict'): PromptCtx => ({ scene: VOYAGE[0], rep: 1, level: 2, nbWords: 790, known: ['水'], targets: [], errors: [], facts: [], mode, now: Date.UTC(2026, 11, 25) })
-    expect(buildPrompt(ctx('fluide'))).toContain("C'est elle qui décide des pauses")
-    expect(buildPrompt(ctx('strict'))).not.toContain("C'est elle qui décide des pauses")
-    expect(buildPrompt(ctx('fluide'))).not.toContain('Toute phrase fausse, elle, déclenche la pause')
-    expect(server).toContain('grave: { type: \'BOOLEAN\'')
+    expect(buildPrompt(ctx('fluide'))).toContain("C'est elle qui lance la pause")
+    expect(buildPrompt(ctx('strict'))).not.toContain("C'est elle qui lance la pause")
+    expect(buildPrompt(ctx('fluide'))).toContain('Toute phrase fausse, elle, déclenche la pause')
   })
   it('version et copie de sécurité', () => {
     expect(APP_VERSION).toBe(pkg.version)

@@ -75,7 +75,7 @@ async function talk(heard: string, check: Partial<CheckResult> | null, reply: st
   await go(50)
 }
 const ok = (goals: Array<{ n: number; k?: number }> = []) => ({ verdict: 'ok' as const, goals })
-const faute = { verdict: 'big', grave: false, type: 'vocabulaire', point: 'ひとつも', said: '一つも', correct: '窓の席は空いていますか？', explain: 'x' } as const
+const faute = { verdict: 'big', type: 'vocabulaire', point: 'ひとつも', said: '一つも', correct: '窓の席は空いていますか？', explain: 'x' } as const
 const gare = goalsFor(sceneById('gare-shinkansen')!, 1, 'N5')
 
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('WebSocket', FakeWs); h.wait = 0 })
@@ -86,6 +86,7 @@ describe('v1.48.1 — la faute affichée', () => {
     const s = await open()
     await talk('これは一つも窓の席はいいですか？', faute, '窓の席ですね。')
     expect(snap.card?.point).toBe('ひとつも')
+    s.done() // v1.50.1 : toute vraie faute ouvre la pause ; « c'est bon » la ferme
     await talk('次の電車を待ちたいです。', ok(), 'わかりました。')
     expect(snap.card).toBeUndefined()
     expect(snap.errors).toHaveLength(1)
@@ -93,7 +94,7 @@ describe('v1.48.1 — la faute affichée', () => {
   })
   it('pendant la pause elle reste pour qu’il redise la phrase, puis elle part', async () => {
     const s = await open()
-    await talk('これは一つも窓の席はいいですか？', { ...faute, grave: true }, '窓の席ですね。')
+    await talk('これは一つも窓の席はいいですか？', faute, '窓の席ですね。')
     expect(snap.explaining).toBe(true)
     content({ inputTranscription: { text: '窓の席は空いていますか？' } })
     expect(snap.card).toBeDefined()
