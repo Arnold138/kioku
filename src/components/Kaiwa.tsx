@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { useStore, APP_VERSION } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
-import { keepAwake, setMicAudioSession, speakFr, unlockSpeech } from '../lib/tts'
+import { keepAwake, setMicAudioSession, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
 import { CarLive } from './KaiwaCar'
 import { getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
 import { GlossSheet } from './TapSentence'
@@ -12,6 +12,7 @@ import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, nextJlpt, RATE_OF, SPEEDS, speedNa
 import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
+import { GROUPS, placeOf, PLACES, withPlace } from '../lib/kaiwa/places'
 import { hintKana, KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
 import { flushLogs, keepLog, newLogId, type LogCtx } from '../lib/kaiwa/log'
@@ -159,7 +160,7 @@ export function Kaiwa() {
     const level = LEVEL_OF[jlpt]
     const voiceHelp = inCar || prefs.fr === 'voice'
     const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now: Date.now(), voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: vocab.runs, weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', chat: sc.kind === 'libre', level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', chat: sc.kind === 'libre', level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
     setUsedMode(m)
@@ -285,6 +286,9 @@ export function Kaiwa() {
 }
 
 // ═════════ 1 · Choisir la séance ═════════
+/** Dans l'ordre de places.ts : du plus courant au plus rare. */
+const scenesOf = (g: string): Scene[] => Object.keys(PLACES).filter((id) => PLACES[id].group === g).flatMap((id) => sceneById(id) ?? [])
+
 /** v1.48 : tout Sora au même endroit. Discuter d'abord, puis les thèmes, puis les autres possibilités. */
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
@@ -293,6 +297,10 @@ export function Setup(p: {
 }) {
   const [sheet, setSheet] = useState<'mission' | 'options' | null>(p.reopen ? 'mission' : null)
   const [more, setMore] = useState(false)
+  // v1.50 : les thèmes rangés par moment du voyage ; un seul groupe ouvert à la fois
+  const [group, setGroup] = useState<string | null>(null)
+  const place = p.scene.kind === 'voyage' ? placeOf(p.scene.id) : undefined
+  const closeMission = () => { stopSpeaking(); setSheet(null) }
   const blocked = p.statusErr || (p.status && !p.status.ready)
   const canGo = !!p.status?.ready && p.left >= 60
   const noLive = !!p.status?.ready && !p.status.models.live
@@ -302,7 +310,7 @@ export function Setup(p: {
   const empty = !!p.status && p.left < 60
   // v1.49.1 : la discussion libre se lance sans attendre la réponse du serveur (le bouton restait gris sur un réseau lent)
   const canTalk = canGo || (!p.status && !p.statusErr)
-  const go = (inCar = false) => { setSheet(null); p.go(inCar) }
+  const go = (inCar = false) => { closeMission(); p.go(inCar) }
   const row = (s: Scene, sub: ReactNode) => (
     <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
       <span><b>{s.title}</b><small>{sub}</small></span>
@@ -331,21 +339,53 @@ export function Setup(p: {
         {p.status && !empty && p.left < 1800 && <p className="kw-fine tnum">Il reste {mins(p.left)} min ce mois-ci.</p>}
 
         <p className="sp-sec">Thèmes de voyage</p>
-        {VOYAGE.map((s) => row(s, s.sub))}
+        {GROUPS.map((g) => {
+          const list = scenesOf(g.id)
+          const on = group === g.id
+          return (
+            <div key={g.id} className={'sp-group' + (on ? ' on' : '')}>
+              <button className="sp-row" onClick={() => setGroup(on ? null : g.id)} aria-expanded={on}>
+                <span><b>{g.title}</b><small>{list.map((s) => placeOf(s.id)!.short).join(', ')}</small></span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6" /></svg>
+              </button>
+              {on && <div className="sp-in">{list.map((s) => row(s, s.sub))}</div>}
+            </div>
+          )
+        })}
         <p className="sp-sec">Autres possibilités</p>
         {[...POUR_TOI, ...PLAISIR].filter((s) => s.kind !== 'libre').map((s) => row(s, s.kind === 'particules' && p.errs.length ? <span className="jp">{p.errs.join(' · ')}</span> : s.sub))}
         <p className="kw-fine" style={{ marginTop: 18 }}>Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
       </div>
 
-      <Sheet open={sheet === 'mission'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'mission'} onClose={closeMission} footer={
+        <div className="sp-foot">
+          <button className="sp-cta" onClick={() => go()} disabled={!canGo}>{empty ? 'Plus de minutes ce mois-ci' : 'Commencer'}</button>
+          <button className="sp-alt" onClick={() => go(true)} disabled={!canGo || noLive}>En voiture</button>
+        </div>
+      }>
         <div className="sp-sheet">
           <h2>{p.scene.title}</h2>
           <small>{p.scene.sub}{p.scene.kind === 'voyage' ? ` · ${repLabel(p.reps[p.scene.id] ?? 0)}` : ''}</small>
+          {place && <p className="sp-here">{place.here}</p>}
+          <h3>{place ? 'Ta mission' : 'Tes objectifs'}</h3>
           <ol>
             {goalsFor(p.scene, p.rep, jlpt).map((g, i) => <li key={i}><i>{i + 1}</i><span>{goalForYou(g)}{needFor(g) > 1 && !/\d/.test(g) ? ` · ${needFor(g)} phrases` : ''}</span></li>)}
           </ol>
-          <button className="sp-cta" onClick={() => go()} disabled={!canGo}>{empty ? 'Plus de minutes ce mois-ci' : 'Commencer'}</button>
-          <button className="sp-alt" onClick={() => go(true)} disabled={!canGo || noLive}>En voiture</button>
+          {place && (
+            <>
+              <h3>Ce que tu vas entendre</h3>
+              <div className="sp-hear">
+                {place.hear.map(([jp, kana, fr]) => (
+                  <button key={jp} onClick={() => void speak(jp, 0.8)} aria-label={`Écouter : ${jp}`}>
+                    <span><b className="jp">{jp}</b><small>{p.prefs.display === 'romaji' ? toRomaji(kana) : <span className="jp">{kana}</span>}</small><small>{fr}</small></span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" /></svg>
+                  </button>
+                ))}
+              </div>
+              <h3>Bon à savoir</h3>
+              <p className="sp-tip">{place.tip}</p>
+            </>
+          )}
         </div>
       </Sheet>
 

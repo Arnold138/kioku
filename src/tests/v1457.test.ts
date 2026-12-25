@@ -20,8 +20,8 @@ describe('v1.45.7 — version et sauvegarde', () => {
 })
 
 describe('v1.45.7 — missions', () => {
-  it('8 scènes de voyage, 6 missions de 3 objectifs et 6 imprévus, tous différents', () => {
-    expect(VOYAGE).toHaveLength(8)
+  it('24 scènes de voyage (8 + 16 en v1.50), 6 missions de 3 objectifs et 6 imprévus, tous différents', () => {
+    expect(VOYAGE).toHaveLength(24)
     for (const s of VOYAGE) {
       const goals = ALL.flatMap((r) => goalsFor(s, r))
       expect(new Set(goals).size, s.id).toBe(18)

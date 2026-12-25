@@ -2,6 +2,7 @@
 import type { Scene } from './scenes'
 import { goalsFor, needFor, twistFor, type Rep } from './scenes'
 import type { ErrStat } from './memory'
+import { placeBlock, placeOf } from './places'
 import { LEVEL_OF, type Jlpt, type Level, type Speed } from './level'
 import { MAX_LEN } from './vocab'
 
@@ -82,8 +83,10 @@ function sceneBlock(c: PromptCtx): string {
 **Scène : ${s.title}.** ${s.setup}
 **Objectifs d'Arnold (ne les annonce pas, amène-le à les atteindre) : ${goals}**${more}
 **${played < 3 ? `Répétition : ${played + 1} sur 3.` : `Il a déjà joué cette scène ${played} fois.`}**${twist ? `\n**Imprévu à placer au milieu de la scène : ${twist}.**` : ''}
-
-**Tu restes dans cette scène du début à la fin.** Tout ce que tu dis sert un objectif, l'imprévu, ou la politesse de ton rôle. Pas de météo, pas de questions sur sa vie ou ses goûts sans rapport avec le lieu (cette règle passe avant le §1 bis). S'il part sur autre chose, réponds en une phrase, puis ramène-le à la scène.
+${placeBlock(s.id, c.rep)}
+**Tu restes dans cette scène du début à la fin.** ${placeOf(s.id)?.chat
+    ? 'C\'est une rencontre : tu peux parler de lui, de son voyage et de ses goûts, et un peu de toi, mais toujours ici, dans ce lieu, et en allant vers ses objectifs.'
+    : 'Tout ce que tu dis sert un objectif, l\'imprévu, ou la politesse de ton rôle. Pas de météo, pas de questions sur sa vie ou ses goûts sans rapport avec le lieu (cette règle passe avant le §1 bis).'} S'il part sur autre chose, réponds en une phrase, puis ramène-le à la scène.
 **La scène avance toujours.** Ce qu'il a déjà dit est acquis : ne le redemande jamais. S'il choisit autre chose que prévu (une autre ville, un autre plat), tu acceptes et tu gardes son choix jusqu'à la fin.
 
 Elle avance en 4 temps :

@@ -1700,6 +1700,24 @@ a { color: var(--accent); }
 .sp-sheet li { display: flex; align-items: center; gap: 12px; line-height: 1.35; }
 .sp-sheet li i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1.5px #7f8fa0; }
 .sp-alt { width: 100%; height: 48px; margin-top: 6px; font-family: inherit; font-size: 16px; font-weight: 600; color: #fff; }
+/* v1.50 : thèmes rangés par moment du voyage, et la fiche d'un lieu */
+.sp-group > .sp-row > svg { flex: none; color: var(--muted); transition: transform 0.2s; }
+.sp-group.on > .sp-row > svg { transform: rotate(180deg); }
+.sp-group > .sp-row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-group { flex: none; }
+.sp-in { margin: 0 0 14px; padding-left: 16px; }
+.sp-sheet h3 { margin: 22px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+.sp-sheet h3 + ol { margin: 12px 0 0; }
+.sp-here { margin: 14px 0 0; font-size: 16.5px; line-height: 1.5; color: #e6edf3; }
+.sp-tip { margin: 8px 0 6px; font-size: 15px; line-height: 1.5; color: #d3dde6; }
+.sp-hear button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 11px 0; text-align: left; color: #fff; font-family: inherit; border-bottom: 1px solid #ffffff14; }
+.sp-hear button:active { background: #ffffff0a; }
+.sp-hear button > span { flex: 1; min-width: 0; }
+.sp-hear b { display: block; font-size: 17px; line-height: 1.4; font-weight: 600; }
+.sp-hear small { display: block; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.sp-hear svg { flex: none; color: var(--muted); }
+.sheet:has(.sp-sheet) .sheet-foot { background: #10263a; border-top-color: #ffffff14; }
+.sp-foot { color: #fff; }
 .sp-alt:disabled { opacity: 0.4; }
 .sp-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 62px; border-bottom: 1px solid #ffffff14; }
 .sp-opt small { display: block; font-size: 13px; color: var(--muted); }

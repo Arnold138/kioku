@@ -11,6 +11,22 @@ const THEMES: Record<string, string[]> = {
   pharmacie: ['Santé', 'Problèmes'],
   'objet-perdu': ['Problèmes', 'Gare'],
   'osaka-takoyaki': ['Commander', 'Visites'],
+  aeroport: ['Aéroport', 'Transports'],
+  taxi: ['Transports', 'Demander'],
+  valise: ['Hôtel', 'Voyage'],
+  ramen: ['Commander', 'Nourriture'],
+  izakaya: ['Commander', 'Nourriture'],
+  sushi: ['Commander', 'Nourriture'],
+  cafe: ['Commander', 'Comparer'],
+  hotel: ['Hôtel', 'Problèmes'],
+  sento: ['Onsen', 'Demander'],
+  temple: ['Visites', 'Demander'],
+  kimono: ['Achats', 'Visites'],
+  the: ['Visites', 'Salutations'],
+  vetements: ['Achats', 'Comparer'],
+  akihabara: ['Achats', 'Courses'],
+  bar: ['Rencontre', 'Présentation'],
+  sport: ['Rencontre', 'Demander'],
 }
 const EVERYDAY = ['Quotidien', 'Rencontre', 'Voyage']
 
