@@ -6,10 +6,10 @@ import { checkReply, jpLength, MAX_LEN } from './vocab'
 import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
 import { askedAgain, asksRepeat, GoalTracker } from './mission'
 import { needFor } from './scenes'
-import { startNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, softNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
+import { startNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
 import { backNote, carCommand, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
-import { bare, PauseRule, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
+import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
 
 
 /** v1.45.2 : la limite gratuite de Google (quota, 429) */
@@ -123,9 +123,8 @@ export interface Snapshot {
   eased?: number
   /** v1.46.1 (voiture) : chaque coupure et sa cause, pour le journal */
   cuts?: string[]
-  /** v1.47.1 : pauses demandées par l'app et petites fautes reprises sans pause, pour le journal */
+  /** v1.47.1 : pauses demandées par l'app, pour le journal */
   pauses?: number
-  softs?: number
 }
 
 export interface SessionOpts {
@@ -196,9 +195,7 @@ export class KaiwaSession {
   // v1.41.1 : quand il rate deux tours de suite, Sora s'arrête et explique en français
   private struggle = new StruggleWatch()
   private errsAtTurn = 0
-  // v1.47.1 : un seul décideur pour les pauses (le correcteur), et les petites fautes reprises sans s'arrêter
-  private rule = new PauseRule()
-  private soft: CheckResult | null = null
+  // v1.47.1 : un seul décideur pour les pauses (le correcteur)
   private judged = false
   private turnNo = 0
   // v1.48.1 : objectifs comptés en direct, consigne à donner à Sora entre deux tours, tour de la faute affichée
@@ -853,7 +850,6 @@ export class KaiwaSession {
     this.waited = false
     this.resent = false
     this.modelStarted = false
-    this.sendSoft()
     this.sendGoal()
     if (this.dropOld) { this.dropOld = false; clearTimeout(this.dropTimer) }
     if (!this.s.explaining && !this.o.car) this.prefetchHints()
@@ -984,7 +980,7 @@ export class KaiwaSession {
       ])
       let r = r0
       this.countGoals(chk, this.turnNo)
-      const ruling = this.s.explaining ? null : this.rule.judge(chk)
+      const wrong = !this.s.explaining && needsPause(chk)
       const heard = (r.heard ?? '').trim()
       if (this.s.explaining && heard && saysDone(heard) && !asksExplain(heard)) this.set({ explaining: false })
       if (!this.s.explaining && !t.note && heard && wantsHelp(heard)) {
@@ -993,7 +989,7 @@ export class KaiwaSession {
         const r2 = await call<StrictReply>('strict', { system: this.o.system, history: [...this.history, { role: 'user', text: heard }], text: explainNote(this.lastCheck ?? undefined, true, this.helpContext(heard)), sec: 3 })
         this.lastCheck = null
         r = { ...r, reply: r2.reply, kana: r2.kana, fr: r2.fr, lang: 'fr' }
-      } else if (chk && ruling === 'pause' && r.lang !== 'fr') {
+      } else if (chk && wrong && r.lang !== 'fr') {
         // phrase fausse que Sora allait laisser passer → elle s'arrête et explique en français
         this.noteCheck(chk)
         this.set({ explaining: true, pauses: (this.s.pauses ?? 0) + 1 })
@@ -1001,7 +997,6 @@ export class KaiwaSession {
         r = { ...r, reply: r2.reply, kana: r2.kana, fr: r2.fr, lang: 'fr' }
       } else if (chk) {
         this.noteCheck(chk)
-        if (ruling === 'soft' && r.lang !== 'fr') { this.set({ softs: (this.s.softs ?? 0) + 1 }); if (!this.strictNote) this.strictNote = softNote(chk) }
       }
       if (!t.wav && !t.silent) {
         // début de séance ou consigne (« Plus simple ») : gardée dans l'historique pour que les tours restent alternés
@@ -1253,20 +1248,15 @@ export class KaiwaSession {
     this.countGoals(c, turn)
     if (turn !== this.turnNo) this.sendGoal() // Sora a déjà fini de répondre
     if (c && turn === this.turnNo) this.judged = true
-    const verdict = this.s.explaining || this.turnActed ? null : this.rule.judge(c)
-    if (verdict === 'soft') {
-      this.soft = c
-      this.set({ softs: (this.s.softs ?? 0) + 1 })
-      this.releaseGate()
-      // Sora a déjà fini de répondre : la note part tout de suite, sauf s'il a repris la parole
-      if (turn !== this.turnNo) this.sendSoft()
-    } else if (verdict === 'pause' && this.soraPauses()) {
+    // v1.50.1 : chaque vraie erreur, même petite, est reprise à voix haute
+    const wrong = !this.s.explaining && !this.turnActed && needsPause(c)
+    if (wrong && this.soraPauses(turn)) {
       // Sora a déjà commencé la pause d'elle-même : on la laisse finir au lieu de la faire recommencer
       this.turnActed = true
       this.explainAt = Date.now()
       this.set({ explaining: true, stuck: false, hints: undefined, hintsState: undefined, pauses: (this.s.pauses ?? 0) + 1 })
       this.releaseGate()
-    } else if (verdict === 'pause') {
+    } else if (wrong) {
       this.set({ pauses: (this.s.pauses ?? 0) + 1 })
       this.turnActed = true
       clearTimeout(this.gateTimer)
@@ -1282,16 +1272,11 @@ export class KaiwaSession {
   }
 
   /** Sa dernière réplique (en cours ou tout juste finie) est-elle déjà une pause en français ? */
-  private soraPauses(): boolean {
+  private soraPauses(turn: number): boolean {
     const last = this.s.lines[this.s.lines.length - 1]
-    return !!last && last.who === 'sora' && /petite pause/i.test(last.text)
-  }
-
-  /** v1.47.1 : petite faute → la bonne forme est donnée à Sora entre deux tours, sans la faire parler. */
-  private sendSoft() {
-    const c = this.soft
-    this.soft = null
-    if (c && !this.s.explaining && !this.spoke && !this.streaming) this.sendText(softNote(c), false)
+    // une réplique d'avant sa phrase ne compte pas ; en voiture, une réplique japonaise suivie de sa traduction non plus
+    if (!last || last.who !== 'sora' || (turn === this.turnNo && this.checked.has(last.id))) return false
+    return /^\s*[a-zà-ÿ]/i.test(last.text) && /(petite pause|attends|presque|je t'arr[êe]te|il faut dire|si tu veux dire)/i.test(last.text)
   }
 
   private releaseGate() {

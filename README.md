@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.50.1 — Sora te reprend à chaque erreur, en vraie personne
+
+- **Dès qu'il y a une erreur, même petite, Sora s'arrête et te reprend** à voix haute, en français, comme au début. Depuis la v1.47.1, elle laissait passer les petites fautes : tu ne voyais plus que la carte de correction.
+- **Elle te dit tout** : ce qui n'est pas bon, ce qui manque et pourquoi, puis « si tu veux dire ça, il faut dire : … ». Elle te demande ensuite de redire la phrase.
+- **Plus humaine** : elle te corrige comme un ami, sans répéter la même phrase d'ouverture à chaque fois. En japonais, elle réagit vraiment, plaisante, reparle de ce que tu as dit, et évite les 「すごいですね」 à la chaîne. Ses phrases restent courtes, à ton niveau.
+- **Le correcteur laisse passer moins de fautes** courantes (« 運動するをする », « 毎日をします »).
+- **Ce qui ne revient pas** : une même faute ne lance pas deux pauses en même temps, et une phrase juste mais un peu raide ne t'arrête pas.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.50.1` prise au premier lancement. La fonction `kaiwa` est mise à jour.
+
 ## Nouveautés de la version 1.50 — 24 thèmes, comme si tu étais au Japon
 
 - **16 nouveaux thèmes** (24 en tout) : arrivée à Haneda, taxi, envoi de valise, ramen, izakaya, sushi au comptoir, café rétro, hôtel, bain de quartier, temple, kimono, cérémonie du thé, vêtements, jeux rétro à Akihabara, bar avec un inconnu, salle de sport. Chacun a **6 missions et 6 imprévus**.

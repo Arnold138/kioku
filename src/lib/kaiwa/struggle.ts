@@ -62,37 +62,15 @@ export interface CheckResult {
   correct_kana?: string
   fr?: string
   explain?: string
-  /** v1.47.1 : faute qui change le sens ou empêche de comprendre (absent si le serveur est plus ancien) */
-  grave?: boolean
   /** v1.45.6 : points faibles employés correctement dans cette phrase */
   used?: string[]
   /** v1.48.1 : objectifs servis par cette phrase (n = numéro, k = nombre de phrases) */
   goals?: Array<{ n: number; k?: number }>
 }
 
-/** Une vraie erreur à expliquer tout de suite : phrase en japonais, jugée incorrecte, avec une correction. */
+/** Une vraie erreur, petite ou grosse, à expliquer tout de suite (v1.50.1 : Arnold veut être repris à chaque erreur) : phrase en japonais, jugée incorrecte, avec une correction. */
 export const needsPause = (c: CheckResult | null | undefined): c is CheckResult =>
   !!c && c.lang === 'ja' && c.verdict === 'big' && !!c.correct && !sameAsSaid(c)
-
-/** v1.47.1 : faute grave = elle change le sens ou on ne comprend plus. Sans avis du serveur : tout sauf une particule. */
-export const isGrave = (c: CheckResult) => c.grave ?? c.type !== 'particule'
-
-/**
- * v1.47.1 : quand couper la conversation ? Une faute grave : tout de suite. Une petite faute : Sora redit la bonne
- * forme sans s'arrêter ; si la même revient dans la séance, là elle fait la pause.
- */
-export class PauseRule {
-  private seen = new Set<string>()
-
-  judge(c: CheckResult | null | undefined): 'pause' | 'soft' | null {
-    if (!needsPause(c)) return null
-    const k = bare(c.point).replace(/particule/gi, '') || bare(c.correct)
-    const again = this.seen.has(k)
-    if (again) this.seen.delete(k)
-    else this.seen.add(k)
-    return again || isGrave(c) ? 'pause' : 'soft'
-  }
-}
 
 /** v1.44.1 : « on va un peu plus loin » → il veut que ça monte d'un cran. */
 export const asksHarder = (t: string) =>
