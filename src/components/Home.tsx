@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { preloadKaiwa } from './KaiwaLazy'
 import { useStore } from '../lib/store'
 import { countDue, ALL, situationCounts, type Filter } from '../lib/queue'
@@ -8,6 +8,9 @@ import { VillageScene } from './VillageScene'
 import { earnedDecorations } from '../lib/festivals'
 import { VillageSheet } from './Village'
 import { RoomScene } from './RoomScene'
+import { BayScene } from './Bay'
+import { Icon } from './ui'
+import { bayHello, bayLight } from '../lib/bay'
 import { ModeSheet, type Launch } from './ModeSheet'
 import { roomBase, roomBooks, roomPoints } from '../lib/room'
 
@@ -20,14 +23,29 @@ export function currentSky(setting: string | undefined, now = Date.now()): Sky {
 }
 
 /**
- * v1.42 — Accueil façon Apple : la chambre (ou le village) au milieu, et tout en bas, juste au-dessus de la barre,
- * trois cercles : Réviser à gauche, la petite boule Sora au centre, Apprendre à droite.
- * Examens est dans l'onglet Cartes ; « 2 minutes » et « +10 révisions » dans le choix du mode.
+ * v1.48 — Accueil « la baie » : un seul grand bouton (parler avec Sora), puis Réviser.
+ * La chambre (ou le village) ne s'ouvre que par l'icône maison, et n'est chargée qu'à ce moment-là.
+ * Examens est dans l'onglet Cartes ; Apprendre, « 2 minutes » et « +10 révisions » dans le choix du mode.
  */
 export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const { state, items, startSession, setLoop, setKaiwa } = useStore()
   const [modeOpen, setModeOpen] = useState(false)
   const [villageOpen, setVillageOpen] = useState(false)
+  // la chambre : fermée, ouverte, ou en train de se refermer (démontée ensuite : plus rien ne tourne)
+  const [room, setRoom] = useState<'off' | 'on' | 'out'>('off')
+  const closing = useRef<number>()
+  const toggleRoom = () => {
+    window.clearTimeout(closing.current)
+    if (room === 'on') { setRoom('out'); closing.current = window.setTimeout(() => setRoom('off'), 520) } else setRoom('on')
+  }
+  // l'heure est relue au retour dans l'app et toutes les 5 minutes
+  const [hour, setHour] = useState(() => new Date().getHours())
+  useEffect(() => {
+    const read = () => setHour(new Date().getHours())
+    const id = window.setInterval(read, 5 * 60_000)
+    document.addEventListener('visibilitychange', read)
+    return () => { window.clearInterval(id); window.clearTimeout(closing.current); document.removeEventListener('visibilitychange', read) }
+  }, [])
   const now = Date.now()
   const roomMode = (state.settings.home ?? 'chambre') === 'chambre'
   const due = useMemo(() => countDue(state, items, REVIEW, now), [state, items]) // eslint-disable-line
@@ -36,15 +54,15 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const situations = useMemo(() => (modeOpen ? situationCounts(state, items) : null), [state, items, modeOpen])
   const dueBy = useMemo(() => (modeOpen ? { words: countDue(state, items, { ...REVIEW, kind: 'words' }, now).total, sentences: countDue(state, items, { ...REVIEW, kind: 'sentences' }, now).total } : { words: 0, sentences: 0 }), [state, items, modeOpen]) // eslint-disable-line
   const village = useMemo(() => {
-    if (roomMode) return null
+    if (roomMode || room === 'off') return null
     const city = currentCity(cityStatuses(state, items))
     return { city, buildings: buildingsFor(state, items, city.lvl, now) }
-  }, [state, items, roomMode]) // eslint-disable-line
+  }, [state, items, roomMode, room === 'off']) // eslint-disable-line
   const roomN = useMemo(() => {
-    if (!roomMode) return 0
+    if (!roomMode || room === 'off') return 0
     const pts = roomPoints(computeProgress(state, items))
     return roomBooks(pts, roomBase(state.ach, pts))
-  }, [state, items, roomMode])
+  }, [state, items, roomMode, room === 'off']) // eslint-disable-line
   const xp = totalXp(state)
   const lv = levelFromXp(xp)
   const title = levelTitle(lv.level)
@@ -56,40 +74,43 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   }
 
   return (
-    <div className="home3">
-      <div className="home3-art">
-        {roomMode
-          ? <RoomScene books={roomN} sky={state.settings.sky} weather={state.settings.weather} />
-          : village && <VillageScene city={village.city} buildings={village.buildings} sky={currentSky(state.settings.sky, now)} streak={streaks(state, now).current} height={360} decor={earnedDecorations(state.ach)} />}
-      </div>
+    <div className={'bay' + (room === 'on' ? ' room' : '')} data-t={bayLight(state.settings.sky, hour)}>
+      <BayScene />
 
       <div className="vb-top">
         <div className="vb-brand"><span className="jp-display">記憶</span></div>
-        <div className="row" style={{ gap: 8 }}>
-          {village && (
+        <div className="row" style={{ gap: 10 }}>
+          {village && room === 'on' && (
             <button className="glass-chip lvl-chip" onClick={() => setVillageOpen(true)} aria-label={`Village : ${village.city.name}`}>
               <span className="jp-display">{village.city.kanji}</span>
             </button>
           )}
+          <button className="bay-round bay-house" onClick={toggleRoom} aria-pressed={room === 'on'}
+            aria-label={room === 'on' ? "Revenir à l'accueil" : roomMode ? 'Voir la chambre' : 'Voir le village'}>{Icon.home()}</button>
           <button className="glass-chip lvl-chip" onClick={onOpenProgress} title={`${title.fr} · ${(lv.next - xp).toLocaleString('fr-FR')} XP avant le niveau ${lv.level + 1}`} aria-label={`Niveau ${lv.level}, voir mes progrès`}>
             <span className="lvl-chip-k">Niv.</span><span className="tnum">{lv.level}</span>
           </button>
         </div>
       </div>
 
-      <nav className="home3-dock" aria-label="Aujourd'hui">
-        {/* v1.45 : Sora à gauche, Réviser à droite (livre dans un rond en verre, pastille = cartes à revoir) */}
-        <button className="dock-btn" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)} aria-label="Parler avec Sora">
-          <span className="sora-pearl" aria-hidden="true"><i className="m1" /><i className="m2" /><i className="m3" /><b /></span>
-        </button>
-        <button className="dock-btn dock-review" onClick={onReview}
-          aria-label={due.total > 0 ? `Réviser, ${due.total} carte${due.total > 1 ? 's' : ''} à revoir` : 'Réviser'}>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-            <path d="M11 6.4C9.3 5.2 7 4.7 3.8 5v13.2c3.1-.2 5.3.2 7.2 1.4z" /><path d="M13 6.4c1.7-1.2 4-1.7 7.2-1.4v13.2c-3.1-.2-5.3.2-7.2 1.4z" />
-          </svg>
-          {due.total > 0 && <span className="dock-badge tnum" aria-hidden="true">{due.total > 999 ? '999+' : due.total}</span>}
-        </button>
-      </nav>
+      {room !== 'on' && (
+        <>
+          <h1 className="bay-hello" lang="ja">{bayHello(hour)}</h1>
+          <button className="bay-go" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)}><span>Parler avec Sora</span></button>
+          <button className="bay-rev" onClick={onReview}>
+            {Icon.book()}Réviser
+            {due.total > 0 && <em className="tnum">{due.total} carte{due.total > 1 ? 's' : ''}</em>}
+          </button>
+        </>
+      )}
+
+      {room !== 'off' && (
+        <div className={'bay-room' + (room === 'out' ? ' out' : '')}>
+          {roomMode
+            ? <RoomScene books={roomN} sky={state.settings.sky} weather={state.settings.weather} />
+            : village && <VillageScene city={village.city} buildings={village.buildings} sky={currentSky(state.settings.sky, now)} streak={streaks(state, now).current} height={360} decor={earnedDecorations(state.ach)} />}
+        </div>
+      )}
 
       {modeOpen && situations && (
         <ModeSheet

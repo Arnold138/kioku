@@ -1476,25 +1476,6 @@ a { color: var(--accent); }
 .kw-up .kw-go { background: #f4f4f6; color: #0b0b0e; box-shadow: none; }
 
 /* ───────── v1.42 : accueil façon Apple ───────── */
-.home3 { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
-.home3-art { position: absolute; left: 0; right: 0; top: calc(var(--safe-t) + 56px); }
-.home3-art::before, .home3-art::after { content: ''; position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
-.home3-art::before { top: 0; height: 22%; background: linear-gradient(to bottom, var(--bg), transparent); }
-.home3-art::after { bottom: 0; height: 38%; background: linear-gradient(to top, var(--bg), transparent); }
-.home3-art .room-scene { max-height: none; }
-.home3-art > svg { display: block; width: 100%; }
-.home3 .vb-top { color: var(--text); }
-.home3 .glass-chip { color: var(--text); background: var(--glass); border-color: var(--line); }
-.home3-dock { position: absolute; left: 24px; right: 24px; bottom: calc(max(6px, var(--safe-b) - 14px) + 76px); z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; }
-/* v1.45 : deux boutons seulement, Réviser et Sora, centrés */
-.home3-dock { justify-content: center; align-items: center; gap: 48px; bottom: calc(max(6px, var(--safe-b) - 14px) + 100px); }
-.home3-dock .dock-btn { width: auto; }
-.home3-dock .dock-review { position: relative; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: var(--text); border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
-.dock-badge { position: absolute; top: -4px; right: -10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #0a84ff; color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
-.dock-btn { width: 88px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 600; -webkit-tap-highlight-color: transparent; transition: transform 0.12s; }
-.dock-btn:active { transform: scale(0.94); }
-.dock-btn[aria-disabled='true'] { opacity: 0.55; }
-.dock-btn > span:last-child { color: var(--muted); }
 .sora-pearl { position: relative; display: block; width: 60px; height: 60px; margin: 2px 0; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 55%, #f7f8fc 0%, #e4e7f0 55%, #c3c8d6 100%); box-shadow: inset 0 -6px 14px rgba(120, 130, 160, 0.35), inset 0 4px 10px rgba(255, 255, 255, 0.9), 0 0 0 10px rgba(210, 220, 255, 0.06), 0 6px 24px rgba(0, 0, 0, 0.35); animation: pearl-breathe 4.2s ease-in-out infinite; }
 .sora-pearl i { position: absolute; border-radius: 50%; filter: blur(7px); }
 .sora-pearl .m1 { width: 38px; height: 28px; left: 4px; top: 24px; background: rgba(255, 255, 255, 0.95); animation: pearl-d1 7s ease-in-out infinite; }
@@ -1612,3 +1593,110 @@ a { color: var(--accent); }
 .kw-hints-grip i { display: block; width: 36px; height: 4px; border-radius: 2px; background: #ffffff55; }
 .kw-hints-pill { align-self: center; flex: none; padding: 6px 14px; border-radius: 999px; font: inherit; font-size: 13px; color: #fff; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff33; }
 .kw-me-fr { font-size: 13px; color: var(--muted); font-style: italic; }
+
+/* ───────── v1.48 — l'accueil « la baie » : décor en CSS et SVG, la lumière suit l'heure ───────── */
+.bay { position: absolute; inset: 0; overflow: hidden; color: var(--ink); background: var(--w2); }
+@supports (overflow: clip) { .bay, .bay-art, .bay-room { overflow: clip; } }
+.bay-art { position: absolute; inset: 0; overflow: hidden; }
+.bay { --ink:#fff;--soft:#d5e0e8;--py:0px;--stars:0;--tor:#c9472f;
+ --hz:330px;--pills:176px;--rows:98px;--lift:max(0px,calc(var(--safe-b) - 20px)) }
+.bay[data-t=nuit] { --s1:#06121f;--s2:#0d2a40;--s3:#2b5a70;--m1:#173a4e;--m2:#0c2435;--w1:#1c4257;--w2:#071624;--glow:#bfdcf04d;--stars:1;--tor:#b9422d }
+.bay[data-t=aube] { --s1:#2f5873;--s2:#6f93a3;--s3:#f3cdb0;--m1:#7d97a3;--m2:#48697a;--w1:#7f8f94;--w2:#17384b;--glow:#fff1dfb3;--py:6px }
+.bay[data-t=jour] { --s1:#1f618c;--s2:#4f98bd;--s3:#cfe8ee;--m1:#7fb0c2;--m2:#3f7c8e;--w1:#4a93a8;--w2:#0d3d55;--glow:#ffffffb3;--py:-8px }
+.bay[data-t=soir] { --s1:#10283d;--s2:#4a5a68;--s3:#f0a06c;--m1:#75635f;--m2:#2b3742;--w1:#9a6c57;--w2:#0b1e2d;--glow:#ffe0b8a6;--py:5px;--tor:#a93823 }
+.bay-art > * { position:absolute }
+.bay-sky { inset:0 0 var(--hz);background:radial-gradient(230px 190px at 50% calc(100% - 66px + var(--py)),var(--glow),color-mix(in srgb,var(--glow) 38%,transparent) 48%,color-mix(in srgb,var(--glow) 10%,transparent) 76%,transparent),linear-gradient(var(--s1),var(--s2) 52%,var(--s3)) }
+.bay-stars { position:absolute;inset:0;opacity:var(--stars) }
+.bay-stars circle { fill:#fff;stroke:none }
+.bay-hills { left:-26%;width:126%;height:96px;bottom:calc(var(--hz) - 1px) }
+.bay-hills path { stroke:none }
+.bay-sea { inset:calc(100% - var(--hz)) 0 0;background:linear-gradient(var(--w1),var(--w2) 34%) }
+.bay-mist { left:-30%;width:160%;height:34px;bottom:calc(var(--hz) - 9px);background:radial-gradient(closest-side,#ffffff38,transparent);animation:bay-drift 26s ease-in-out infinite alternate }
+.bay-moon { left:50%;width:70px;height:70px;margin-left:-35px;bottom:calc(var(--hz) + 26px);transform:translateY(var(--py)) }
+.bay-moon i { display:block;height:100%;border-radius:50%;background:radial-gradient(circle at 36% 60%,#fff 0,#fff0 46%),radial-gradient(circle at 68% 74%,#ffe6df 0,#ffe6df00 42%),radial-gradient(circle at 60% 26%,#d5e6fa 0,#d5e6fa00 52%),#eceff4;box-shadow:inset 0 -5px 12px #7088a04d,0 0 0 10px #ffffff14;animation:bay-mo 4.6s ease-in-out infinite }
+.bay-glint { left:50%;width:96px;margin-left:-48px;top:calc(100% - var(--hz) + 7px);display:grid;justify-items:center;gap:7px }
+.bay-glint i { height:3px;border-radius:2px;background:#fff;animation:bay-sh 5s ease-in-out infinite }
+.bay-glint i:nth-child(1) { width:74px;opacity:.75 }
+.bay-glint i:nth-child(2) { width:52px;opacity:.6;animation-delay:-1.4s }
+.bay-glint i:nth-child(3) { width:62px;opacity:.42;animation-delay:-2.6s }
+.bay-glint i:nth-child(4) { width:34px;opacity:.32;animation-delay:-.7s }
+.bay-glint i:nth-child(5) { width:22px;opacity:.22;animation-delay:-3.3s }
+.bay-torii { left:50%;width:236px;height:209px;margin-left:-118px;bottom:calc(var(--hz) - 10px);color:var(--tor) }
+.bay-torii path, .bay-refl path { fill:currentColor;stroke:none }
+.bay-refl { left:50%;width:236px;height:88px;margin-left:-118px;top:calc(100% - var(--hz) + 10px);color:var(--tor);opacity:.34;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent) }
+@media(max-height:700px) {
+  .bay { --hz:276px;--pills:138px;--rows:74px }
+  .bay-moon { bottom:calc(var(--hz) + 18px);width:54px;height:54px;margin-left:-27px }
+  .bay-torii { width:180px;height:159px;margin-left:-90px }
+  .bay-refl { width:180px;margin-left:-90px;height:66px }
+}
+@keyframes bay-drift{from{transform:translateX(-9%)}to{transform:translateX(9%)}}
+@keyframes bay-mo{50%{transform:scale(1.045)}}
+@keyframes bay-sh{50%{transform:scaleX(.72)}}
+.bay .vb-top { left: 20px; right: 20px; top: calc(var(--safe-t) + 16px); height: 44px; z-index: 6; color: #fff; }
+.bay-round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #0003; color: #fff; transition: background 0.25s, color 0.25s; }
+.bay-round svg { width: 22px; height: 22px; }
+.bay.room .bay-house { background: #fff; color: #0b0b14; }
+.bay .glass-chip { height: 36px; padding: 0 13px; color: #fff; background: #0003; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.bay-hello { position: absolute; z-index: 2; top: calc(var(--safe-t) + 84px); left: 20px; margin: 0; font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
+.bay-go { position: absolute; z-index: 2; left: 20px; right: 20px; height: 250px; bottom: calc(var(--pills) + var(--lift)); display: flex; align-items: flex-end; }
+.bay-go span { width: 100%; height: 54px; border-radius: 27px; display: grid; place-items: center; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; background: #fff; color: #0a1c2a; transition: transform 0.15s; }
+.bay-go:active span { transform: scale(0.97); }
+.bay-rev { position: absolute; z-index: 2; left: 20px; right: 20px; bottom: calc(var(--rows) + var(--lift)); height: 54px; display: flex; align-items: center; gap: 13px; font-size: 17px; font-weight: 600; }
+.bay-rev svg { width: 24px; height: 24px; }
+.bay-rev em { margin-left: auto; font-style: normal; font-weight: 500; font-size: 16px; color: var(--soft); }
+/* la chambre (ou le village) : montée seulement quand on l'ouvre */
+.bay-room { position: absolute; z-index: 5; inset: 0; overflow: hidden; background: #0b0820; --hx: calc(100% - var(--house, 118px)); --hy: calc(var(--safe-t) + 38px); animation: bay-open 0.8s cubic-bezier(0.22, 1, 0.36, 1); clip-path: circle(150% at var(--hx) var(--hy)); }
+.bay-room.out { clip-path: circle(0 at var(--hx) var(--hy)); transition: clip-path 0.5s ease-in; }
+@keyframes bay-open { from { clip-path: circle(0 at var(--hx) var(--hy)); } }
+.bay-room > .room-scene { position: absolute; left: 0; top: 48%; width: 128%; max-height: none; transform: translateY(-50%); overflow: visible; }
+.bay-room > .room-scene::after { content: ''; position: absolute; inset: -1px; pointer-events: none; background: linear-gradient(#0b0820, transparent 20%, transparent 68%, #0b0820); }
+.bay-room > svg { position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); }
+/* sur l'accueil, la barre du bas est posée sur l'eau ; elle s'efface quand la chambre est ouverte */
+.app:has(.bay) .tabbar { background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.app:has(.bay) .tabbar .tab { color: #b4c4cf; background: none; }
+.app:has(.bay) .tabbar .tab.active { color: #fff; }
+.app:has(.bay) .tabbar .tab.active::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 2px; background: #fff; }
+.app:has(.bay) .tabbar .dot { display: none; }
+.app:has(.bay.room) .tabbar { opacity: 0; visibility: hidden; }
+@media (max-height: 700px) { .bay-hello { top: calc(var(--safe-t) + 64px); font-size: 27px; } .bay-go { height: 210px; } .bay-rev { height: 48px; } }
+@media (prefers-reduced-motion: reduce) { .bay *, .bay-room { animation: none !important; transition: none !important; } }
+
+/* ───────── v1.48 — l'écran Sora : discuter, thèmes, autres possibilités ───────── */
+.neon.kaiwa.kw-pick { --t: #f5f5f7; --accent: #f5f5f7; --muted: #a9b6c2; background: #071624; padding-bottom: 0; }
+.sp-bar { display: flex; align-items: center; gap: 10px; flex: none; }
+.sp-bar button { min-height: 44px; }
+.sp-round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; background: #ffffff14; color: #fff; }
+.sp-round:disabled { opacity: 0.4; }
+.sp-set { margin-left: auto; padding: 0 14px; border-radius: 22px; background: #ffffff14; color: #fff; font-family: inherit; font-size: 14px; font-weight: 700; }
+.sp-h { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 4px 2px; }
+.sp-h h2 { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
+.sp-h span { font-size: 16px; color: var(--muted); }
+.kw-pick .kw-scroll { gap: 0; padding-bottom: calc(28px + var(--safe-b)); }
+.sp-cta { width: 100%; height: 56px; border-radius: 20px; background: #f5f5f7; color: #0b0b14; font-family: inherit; font-size: 17px; font-weight: 700; flex: none; transition: transform 0.15s; }
+.sp-cta:active { transform: scale(0.98); }
+.sp-cta:disabled { opacity: 0.4; }
+.kw-pick .sp-cta { margin-top: 10px; }
+.sp-sec { margin: 24px 4px 2px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.sp-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 0 4px; text-align: left; color: inherit; font-family: inherit; border-bottom: 1px solid #ffffff14; flex: none; }
+.sp-row:active { background: #ffffff0a; }
+.sp-row > span:first-child { flex: 1; min-width: 0; }
+.sp-row b { display: block; font-size: 17px; font-weight: 600; }
+.sp-row small { display: block; font-size: 14px; color: var(--muted); }
+.kw-pick .kw-dots i.on, .kw-pick .kw-dots i.full { background: #fff; box-shadow: none; }
+.kw-pick .kw-link { align-self: flex-start; margin: 4px; min-height: 40px; color: #fff; }
+/* les feuilles de l'écran Sora */
+.sheet:has(.sp-sheet) { --line: #ffffff3d; background: #10263a; color: #fff; }
+.sheet:has(.sp-sheet) .sheet-x { background: #ffffff14; color: #fff; box-shadow: none; }
+.sp-sheet { --t: #f5f5f7; --muted: #a9b6c2; display: flex; flex-direction: column; color: #fff; }
+.sp-sheet h2 { margin: 4px 40px 0 0; font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+.sp-sheet > small { font-size: 14px; color: var(--muted); }
+.sp-sheet ol { list-style: none; margin: 18px 0 22px; padding: 0; display: grid; gap: 12px; }
+.sp-sheet li { display: flex; align-items: center; gap: 12px; line-height: 1.35; }
+.sp-sheet li i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1.5px #7f8fa0; }
+.sp-alt { width: 100%; height: 48px; margin-top: 6px; font-family: inherit; font-size: 16px; font-weight: 600; color: #fff; }
+.sp-alt:disabled { opacity: 0.4; }
+.sp-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 62px; border-bottom: 1px solid #ffffff14; }
+.sp-opt small { display: block; font-size: 13px; color: var(--muted); }
+.sp-sheet .kw-seg button { min-height: 38px; padding: 0 11px; font-size: 14px; color: #cfd8e0; }
+.sp-sheet .kw-seg button.on { background: #f5f5f7; color: #0b0b14; }

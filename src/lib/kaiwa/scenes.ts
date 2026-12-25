@@ -172,3 +172,57 @@ export function sceneOfDay(reps: Record<string, number>): Scene {
     ?? VOYAGE.find((s) => (reps[s.id] ?? 0) === 0)
     ?? [...VOYAGE].sort((a, b) => (reps[a.id] ?? 0) - (reps[b.id] ?? 0))[0]
 }
+
+/**
+ * v1.48 — Les objectifs tels qu'Arnold les lit (« tu »). Les textes d'origine (« il ») restent ceux donnés à Sora
+ * et à la relecture : on ne change que l'affichage.
+ */
+const POUR_LUI: Record<string, string> = {
+  'Signaler un plat qu\'il ne peut pas manger': 'Signaler un plat que tu ne peux pas manger',
+  'Dire qu\'il a réservé, et pour quelle heure': 'Dire que tu as réservé, et pour quelle heure',
+  'Dire qu\'il a une réservation et à quel nom': 'Dire que tu as une réservation, et à quel nom',
+  'Remercier et dire ce qu\'il a aimé': 'Remercier et dire ce que tu as aimé',
+  'Demander où mettre ses chaussures': 'Demander où mettre tes chaussures',
+  'Dire ce qu\'il ne peut pas manger au dîner': 'Dire ce que tu ne peux pas manger au dîner',
+  'Changer l\'heure de son billet': 'Changer l\'heure de ton billet',
+  'Dire qu\'il a raté son train': 'Dire que tu as raté ton train',
+  'Demander combien de minutes il a pour changer': 'Demander combien de minutes tu as pour changer',
+  'Dire qu\'il n\'a pas besoin de sac': 'Dire que tu n\'as pas besoin de sac',
+  'Dire qu\'il s\'est trompé de produit': 'Dire que tu t\'es trompé de produit',
+  'Demander où jeter ses déchets': 'Demander où jeter tes déchets',
+  'Dire qu\'il est perdu': 'Dire que tu es perdu',
+  'Montrer où il est sur la carte': 'Montrer où tu es sur la carte',
+  'Dire où il a mal': 'Dire où tu as mal',
+  'Dire qu\'il est allergique à quelque chose': 'Dire que tu es allergique à quelque chose',
+  'Dire qu\'il a mal au ventre': 'Dire que tu as mal au ventre',
+  'Dire ce qu\'il a mangé hier': 'Dire ce que tu as mangé hier',
+  'Dire qu\'il tousse et qu\'il a mal à la gorge': 'Dire que tu tousses et que tu as mal à la gorge',
+  'Demander s\'il peut boire de l\'alcool avec': 'Demander si tu peux boire de l\'alcool avec',
+  'Dire ce qu\'il a perdu': 'Dire ce que tu as perdu',
+  'Laisser son numéro': 'Laisser ton numéro',
+  'Demander s\'il peut le récupérer à l\'hôtel': 'Demander si tu peux le récupérer à l\'hôtel',
+  'Dire qu\'il a perdu son téléphone': 'Dire que tu as perdu ton téléphone',
+  'Dire où il l\'a utilisé la dernière fois': 'Dire où tu l\'as utilisé la dernière fois',
+  'Dire qu\'il a oublié son parapluie sur le quai': 'Dire que tu as oublié ton parapluie sur le quai',
+  'Dire sur quel quai il était': 'Dire sur quel quai tu étais',
+  'Dire qu\'il a trouvé le portefeuille de quelqu\'un': 'Dire que tu as trouvé le portefeuille de quelqu\'un',
+  'Dire où et quand il l\'a trouvé': 'Dire où et quand tu l\'as trouvé',
+  'Demander s\'il doit donner son nom': 'Demander si tu dois donner ton nom',
+  'Dire ce qu\'il a aimé à Osaka': 'Dire ce que tu as aimé à Osaka',
+  'Raconter ce qu\'il a fait aujourd\'hui': 'Raconter ce que tu as fait aujourd\'hui',
+  'Dire s\'il préfère ça ou les okonomiyaki': 'Dire si tu préfères ça ou les okonomiyaki',
+  'Expliquer un plat de son pays': 'Expliquer un plat de ton pays',
+  'Dire ce qu\'il veut faire demain': 'Dire ce que tu veux faire demain',
+  'Dire ce qu\'il a fait aujourd\'hui': 'Dire ce que tu as fait aujourd\'hui',
+  'Dire ce qu\'il aime': 'Dire ce que tu aimes',
+  'Dire ce qu\'il veut faire (〜たい)': 'Dire ce que tu veux faire (〜たい)',
+  'Raconter sa journée': 'Raconter ta journée',
+  'Donner son avis sur quelque chose': 'Donner ton avis sur quelque chose',
+  'Parler de ses projets': 'Parler de tes projets',
+  'Employer juste son point faible 3 fois': 'Employer juste ton point faible 3 fois',
+  'Dire ce qu\'il préfère (〜が好きです)': 'Dire ce que tu préfères (〜が好きです)',
+  'Donner son avis avec と思う': 'Donner ton avis avec と思う',
+  'Demander à Sora ce qu\'il préfère': 'Demander à Sora ce qu\'elle préfère',
+  'Faire deviner un objet à son tour': 'Faire deviner un objet à ton tour',
+}
+export const goalForYou = (g: string): string => POUR_LUI[g] ?? g
