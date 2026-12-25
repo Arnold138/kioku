@@ -117,6 +117,17 @@ describe('v1.47.1 — quand Sora s’arrête', () => {
     expect(sent('MODE EXPLICATION')).toBe(1)
     await s.stop()
   })
+  it('autre accroche déjà lancée par Sora : pas de deuxième pause ; une réplique d’avant ne compte pas', async () => {
+    const s = await open()
+    h.wait = 400
+    await talk('山は仕事しました', de, 'Ah, presque ! Il faut dire')
+    expect(sent('MODE EXPLICATION')).toBe(0)
+    expect(snap.pauses).toBe(1)
+    s.done()
+    await talk('海は泳ぎました', { ...de, correct: '海で泳ぎました。' }, 'いいですね。')
+    expect(sent('MODE EXPLICATION. Arnold')).toBe(1)
+    await s.stop()
+  })
   it('phrase juste, ou juste mais raide : aucune pause', async () => {
     const s = await open()
     await talk('山で仕事をしました', { verdict: 'ok' }, 'いいですね。')
@@ -162,6 +173,7 @@ describe('v1.47.1 — règles et textes', () => {
     expect(buildPrompt(ctx('fluide'))).toContain("C'est elle qui lance la pause")
     expect(buildPrompt(ctx('strict'))).not.toContain("C'est elle qui lance la pause")
     expect(buildPrompt(ctx('fluide'))).toContain('Toute phrase fausse, elle, déclenche la pause')
+    expect(buildPrompt(ctx('fluide'))).toContain('Même en très peu de mots, sois quelqu\'un')
   })
   it('version et copie de sécurité', () => {
     expect(APP_VERSION).toBe(pkg.version)

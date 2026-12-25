@@ -1250,7 +1250,7 @@ export class KaiwaSession {
     if (c && turn === this.turnNo) this.judged = true
     // v1.50.1 : chaque vraie erreur, même petite, est reprise à voix haute
     const wrong = !this.s.explaining && !this.turnActed && needsPause(c)
-    if (wrong && this.soraPauses()) {
+    if (wrong && this.soraPauses(turn)) {
       // Sora a déjà commencé la pause d'elle-même : on la laisse finir au lieu de la faire recommencer
       this.turnActed = true
       this.explainAt = Date.now()
@@ -1272,9 +1272,11 @@ export class KaiwaSession {
   }
 
   /** Sa dernière réplique (en cours ou tout juste finie) est-elle déjà une pause en français ? */
-  private soraPauses(): boolean {
+  private soraPauses(turn: number): boolean {
     const last = this.s.lines[this.s.lines.length - 1]
-    return !!last && last.who === 'sora' && /petite pause/i.test(last.text)
+    // une réplique d'avant sa phrase ne compte pas ; en voiture, une réplique japonaise suivie de sa traduction non plus
+    if (!last || last.who !== 'sora' || (turn === this.turnNo && this.checked.has(last.id))) return false
+    return /^\s*[a-zà-ÿ]/i.test(last.text) && /(petite pause|attends|presque|je t'arr[êe]te|il faut dire|si tu veux dire)/i.test(last.text)
   }
 
   private releaseGate() {
