@@ -4,6 +4,20 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.52 — Ton bilan du jour, et où tu en seras dans 3 mois
+
+En haut de l'onglet **Progrès** :
+
+- **Aujourd'hui** : ton temps total, partagé entre **Sora**, les **cartes et l'écoute**, et le temps que tu ajoutes à la main. Avant, le temps passé avec Sora n'apparaissait nulle part.
+- **Ce que tu as appris** : les mots et phrases découverts, ceux que tu as retenus, et les **mots que tu as vraiment dits à Sora**. Ta meilleure note du jour et la chose à travailler sont là aussi.
+- **Les 7 derniers jours** : touche un jour pour revoir son bilan. Tu es comparé seulement à ta propre moyenne, et un jour vide est un « jour de repos ».
+- **Dans 3 mois, les mots** : une estimation à partir des mots que tu retiens vraiment chaque semaine, **oublis compris**, avec une fourchette. Et combien de nouveaux mots par jour il faudrait pour le palier au-dessus.
+- **Dans 3 mois, à l'oral** : ce qui te manque pour réussir ton niveau avec Sora, et vers quelle date.
+
+**À savoir** : c'est une estimation, pas une note au JLPT. La liste des mots retenus se remplit à partir de cette version ; pour les jours d'avant, seul le nombre de cartes découvertes est connu. Les mots dits à Sora sont lus dans les conversations gardées depuis le 24 décembre.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.52` prise au premier lancement. Deux dates par carte s'ajoutent dans l'historique (`b:n:` découverte, `b:k:` retenue) ; un appareil resté sur l'ancienne version les garde sans problème.
+
 ## Nouveautés de la version 1.51 — Une vraie discussion avec Sora
 
 - **Sora creuse ce que tu racontes** : au lieu de dire 「いいですね」 et de changer de sujet, il reste sur ton sujet et va plus loin : avec qui, comment c'était, **une comparaison**, pourquoi, depuis quand, et la prochaine fois.
