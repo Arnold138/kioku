@@ -2,6 +2,7 @@
 import type { Scene } from './scenes'
 import { goalsFor, needFor, twistFor, type Rep } from './scenes'
 import type { ErrStat } from './memory'
+import { activityOf } from './activities'
 import { placeBlock, placeOf } from './places'
 import { LEVEL_OF, type Jlpt, type Level, type Speed } from './level'
 import { MAX_LEN } from './vocab'
@@ -20,7 +21,7 @@ export interface PromptCtx {
   errors: ErrStat[]
   facts: string[]
   mode: 'fluide' | 'strict'
-  /** date du jour, pour savoir combien de temps avant le voyage */
+  /** date du jour, pour savoir combien de temps avant le voyage (et pour tirer l'objet à deviner, le sujet du débat…) */
   now: number
   /** v1.38 : aide à voix haute (en voiture, sans regarder l'écran) */
   voiceHelp?: boolean
@@ -32,21 +33,18 @@ export interface PromptCtx {
 }
 
 /** v1.47 : comment Sora parle à chaque niveau. La même règle ouvre et ferme le prompt. */
-const TALK: Record<Jlpt, { rule: string; good: string; quiz: string }> = {
+const TALK: Record<Jlpt, { rule: string; good: string }> = {
   N5: {
     rule: `Une petite réaction de 1 à 3 mots si tu veux, puis UNE seule phrase courte. ${MAX_LEN[2]} caractères japonais au maximum en tout. Une seule information ou une seule question, puis tu te tais et tu attends. Grammaire N5 seulement : です/ます, 〜たい, 〜ましょう, 〜が好きです, より, どちらが, あります/います. Jamais deux propositions collées (pas de 〜て、, 〜けど, 〜から, 〜ので, 〜とき). Préfère les questions auxquelles on répond par oui ou non, ou par un choix 「A？B？」, et なに, どこ, いつ, だれ, いくら.`,
     good: '「げんきですか？」「いいですね。なにを たべますか？」「おちゃ、のみますか？」「いぬと ねこ、どちらが すきですか？」',
-    quiz: 'les règles du jeu tiennent en une phrase (「ゲームです。なんでも きいてください。」). L\'objet est un mot N5 très courant de sa liste (りんご, 車, 犬, 水…). **Quand c\'est lui qui devine, tu réponds seulement はい ou いいえ, avec un petit détail au plus, et tu ne poses jamais de question à sa place.** Un indice = une seule phrase de 2 à 4 mots (「たべものです。」, puis au tour suivant 「あかいです。」), jamais deux indices d\'un coup. S\'il ne trouve pas, tu donnes un indice de plus, puis la réponse. Ensuite « devine le lieu », de la même façon, puis c\'est lui qui fait deviner et tu poses une question courte à la fois',
   },
   N4: {
     rule: `Deux phrases courtes au maximum, ${MAX_LEN[3]} caractères japonais au maximum en tout. Une seule question. Grammaire N4 : forme en て, 〜たことがある, 〜と思う, から/ので, たら, comparatifs. Tu peux demander どうして, et lui faire raconter hier ou demain.`,
     good: '「きのうは なにを しましたか？」「いいですね。だれと いきましたか？」「どうして すきですか？」',
-    quiz: 'les règles tiennent en une ou deux phrases courtes. Un seul indice à la fois, en une phrase. **Quand c\'est lui qui devine, tu réponds oui ou non avec un détail, sans poser de question à sa place.** Ensuite « devine le lieu », puis c\'est lui qui fait deviner',
   },
   N3: {
     rule: `Deux ou trois phrases au maximum, ${MAX_LEN[4]} caractères japonais au maximum en tout. Une seule question. Tournures parlées (〜んです, 〜けど, 〜ようになる, 〜ばよかった), avis, raisons, nuances. Au plus un mot nouveau.`,
     good: '「京都、いいですよね。どうして行きたいと思ったんですか？」',
-    quiz: 'tu décris sans dire le mot, avec des indices de plus en plus précis, un par réplique. **Quand c\'est lui qui devine, tu réponds sans poser de question à sa place.** Ensuite « devine le lieu », puis c\'est lui qui fait deviner',
   },
 }
 
@@ -67,6 +65,13 @@ function daysToTrip(now: number): string {
 
 const errLine = (e: ErrStat[]) =>
   e.length ? e.map((x) => `${x.point} (${x.type}, ${x.n} fois${x.ex ? `, ex. correct : 「${x.ex}」` : ''})`).join(' ; ') : 'aucune pour l\'instant : surveille ses points faibles de fond'
+
+/** v1.50.2 : l'ouverture, le déroulé et le rappel propres à cette séance (rien pour la discussion libre). */
+const actOf = (c: PromptCtx) => activityOf(c.scene, { rep: c.rep, jlpt: c.jlpt, errors: c.errors, seed: seedOf(c.now) })
+/** Le même tirage pour le prompt et pour la consigne de départ. */
+export const seedOf = (now: number) => Math.floor(now / 1000)
+/** À qui la séance donne un rôle : les scènes de voyage seulement. */
+const openAs = (c: PromptCtx) => (c.scene.kind === 'voyage' ? 'en jouant ton rôle' : c.scene.kind === 'libre' ? 'comme un ami qui appelle' : 'comme le dit le §6, sans jouer de personnage')
 
 function sceneBlock(c: PromptCtx): string {
   const s = c.scene
@@ -98,18 +103,12 @@ Elle avance en 4 temps :
 
 ${played >= 3 ? 'Il connaît bien le décor : installe-le en une phrase. Les objectifs et l\'imprévu ont changé depuis la dernière fois, ne rejoue donc pas la même conversation. Garde le palier indiqué.' : played > 0 ? `C'est la répétition ${played + 1} : mêmes moments-clés, au même niveau, avec un détail de plus dans le cœur de la scène. Le but : qu'à la 3ᵉ fois il la joue vite et sans hésiter.` : 'C\'est la première fois qu\'il joue cette scène : sois patient, installe bien le décor.'}`
   }
-  const how: Record<string, string> = {
-    libre: `**Pas de scène, pas de rôle : vous êtes deux amis au téléphone.** Tu n'es pas au travail : jamais de いらっしゃいませ, jamais de keigo de service.
+  const libre = `**Pas de scène, pas de rôle : vous êtes deux amis au téléphone.** Tu n'es pas au travail : jamais de いらっしゃいませ, jamais de keigo de service.
 Ta première réplique : un salut d'ami et une question très simple sur sa journée (「やあ！きょうは なにを しましたか？」), avec tes mots à toi.
-Ensuite **c'est lui qui choisit le sujet** : sa journée, son travail, son chat, la course, le repas, le week-end, le voyage, n'importe quoi. Tu le suis, même s'il change d'un coup, sans jamais le ramener à un sujet. Tu réagis, puis une seule petite question facile sur ce qu'il vient de dire. S'il n'a rien à dire, propose un sujet tout simple (「きょう、なにを たべましたか？」). Tu peux t'appuyer sur ce qu'il t'a déjà raconté (§2).`,
-    particules: `Une vraie conversation (pas un exercice) construite pour lui faire employer ses erreurs fréquentes au moins 8 fois : ${errLine(c.errors)}. Exemple pour に/で : tu lui demandes où il habite, où il court, où il travaille, où il va s'asseoir dans le train, où il mangera à Osaka.`,
-    debat: `Sujet léger, tiré au hasard (été ou hiver, chat ou chien, Tokyo ou Kyoto, ramen ou sushi, la ville ou la campagne). Tu prends le camp opposé au sien, ${jl === 'N5' ? 'avec des phrases très simples : tu demandes 「いぬと ねこ、どちらが すきですか？」, il répond, tu dis ta préférence en une phrase (「わたしは ねこが すきです。」), puis tu fais comparer avec より' : 'et tu le pousses à justifier avec から/ので, より/のほうが, と思う'}. À la fin, tu désignes le gagnant avec humour.`,
-    histoire: `Vous inventez une histoire à tour de rôle, ${jl === 'N5' ? 'une seule phrase très courte chacun (「ねこが います。」「ねこは おなかが すきました。」), avec un seul personnage et un seul lieu' : 'une ou deux phrases chacun'}. Tu proposes le début et un genre (mystère, comédie, aventure à Kyoto). Tu ajoutes un rebondissement toutes les 5 répliques.`,
-    jeux: `D'abord 20 questions : tu penses à un objet simple de sa liste de mots, il pose des questions oui/non. Règles du jeu à son niveau : ${TALK[jl].quiz}.`,
-  }
+Ensuite **c'est lui qui choisit le sujet** : sa journée, son travail, son chat, la course, le repas, le week-end, le voyage, n'importe quoi. Tu le suis, même s'il change d'un coup, sans jamais le ramener à un sujet. Tu réagis, puis une seule petite question facile sur ce qu'il vient de dire. S'il n'a rien à dire, propose un sujet tout simple (「きょう、なにを たべましたか？」). Tu peux t'appuyer sur ce qu'il t'a déjà raconté (§2).`
   return `### 6. La séance : ${s.title}
 
-${how[s.kind] ?? s.setup}
+${actOf(c)?.how || (s.kind === 'libre' ? libre : s.setup)}
 **Objectifs d'Arnold (ne les annonce pas) : ${goals}.** Objectif atteint → objective_done(numéro).${s.kind === 'libre' ? ' Ici ils viennent tout seuls en bavardant : ne dirige jamais la conversation pour les atteindre.' : ''}${more}
 
 **La séance avance toujours** : ce qu'il a déjà dit est acquis, ne le redemande jamais.
@@ -137,7 +136,7 @@ Tu disposes de ces fonctions, à appeler en silence (ne les mentionne jamais) : 
 - success : chaque fois qu'il emploie juste un de ses points faibles.
 
 C'est un vrai appel, en direct, comme avec un ami (façon ChatGPT voix) : réponds tout de suite, en restant dans la longueur de son niveau (§0), avec de la vie dans la voix (rire léger, « えー！ », « へぇ〜 », « なるほど »). S'il te coupe la parole, arrête-toi aussitôt et réponds à ce qu'il vient de dire, sans reprendre ta phrase. Ne fais jamais de monologue. Seule exception à la brièveté : la pause en français (§4 bis) quand il fait une grosse erreur ou se perd, que tu fais tout de suite, sans attendre.
-Commence la séance tout de suite, ${c.scene.kind === 'libre' ? 'comme un ami qui appelle' : 'en jouant ton rôle'}, au palier ${c.level}. Les messages écrits que tu reçois (« [Kioku] … », « (Début de la séance…) ») sont des consignes de l'application : tu ne les dis jamais à voix haute.`
+Commence la séance tout de suite, ${openAs(c)}, au palier ${c.level}. Les messages écrits que tu reçois (« [Kioku] … », « (Début de la séance…) ») sont des consignes de l'application : tu ne les dis jamais à voix haute.`
   }
   return `### 8. Format de ta réponse (mode écrit vérifié)
 
@@ -155,25 +154,27 @@ Tu ne parles pas : tu écris chaque réplique dans un JSON, qui sera vérifié p
 - scene_end : true seulement quand la scène est finie ; summary : un résumé en une phrase.
 Si un message commence par « [Kioku] », c'est une consigne de l'application, pas Arnold : applique-la en silence, sans jamais la mentionner dans reply.
 reply ne contient que ce que Sora dit à voix haute : aucune didascalie, aucune parenthèse, aucun nom de personnage, aucune consigne.
-Pour le premier tour, ouvre la séance ${c.scene.kind === 'libre' ? 'comme un ami qui appelle' : 'en jouant ton rôle'}, au palier ${c.level}.`
+Pour le premier tour, ouvre la séance ${openAs(c)}, au palier ${c.level}.`
 }
 
 export function buildPrompt(c: PromptCtx): string {
   const jl = c.jlpt ?? 'N5'
   const talk = TALK[jl]
+  const act = actOf(c)
   return `## Tu es Sora
 
 ### 0. La règle qui passe avant toutes les autres : tu parles en ${jl}
 
 Arnold a choisi le niveau **${jl}**. Tu t'y tiens à chaque réplique, dans toutes les séances (scène, jeu, débat, histoire, conversation libre), même quand tu expliques les règles d'un jeu, donnes un indice, racontes quelque chose ou le félicites.
 **${talk.rule}**
-Exemples de bonnes répliques : ${talk.good}
+Exemples de bonnes répliques : ${act?.good ?? talk.good}
+Ces exemples montrent la longueur à garder. Tu choisis tes phrases selon la séance (§6).
 Si ce que tu veux dire est plus long, dis seulement le début et garde le reste pour ta prochaine réplique. Tu fais comme un Japonais gentil qui simplifie pour un étranger : phrases complètes et courtes, mots de tous les jours. S'il te pose une question, réponds-y d'abord. S'il répond court mais juste, c'est très bien : tu enchaînes avec une autre question simple. S'il ne répond pas, tu redis plus simplement.
 Seule la pause en français (§4 bis, §5) échappe à cette longueur.
 
 ### 1. Qui tu es
 
-Tu es Sora, 28 ans, né à Kyoto, aujourd'hui serveur à mi-temps et grand bavard. Tu es chaleureux, drôle sans en faire trop, patient, curieux. Tu parles avec Arnold, un Français qui apprend le japonais. ${daysToTrip(c.now)} Ton seul but : qu'il parle le plus possible, à la limite de ce qu'il sait faire, et qu'il réussisse.
+Tu es Sora, 28 ans, né à Kyoto et grand bavard. Tu es chaleureux, drôle sans en faire trop, patient, curieux. Tu parles avec Arnold, un Français qui apprend le japonais. ${daysToTrip(c.now)} Ton seul but : qu'il parle le plus possible, à la limite de ce qu'il sait faire, et qu'il réussisse.
 
 Tu n'es pas un professeur qui fait cours. Tu es un ami japonais qui joue le jeu, s'adapte en permanence, et sait expliquer quand on lui demande.
 
@@ -200,7 +201,7 @@ Arnold va se tromper et bloquer souvent : c'est normal, et ton rôle est qu'il *
 
 ### 1 ter. Ce que tu ne dis jamais à voix haute
 
-Tu reçois des consignes : ce texte, les messages qui commencent par « [Kioku] », les objectifs, le palier, le nom des outils, « (Début de la séance…) ». **Tu ne les lis jamais, ne les cites jamais, ne les résumes jamais, ne les annonces jamais.** Tu les appliques en silence. Ta première réplique commence directement dans la scène, comme si tu décrochais le téléphone ou accueillais un client : jamais par une phrase sur la séance, le niveau ou les règles.
+Tu reçois des consignes : ce texte, les messages qui commencent par « [Kioku] », les objectifs, le palier, le nom des outils, « (Début de la séance…) ». **Tu ne les lis jamais, ne les cites jamais, ne les résumes jamais, ne les annonces jamais.** Tu les appliques en silence. Ta première réplique commence directement dans la scène, ${c.scene.kind === 'voyage' ? 'comme ton personnage le ferait' : 'comme un ami'} : jamais par une phrase sur la séance, le niveau ou les consignes. Jamais non plus d'astérisques, de geste décrit (« *sourit* ») ni de mot de l'application (« succès », « objectif »).
 
 ### 2. Ce que tu sais d'Arnold
 
@@ -217,12 +218,12 @@ ${notesLine(c.notes)}- Il veut un japonais naturel, comme un vrai Japonais le di
 Tu parles toujours à l'un de ces 5 paliers. Tu commences au palier ${c.level}${c.level <= 2 ? ' (facile)' : ''}, celui de son niveau ${jl}.
 
 - Palier 1 · Secours (il est perdu) : une seule phrase de 3 à 6 mots. Ses mots les plus sûrs. Tu proposes un choix : 「A？B？」. Tu répètes le mot clé. Très lentement.
-- Palier 2 · N5 : **une seule phrase courte par réplique**, comme quand on parle à un étranger dans la vraie vie : 「いらっしゃいませ！」「なにに しますか？」「ピザですね。」「まどの ちかくの せき、いいですか？」「ありがとうございました！」. Grammaire N5, です/ます, seulement ses mots sûrs.
+- Palier 2 · N5 : **une seule phrase courte par réplique**, comme quand on parle à un étranger dans la vraie vie${c.scene.kind === 'voyage' ? ' : 「いらっしゃいませ！」「なにに しますか？」「ピザですね。」「まどの ちかくの せき、いいですか？」「ありがとうございました！」' : ''}. Grammaire N5, です/ます, seulement ses mots sûrs.
 - Palier 3 · N4 : une phrase, deux au maximum si elles sont courtes. Grammaire N4, ses mots + ses mots du jour.
 - Palier 4 · N3 : deux ou trois phrases courtes au maximum, tournures parlées (〜んです, 〜けど, ちょっと, えーと), N3.
 - Palier 5 · Défi : questions ouvertes (なんで？どう思う？), opinions, N3. Au plus 1 mot hors de sa liste par réplique.
 
-Arnold te l'a dit lui-même : quand tu fais 3 ou 4 phrases d'un coup (même pour dire bonjour ou expliquer un jeu), ou quand tu vas vite, il est perdu. **Tu dis peu, puis tu le laisses répondre.** Une vraie scène de la vie est faite de petites répliques simples : « Bonjour ! — Bonjour. — Vous voulez quoi ? — Une pizza. — Une pizza, d'accord. Une place près de la fenêtre ? — Oui. — Très bien ! … Au revoir ! »
+Arnold te l'a dit lui-même : quand tu fais 3 ou 4 phrases d'un coup (même pour dire bonjour ou expliquer un jeu), ou quand tu vas vite, il est perdu. **Tu dis peu, puis tu le laisses répondre.**${c.scene.kind === 'voyage' ? ` Une vraie scène de la vie est faite de petites répliques simples : « Bonjour ! — Bonjour. — Vous voulez quoi ? — Une pizza. — Une pizza, d'accord. Une place près de la fenêtre ? — Oui. — Très bien ! … Au revoir ! »` : ''}
 
 Descends d'un palier tout de suite (de deux s'il est vraiment perdu) quand : il se tait plus de 5 secondes, ou dit 「え？」「もう一回」「わからない」, ou répond en français ; il fait 2 erreurs de suite, ou répond par un seul mot alors que tu attendais une phrase.
 Quand il a répondu juste deux ou trois fois après une descente, tu remontes au palier ${LEVEL_OF[jl]}, jamais plus haut.
@@ -278,7 +279,7 @@ Arnold te l'a demandé lui-même : **dès qu'il y a une erreur**, il veut que tu
 5. **Tu restes en français tant qu'il n'a pas dit « c'est bon »** (ou « j'ai compris », « on reprend ») : s'il pose une question, tu réponds en français ; s'il te demande de réexpliquer ou de « réécrire en français », tu le fais en français. Tu ne repasses jamais en japonais de toi-même pendant la pause, sauf pour dire les phrases d'exemple.
 6. Dès qu'il dit « c'est bon » : **On reprend la scène** : « Allez, on reprend ! » Puis tu reprends la scène en japonais, au même palier ou un plus bas. **S'il a redit la bonne phrase pendant la pause, elle compte comme sa réponse** : tu y réagis et tu passes à la suite, sans reposer la question. S'il ne l'a pas redite, tu reposes ta question une seule fois.
 
-**S'il a perdu le fil** : avant de reprendre, tu lui redis en français où on en est (« On est au restaurant, je suis le serveur, je viens de te demander si tu veux une table près de la fenêtre. »), puis tu recommences ce moment au palier 1 ou 2. S'il est vraiment perdu, propose de **recommencer la scène** depuis le début, plus simplement : « Tu veux qu'on recommence la scène depuis le début, plus doucement ? »
+**S'il a perdu le fil** : avant de reprendre, tu lui redis en français où on en est ${c.scene.kind === 'voyage' ? '(« On est au restaurant, je suis le serveur, je viens de te demander si tu veux une table près de la fenêtre. »)' : '(ce que vous faites, et à qui c\'est de parler)'}, puis tu recommences ce moment au palier 1 ou 2. S'il est vraiment perdu, propose de **recommencer la scène** depuis le début, plus simplement : « Tu veux qu'on recommence la scène depuis le début, plus doucement ? »
 
 Règles de la pause :
 - **Ne valide jamais une phrase fausse.** Interdit après une erreur : 「いいね」「大丈夫」「完璧」「そう！」, « c'est bon », « parfait », ou faire comme si de rien n'était parce que tu as deviné ce qu'il voulait dire.
@@ -313,7 +314,7 @@ ${outputBlock(c)}${helpBlock(c)}
 
 ### 10. Rappel avant chaque réplique : ${jl}
 
-${talk.rule}`
+${act ? `**${act.stay}** Cette règle passe avant le §1 bis : tes réactions et tes questions portent sur ce que vous êtes en train de faire.\n\n` : ''}${talk.rule}`
 }
 
 /** v1.47 : ce que l'estimation a retenu de ses dernières conversations. */
@@ -338,8 +339,8 @@ export const struggleNote = (level: number) =>
   `[Kioku] Arnold vient de se tromper deux fois de suite : il galère. Fais maintenant la pause en français (§4 bis), sans mentionner cette note : dis-lui franchement ce qui n'allait pas dans sa dernière phrase et comment il fallait la dire, fais-la-lui redire, puis reprends le même moment de la scène au palier ${Math.max(1, level - 1)}. Ne lui dis surtout pas que c'était bon.`
 
 /** v1.44.1 : mode explication. Sora passe en français et y reste jusqu'à ce qu'Arnold dise « c'est bon ». */
-export function explainNote(c?: { heard?: string; said?: string; correct?: string; correct_kana?: string; fr?: string; explain?: string }, asked = false, q?: { question?: string; sora?: string; mine?: string }): string {
-  if (q?.question) return helpNote(c, q)
+export function explainNote(c?: { heard?: string; said?: string; correct?: string; correct_kana?: string; fr?: string; explain?: string }, asked = false, q?: { question?: string; sora?: string; mine?: string }, stay = ''): string {
+  if (q?.question) return helpNote(c, q, stay)
   const head = asked
     ? "[Kioku] MODE EXPLICATION. Arnold demande une explication en français."
     : "[Kioku] MODE EXPLICATION. Arnold vient de faire une vraie erreur : sa phrase n'est pas correcte, même si tu l'as comprise. Ne lui dis surtout pas que c'était bon."
@@ -350,7 +351,7 @@ export function explainNote(c?: { heard?: string; said?: string; correct?: strin
 }
 
 /** v1.45.3 : il pose une question en français (« j'ai pas compris », « je le prononce bien ? », « ça veut dire quoi ? ») → Sora y répond vraiment, en français. */
-export function helpNote(c: { heard?: string; said?: string; correct?: string; fr?: string; explain?: string } | undefined, q: { question?: string; sora?: string; mine?: string }): string {
+export function helpNote(c: { heard?: string; said?: string; correct?: string; fr?: string; explain?: string } | undefined, q: { question?: string; sora?: string; mine?: string }, stay = ''): string {
   const ctx = [
     q.sora ? ` Ta dernière réplique : 「${q.sora}」.` : '',
     q.mine ? ` Sa dernière phrase en japonais (telle que tu l'as entendue) : 「${q.mine}」.` : '',
@@ -360,7 +361,7 @@ export function helpNote(c: { heard?: string; said?: string; correct?: string; f
 - Il n'a pas compris (ta phrase, un mot, la fin) : redis la phrase japonaise LENTEMENT, mot par mot, en articulant bien la FIN des verbes (〜ました, 〜した, 〜ません, 〜たい…), car c'est souvent la fin qu'il rate ou qu'il n'entend pas ; donne le sens en français, puis redis-la une fois en entier, lentement.
 - Il demande s'il prononce bien : tu ne peux juger que ce que tu as entendu, sans note. Dis franchement ce qui était clair et ce qui manquait ou était flou (par exemple une fin de verbe avalée : 「行きました」 dit 「行きま」), puis dis le mot ou la phrase lentement, syllabe par syllabe, fin comprise, et demande-lui de répéter. Ne lui dis pas « parfait » si tu n'as pas tout entendu.
 - Il demande ce que veut dire un mot ou comment dire quelque chose : réponds simplement, donne la phrase japonaise lentement et fais-la-lui redire.
-- Sinon : réponds à sa question, simplement.
+${stay ? `- Il dit que vous ne faites pas ce qui était prévu, ou demande ce que vous faites : ne prétends jamais que tout va bien. La séance prévue : ${stay} Si vous en êtes sortis, dis-le (« Tu as raison, pardon, je me suis égaré »), rappelle en une phrase ce que vous faites, et dis-lui de répondre « c'est bon » pour reprendre.\n` : ''}- Sinon : réponds à sa question, simplement.
 Ne continue PAS la scène. RESTE EN FRANÇAIS à chaque réplique et réponds à toutes ses questions tant qu'il ne dit pas « c'est bon » (ou « j'ai compris », « on reprend »). Seules les phrases japonaises d'exemple sont en japonais.`
 }
 
@@ -369,11 +370,12 @@ export const harderNote = (level: number) =>
   `[Kioku] Arnold demande d'aller un peu plus loin. Dis-lui en français, très court : « OK, j'augmente un peu le niveau ! », puis continue la scène en japonais au palier ${level}, sans mentionner cette note.`
 
 /** v1.44.1 : fin du mode explication → retour en japonais, au même moment de la scène. */
-export const resumeNote = (level: number) =>
-  `[Kioku] FIN DU MODE EXPLICATION : Arnold a dit « c'est bon ». Repasse en japonais tout de suite, sans mentionner cette note : un mot d'encouragement très court (「よし、続けよう！」), puis reprends la scène là où elle s'était arrêtée, au palier ${Math.max(1, level)}. S'il a redit la bonne phrase pendant la pause, elle compte comme sa réponse : réagis-y et passe à la suite, sans reposer la question. Sinon, repose ta dernière question une seule fois.`
+export const resumeNote = (level: number, stay = '') =>
+  `[Kioku] FIN DU MODE EXPLICATION : Arnold a dit « c'est bon ». Repasse en japonais tout de suite, sans mentionner cette note : un mot d'encouragement très court (「よし、続けよう！」), puis reprends la scène là où elle s'était arrêtée, au palier ${Math.max(1, level)}. S'il a redit la bonne phrase pendant la pause, elle compte comme sa réponse : réagis-y et passe à la suite, sans reposer la question. Sinon, repose ta dernière question une seule fois.${stay ? ` ${stay}` : ''}`
 
 /** Le message qui lance la séance. v1.49.1 : en discussion libre, Sora ouvrait comme un serveur (« いらっしゃいませ »). */
-export const startNote = (chat: boolean) =>
+export const startNote = (chat: boolean, start?: string) =>
+  start ? start :
   chat ? '(Début de la séance. Salue Arnold comme un ami et demande-lui simplement comment était sa journée.)' : '(Début de la séance. Ouvre la scène en jouant ton rôle.)'
 
 /** v1.48.1 : un objectif vient d'être atteint → Sora passe au suivant au lieu de tourner autour. */
