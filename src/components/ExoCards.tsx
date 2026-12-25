@@ -3,13 +3,14 @@ import { motion } from 'framer-motion'
 import type { Item } from '../lib/deck'
 import { canSpeak, speak } from '../lib/tts'
 import { gapRating, particleSwaps, type Block, type SentenceBlocks } from '../lib/blocks'
-import { toRomaji } from '../lib/romaji'
+import { blocksFr, pieceFr } from '../lib/readaid'
+import { useGlossReady } from '../lib/gloss'
+import { AidChips, AidLines, useReadAid } from './AidChips'
 import { checkWritten, writeRating } from '../lib/exercise'
 import type { GapResult } from './GapCard'
 
 const clean = (s: string) => s.replace(/[、。！？!?]$/, '')
 const say = (t: string) => { if (canSpeak()) void speak(t) }
-const Ro = ({ kana, off }: { kana: string; off?: boolean }) => (off ? null : <small className="gap-ro">({toRomaji(kana.replace(/\s+/g, ' ').trim())})</small>)
 
 /** Mélange déterministe (même ordre pour la même carte et la même graine). */
 function shuffle<T>(arr: T[], seed: number): T[] {
@@ -29,7 +30,7 @@ interface Chip { key: string; b: Block; ok: boolean }
  * v1.34 — Exercice « Blocs » : la traduction, et tous les blocs de la phrase mélangés (avec 1 ou 2 pièges sur les
  * particules). On les touche dans l'ordre pour reconstruire la phrase.
  */
-export function OrderCard({ it, sb, seed, onDone, noRo }: { it: Item; sb: SentenceBlocks; seed: number; onDone: (r: GapResult) => void; noRo?: boolean }) {
+export function OrderCard({ it, sb, seed, onDone }: { it: Item; sb: SentenceBlocks; seed: number; onDone: (r: GapResult) => void }) {
   const chips = useMemo<Chip[]>(() => {
     const real = sb.blocks.map((b, i) => ({ key: `b${i}`, b, ok: true }))
     const seen = new Set(sb.blocks.map((b) => clean(b.jp)))
@@ -45,6 +46,12 @@ export function OrderCard({ it, sb, seed, onDone, noRo }: { it: Item; sb: Senten
     }
     return shuffle([...real, ...traps], seed + 7)
   }, [sb, seed])
+  const aid = useReadAid()
+  const glossOk = useGlossReady()
+  const fr = useMemo(() => {
+    const own = blocksFr(it.id, it.jp, sb.blocks)
+    return Object.fromEntries(chips.map((c) => [c.key, c.ok ? own[Number(c.key.slice(1))] : pieceFr(c.b.jp)])) as Record<string, string>
+  }, [it.id, it.jp, sb, chips, glossOk])
   // v1.44 : on pose les blocs librement et on peut en enlever ; la phrase est vérifiée quand elle est complète
   const [slots, setSlots] = useState<Array<string | null>>(() => sb.blocks.map(() => null))
   const [checked, setChecked] = useState<'ok' | 'no' | null>(null)
@@ -83,13 +90,14 @@ export function OrderCard({ it, sb, seed, onDone, noRo }: { it: Item; sb: Senten
 
   return (
     <div className="face front exo-order" onClick={(e) => e.stopPropagation()}>
+      <AidChips />
       <div className="exo-slots" aria-live="polite">
         {shown.map((k, i) => {
           if (!k) return <span key={i} className={'exo-hole' + (i === next ? ' next' : '')} aria-label="place libre" />
           const c = chipOf(k)
           return (
             <button key={k} type="button" className={'exo-blk' + (checked ? (right(k, i) ? ' ok' : ' no') : '')} onClick={() => remove(i)} aria-label={`Enlever ${clean(c.b.jp)}`}>
-              <span className="jp">{clean(c.b.jp)}</span><Ro kana={c.b.sp ?? c.b.kana} off={noRo} />
+              <span className="jp">{clean(c.b.jp)}</span><AidLines b={c.b} fr={fr[c.key]} aid={aid} />
             </button>
           )
         })}
@@ -97,7 +105,7 @@ export function OrderCard({ it, sb, seed, onDone, noRo }: { it: Item; sb: Senten
       <div className="exo-pool">
         {chips.filter((c) => !slots.includes(c.key)).map((c) => (
           <button key={c.key} type="button" className="exo-blk" onClick={() => place(c)}>
-            <span className="jp">{clean(c.b.jp)}</span><Ro kana={c.b.sp ?? c.b.kana} off={noRo} />
+            <span className="jp">{clean(c.b.jp)}</span><AidLines b={c.b} fr={fr[c.key]} aid={aid} />
           </button>
         ))}
       </div>

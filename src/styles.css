@@ -956,7 +956,6 @@ a { color: var(--accent); }
 
 /* v1.20 : rōmaji sous les blocs des phrases à trous */
 .gap-txt { display: inline-flex; flex-direction: column; align-items: center; }
-.gap-ro { display: block; font-size: 10.5px; font-weight: 500; color: var(--muted); line-height: 1.2; letter-spacing: 0.01em; }
 .gap-fill { flex-direction: column; }
 .gap-face .blk-line { align-items: flex-start; }
 .gap-face .blk-slot { margin-top: 2px; }
@@ -1029,7 +1028,6 @@ a { color: var(--accent); }
 .neon .blk.choice { border: 1px solid #ffffff1f; background: #ffffff08; border-radius: 16px; box-shadow: none; color: var(--text); }
 .neon .blk.choice:not(:disabled):active { border-color: var(--t); }
 .neon .blk.bad { opacity: 0.3; border-color: #ff4d6d80; }
-.neon .gap-ro { color: var(--faint); }
 .neon .known-btn { color: var(--faint); }
 /* dis-la de mémoire */
 .say-face { justify-content: center; }
@@ -1541,7 +1539,6 @@ a { color: var(--accent); }
 .exo-pool { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-content: flex-end; margin-top: auto; }
 .exo-blk { min-height: 62px; padding: 9px 16px; border-radius: 16px; background: #2c2c2e; color: #f5f5f7; text-align: center; transition: background 0.15s; }
 .exo-blk .jp { display: block; font-size: 22px; font-weight: 500; line-height: 1.3; }
-.exo-blk .gap-ro { font-size: 13px; }
 .exo-blk:active { background: #48484a; }
 .exo-blk.ok { background: #12351f; }
 .exo-blk.no { background: #571d20; }
@@ -1556,7 +1553,6 @@ a { color: var(--accent); }
 .exo .blk-pool { margin-top: auto; gap: 10px; }
 .exo .blk.choice { min-height: 62px; border: 0; background: #2c2c2e; font-size: 22px; font-weight: 500; }
 .exo .blk.bad { background: #571d20; opacity: 0.55; }
-.exo .gap-ro { font-size: 13px; color: #98989f; }
 .exo .blk-body > div { max-width: 100%; }
 .exo .exo-face .blk-body > div:has(textarea) { width: 100%; }
 .exo .exo-input { border: 0; background: #1c1c1e; font-size: 20px; }
@@ -1703,3 +1699,17 @@ a { color: var(--accent); }
 .sp-opt small { display: block; font-size: 13px; color: var(--muted); }
 .sp-sheet .kw-seg button { min-height: 38px; padding: 0 11px; font-size: 14px; color: #cfd8e0; }
 .sp-sheet .kw-seg button.on { background: #f5f5f7; color: #0b0b14; }
+
+/* v1.49 : aides de lecture à cocher sur les phrases à trous et à remettre en ordre */
+.aid-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.exo .aid-chips { align-self: flex-start; justify-content: flex-start; }
+.aid-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 11px; border-radius: 99px; border: 1px solid #ffffff1f; background: #ffffff08; color: var(--muted); font-size: 14px; font-weight: 600; }
+.aid-chip i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid currentColor; }
+.aid-chip.on { color: #f5f5f7; background: #ffffff1a; }
+.aid-chip.on i { background: #f5f5f7; border-color: #f5f5f7; color: #0b0b0e; }
+.aid-l, .blk .aid-l { display: block; font-size: 14px; font-weight: 500; line-height: 1.3; letter-spacing: 0; color: #c7c7cf; text-shadow: none; }
+.aid-l.fr, .blk .aid-l.fr { font-size: 13px; color: #8fc7ff; max-width: 170px; }
+.exo-blk .aid-l.jp { font-size: 14px; font-weight: 500; }
+.gap-txt, .gap-fill, .blk.choice { text-align: center; }
+.neon .gap-face .blk-line { gap: 10px 10px; }
+.cloze-w { display: inline-flex; flex-direction: column; align-items: center; text-align: center; }

@@ -51,6 +51,8 @@ export interface Settings {
   weather?: 'auto' | 'pluie' | 'nuages' | 'clair'
   /** Phrases apprises par blocs (Découvre → Reconstruis → Change un bloc → De mémoire). Ajouté en v1.17 — absent = oui. */
   sentenceBlocks?: boolean
+  /** Aide de lecture cochée sur les phrases à trous : « k » kana, « r » rōmaji, « f » français. Ajouté en v1.49 — absent = rōmaji. */
+  readAid?: string
   _t: number
 }
 
