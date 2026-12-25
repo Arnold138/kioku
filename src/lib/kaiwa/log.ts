@@ -54,7 +54,8 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   for (const e of s.errors) out.push(`! ${one(`${e.type} ${e.point}`)} : ${one(e.said)} → ${one(e.correct)}${e.explain ? ` (${one(e.explain)})` : ''}`)
   const hints = [...new Set((s.allHints ?? []).map((h) => one(h.full)))]
   if (hints.length) out.push(`idées montrées : ${hints.join(' / ')}`)
-  if (s.goals.length) out.push(`objectifs atteints : ${s.goals.join(', ')}`)
+  if (s.goals.length) out.push(`objectifs atteints : ${s.goals.join(', ')}${s.mission ? ' · mission réussie' : ''}`)
+  if (s.repeats) out.push(`questions déjà répondues reposées par Sora : ${s.repeats}`)
   if (s.summary) out.push(`résumé : ${one(s.summary)}`)
   if (s.cuts?.length) out.push(`coupures réseau (voiture) : ${s.cuts.map(one).join(' / ')}`)
   if (s.error) out.push(`coupure : ${one(s.error)}`)

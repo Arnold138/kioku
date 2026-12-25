@@ -5,7 +5,7 @@ import { addError, addFact, addSuccess, endSession, precisePoint, type KaiwaMemo
 
 export const MAX_CARDS = 5
 /** Une séance compte comme « jouée » (répétition) si elle a duré au moins 3 minutes ou si la scène est allée au bout. */
-export const countsAsRep = (s: Pick<Snapshot, 'elapsed' | 'sceneEnded'>) => s.sceneEnded || s.elapsed >= 180
+export const countsAsRep = (s: Pick<Snapshot, 'elapsed' | 'sceneEnded' | 'mission'>) => s.sceneEnded || !!s.mission || s.elapsed >= 180
 
 export interface NewCard {
   jp: string
