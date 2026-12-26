@@ -48,6 +48,10 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
     const sec = (ms: number) => (ms / 1000).toFixed(1)
     out.push(`attente de Sora : médiane ${sec(w[Math.floor(w.length / 2)])} s, max ${sec(w[w.length - 1])} s (${w.length} mesures)`)
   }
+  if (s.checks?.length) {
+    const ok = s.checks.filter((x) => x >= 0).sort((a, b) => a - b)
+    out.push(`correcteur : ${ok.length ? `médiane ${(ok[Math.floor(ok.length / 2)] / 1000).toFixed(1)} s · ` : ''}${s.checks.length - ok.length} sans réponse sur ${s.checks.length}`)
+  }
   if (s.said) out.push(`niveau ${s.jlpt} · vitesse ${s.speed} · répliques trop longues : ${s.said.long} sur ${s.said.n}${s.eased ? ` · « Plus simple » : ${s.eased}` : ''}`)
   if (s.pauses) out.push(`pauses demandées par l'app : ${s.pauses}`)
   if (s.digs) out.push(`relances soufflées à Sora : ${s.digs}`)

@@ -639,7 +639,7 @@ const MicOff = () => (
 /** v1.38 : la traduction française de la réplique de Sora (donnée en mode Strict, demandée en mode Fluide). */
 /**
  * v1.45.3 : traduction « instantanée ». Chaque phrase finie part tout de suite, et le bout en cours
- * part aussi dès qu'il ne bouge plus (0,3 s), sans attendre la fin de la réplique. Les morceaux
+ * part aussi dès qu'il ne bouge plus (1,2 s), sans attendre la fin de la réplique. Les morceaux
  * s'affichent dès qu'ils arrivent (avant : on attendait toutes les phrases d'un coup).
  */
 const SENT_RE = /[^。？！?!]+[。？！?!]+/g
@@ -653,7 +653,8 @@ export function useLiveFr(text: string, done: boolean, on: boolean): string | nu
   const fails = useRef<Record<string, number>>({})
   useEffect(() => {
     if (!on || done || rest.length < 4) return
-    const t = setTimeout(() => setStill(rest), 300)
+    // v1.52.1 : 1,2 s au lieu de 0,3 s. Le texte de Sora arrive par à-coups : chaque à-coup partait en traduction
+    const t = setTimeout(() => setStill(rest), 1200)
     return () => clearTimeout(t)
   }, [rest, done, on])
   const parts = rest && (done || still === rest) ? [...sentences, rest] : sentences
@@ -692,8 +693,11 @@ function useWholeFr(text: string, on: boolean): string | null {
   return on && got?.t === text ? got.fr : null
 }
 
+/** v1.52.1 : Sora est en train d'expliquer en français (la langue n'est connue qu'à la fin) → rien à traduire. */
+export const speaksFrench = (t: string) => /^[^\u3040-\u30ff\u4e00-\u9fff]*[a-zà-ÿ]{2,}/i.test(t)
+
 function SoraFr({ line }: { line: Line }) {
-  const live = useLiveFr(line.text, !!line.done, !line.fr && line.lang !== 'fr')
+  const live = useLiveFr(line.text, !!line.done, !line.fr && line.lang !== 'fr' && (!!line.done || !speaksFrench(line.text)))
   if (line.lang === 'fr') return null
   const fr = line.fr ?? live
   return <p className="kw-sora-fr">{fr ?? (line.done ? '…' : '')}</p>
