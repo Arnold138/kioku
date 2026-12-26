@@ -16,7 +16,11 @@ export interface Activity {
   how: string
   /** exemples de répliques, à la place de ceux de la discussion (les modèles recopient les exemples) */
   good?: string
+  /** v1.53 : le jeu tiré au sort, pour suivre la manche pendant l'appel */
+  game?: Game
 }
+
+export interface Game { object: Riddle; spot: Riddle }
 
 /** À deviner : le mot, puis 3 indices du plus large au plus précis, tous assez courts pour le N5. */
 export type Riddle = [answer: string, clue1: string, clue2: string, clue3: string]
@@ -108,9 +112,11 @@ export function activityOf(s: Scene, c: ActivityCtx): Activity | null {
   }
   const noRole = 'Tu es Sora, son ami : tu ne joues aucun personnage, il n\'y a ni client, ni restaurant, ni commande.'
   if (s.kind === 'jeux') {
-    const [w, a1, a2, a3] = at(OBJECTS, c.seed)
-    const [l, b1, b2, b3] = at(SPOTS, c.seed)
+    const game: Game = { object: at(OBJECTS, c.seed), spot: at(SPOTS, c.seed) }
+    const [w, a1, a2, a3] = game.object
+    const [l, b1, b2, b3] = game.spot
     return {
+      game,
       start: `(Début de la séance de jeu. Annonce le jeu et donne tout de suite le premier indice : 「ゲームです！これは なんですか？」 puis 「${a1}」. Rien d'autre.)`,
       stay: `C'est un JEU de devinettes, pas une conversation. ${noRole} Chaque réplique est un indice, une réponse はい／いいえ, une question pour deviner, ou une réaction au jeu. Jamais de question sur sa journée, ses goûts, ses sorties ou la météo.`,
       good: `「ゲームです！${a1}」「はい、そうです！」「いいえ、ちがいます。」「ヒントです。${a2}」「せいかい！」「それは たべものですか？」`,
@@ -175,5 +181,34 @@ Questions qui les font sortir : ${askFor(c.errors)}
 
 /** Redit pendant l'appel : après plusieurs répliques, le modèle vocal glisse vers une discussion ordinaire. */
 export const stayNote = (stay: string) => `[Kioku] Rappel : ${stay} Ne réponds pas à cette note, applique-la à ta prochaine réplique.`
-/** Un rappel toutes les 4 répliques d'Arnold. */
-export const STAY_EVERY = 4
+/** Un rappel toutes les 3 répliques d'Arnold (v1.53, avant : 4). Il passe par l'appel en cours : aucune demande de plus à Google. */
+export const STAY_EVERY = 3
+
+/**
+ * v1.53 : où en est le jeu. Vu dans le journal du 26/12 : à la 3ᵉ manche, Sora devait deviner et a recommencé à donner
+ * les indices de la première. Kioku suit la manche d'après ce que Sora annonce, et lui redit la bonne règle.
+ */
+export class GameWatch {
+  stage: 1 | 2 | 3 = 1
+  private turns = 0
+  constructor(private g: Game) {}
+
+  /** À appeler une fois par réplique d'Arnold, avec la réponse de Sora. Rend le rappel à lui donner, ou null. */
+  after(reply: string): string | null {
+    const t = reply.replace(/\s/g, '')
+    const won = /せいかい|正解/.test(t)
+    const was = this.stage
+    if (/(つぎ|次)は、?(アーノルド|あなた)/.test(t) || (was === 2 && won)) this.stage = 3
+    else if (was === 1 && (won || /(つぎ|次)は、?(ばしょ|場所)/.test(t))) this.stage = 2
+    this.turns = was === this.stage ? this.turns + 1 : 0
+    return this.turns % 2 === 0 ? stayNote(this.rule()) : null
+  }
+
+  /** La règle de la manche en cours. */
+  rule(): string {
+    const head = "C'est un JEU de devinettes, pas une conversation."
+    if (this.stage === 3) return `${head} Manche 3 : les rôles sont inversés. C'est ARNOLD qui pense à un objet, et c'est TOI qui devines. Pose-lui une petite question à laquelle il répond はい ou いいえ, puis propose un mot. Ne donne plus aucun indice, ne dis plus 「しつもん、どうぞ」, et ne reparle pas de 「${this.g.object[0]}」 ni de 「${this.g.spot[0]}」 : ces manches sont finies.`
+    const [word, ...clues] = this.stage === 1 ? this.g.object : this.g.spot
+    return `${head} Manche ${this.stage} : il doit trouver 「${word}」, et c'est lui qui pose les questions. Réponds はい ou いいえ, ou donne l'indice suivant qu'il n'a pas encore eu (${clues.map((x) => `「${x}」`).join(' ')}). Ne dis pas le mot avant qu'il l'ait trouvé.${this.stage === 1 ? ' Quand il a trouvé : 「せいかい！つぎは、ばしょです！」.' : ' Quand il a trouvé : 「せいかい！つぎは アーノルドさん！」, et là c\'est toi qui devines.'}`
+  }
+}

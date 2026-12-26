@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.53 — Sora te juge comme à l'oral
+
+- **Les points ne comptent plus** : quand tu cherches tes mots, la transcription met un point au milieu de ta phrase. Kioku recolle ta phrase, et ni Sora, ni le correcteur, ni la note finale ne doivent te le reprocher. Une hésitation ou un mot répété non plus.
+- **Une phrase pas finie** : Sora doit t'attendre, sans la finir à ta place.
+- **Une idée lue mot pour mot rapporte très peu** (15 % des points de la phrase). L'idée avec un mot changé rapporte environ la moitié. **Ta phrase à toi rapporte tout.** Seules comptent les idées affichées **au moment où tu parles** : la même phrase dite plus tard compte en entier. Le bilan te dit combien de phrases venaient des idées, et combien de points ça t'a coûté.
+- **Voir les idées ne te pénalise pas** : elles s'affichent toutes seules quand tu réfléchis. Si tu les rabats, elles ne comptent pas comme une aide.
+- **Sora se répète moins** : quand elle notait quelque chose en silence, Google la faisait reparler, et elle redisait sa phrase. Kioku note maintenant à sa place, et lui répond sans la relancer.
+- **Moins de blancs** : si Google finit son tour sans rien dire, Kioku lui redonne ta phrase tout de suite.
+- **Le jeu reste un jeu** : Kioku suit la manche en cours et rappelle la bonne règle à Sora toutes les 2 répliques. À la 3ᵉ manche, c'est bien elle qui devine. Pour les autres thèmes, le rappel passe de 4 à 3 répliques.
+- **Limite gratuite de Google** : ces rappels passent par l'appel déjà ouvert, ils n'ajoutent aucune demande.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.53` prise au premier lancement. La fonction `kaiwa` est mise à jour. Les notes déjà données ne changent pas.
+
 ## Nouveautés de la version 1.52.2 — Beaucoup moins de demandes à Google
 
 - **Une seule traduction par réplique de Sora**, au lieu d'une par phrase et par bout de phrase.

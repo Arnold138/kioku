@@ -3,6 +3,7 @@
 // Rien n'est envoyé pendant la conversation : tout part à la fin, en arrière-plan. Hors ligne, le texte attend sur le téléphone.
 import { supabaseClient } from '../sync'
 import { getTally } from './tally'
+import { aidOf } from './oral'
 import type { Snapshot } from './session'
 
 export interface LogCtx {
@@ -60,6 +61,9 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   }
   if (s.said) out.push(`niveau ${s.jlpt} · vitesse ${s.speed} · répliques trop longues : ${s.said.long} sur ${s.said.n}${s.eased ? ` · « Plus simple » : ${s.eased}` : ''}`)
   if (s.pauses) out.push(`pauses demandées par l'app : ${s.pauses}`)
+  if (s.model) out.push(`modèle : ${s.model} · outils appelés : ${s.tools ?? 0} · répliques redites : ${s.twice ?? 0} · tours vides relancés : ${s.empties ?? 0}`)
+  const aid = aidOf(s.lines)
+  if (aid.c) out.push(`phrases reprises des idées : ${aid.c} sur ${aid.t}`)
   if (s.digs) out.push(`relances soufflées à Sora : ${s.digs}`)
   for (const l of s.lines) if (l.text.trim()) out.push(`${l.who === 'sora' ? (l.lang === 'fr' ? 'S(fr)' : 'S') : 'A'}: ${one(l.text)}`)
   for (const e of s.errors) out.push(`! ${one(`${e.type} ${e.point}`)} : ${one(e.said)} → ${one(e.correct)}${e.explain ? ` (${one(e.explain)})` : ''}`)

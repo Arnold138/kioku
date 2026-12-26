@@ -2,6 +2,7 @@
 // Pendant l'appel, Sora oublie souvent de cocher un objectif. À la fin, la relecture qui donne déjà la note dit
 // quelles phrases d'Arnold servent chaque objectif, et Kioku compte : c'est lui qui décide, pas l'IA.
 import { needFor } from './scenes'
+import { isCopy } from './oral'
 import type { Line } from './session'
 
 const JP = /[\u3040-\u30ff\u4e00-\u9fff]/
@@ -15,12 +16,15 @@ export interface Numbered {
   mine: string[]
 }
 
-export function numberLines(lines: Pick<Line, 'who' | 'text'>[]): Numbered {
+/** v1.53 : la marque d'une phrase lue dans les idées, expliquée au correcteur côté serveur */
+export const COPY_MARK = '(idée recopiée)'
+
+export function numberLines(lines: Pick<Line, 'who' | 'text' | 'ideas'>[]): Numbered {
   const mine: string[] = []
   const out = lines.filter((l) => l.text.trim()).slice(-90).map((l) => {
     const text = l.text.slice(0, 300)
     if (l.who === 'sora') return { role: 'model' as const, text }
-    return { role: 'user' as const, text: (text.match(SENTENCE) ?? [text]).map((s) => (JP.test(s) ? `[${mine.push(s.trim())}] ${s.trim()}` : s.trim())).join(' ') }
+    return { role: 'user' as const, text: (text.match(SENTENCE) ?? [text]).map((s) => (JP.test(s) ? `[${mine.push(s.trim())}] ${s.trim()}` : s.trim())).join(' ') + (isCopy(l) ? ` ${COPY_MARK}` : '') }
   })
   return { lines: out, mine }
 }

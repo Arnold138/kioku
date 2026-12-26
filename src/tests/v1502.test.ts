@@ -169,11 +169,11 @@ describe('v1.50.2 — le rappel du thème part vraiment', () => {
     await s.stop()
     return k
   }
-  it('jeu : toutes les 4 répliques, pas plus', async () => {
+  it('toutes les 3 répliques, pas plus (v1.53, avant : 4)', async () => {
     const stay = act('jeux').stay
-    expect(await run({ stay }, 3)).toBe(0)
-    expect(await run({ stay }, 4)).toBe(1)
-    expect(await run({ stay }, 8)).toBe(2)
+    expect(await run({ stay }, 2)).toBe(0)
+    expect(await run({ stay }, 3)).toBe(1)
+    expect(await run({ stay }, 6)).toBe(2)
   })
   it('discussion libre : jamais', async () => { expect(await run({}, 8)).toBe(0) })
   it('le jeu s’ouvre sur le premier indice, pas sur un rôle', async () => {
