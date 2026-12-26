@@ -63,7 +63,7 @@ describe('v1.44.1 — correcteur côté serveur', () => {
   it('action check, audio compris, sans réflexion', () => {
     expect(src).toContain("action === 'check'")
     expect(src).toContain('CHECK_SCHEMA')
-    expect(src).toMatch(/async function check[\s\S]*?inlineData[\s\S]*?\}, true\)/)
+    expect(src).toMatch(/async function check[\s\S]*?inlineData[\s\S]*?\}, true(, true)?\)/)
   })
 })
 
@@ -105,6 +105,6 @@ describe('v1.44.1 — toucher un mot de Sora', () => {
   })
   it('action gloss côté serveur, rapide', () => {
     expect(src).toContain("action === 'gloss'")
-    expect(src).toMatch(/async function gloss[\s\S]*?\}, true\)/)
+    expect(src).toMatch(/async function gloss[\s\S]*?\}, true(, true)?\)/)
   })
 })

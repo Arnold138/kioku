@@ -114,6 +114,8 @@ export interface Snapshot {
   allHints?: Hint[]
   /** v1.45.5 : temps entre la fin de sa phrase et la voix de Sora (ms), pour le journal */
   waits?: number[]
+  /** v1.52.1 : temps de réponse du correcteur (ms, -1 = pas de réponse), pour le journal */
+  checks?: number[]
   /** Voiture : réseau perdu, Kioku se reconnecte tout seul */
   offline?: boolean
   /** Voiture : il a dit « pause » ; Sora se tait jusqu'à « reprends » */
@@ -1277,9 +1279,13 @@ export class KaiwaSession {
     if (this.s.explaining || this.turnActed || (/[a-zàâçéèêîôûù]{4,}/i.test(heard) && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(heard))) return null
     if (chunks.length < 5 && !heard) return null
     const sora = [...this.s.lines].reverse().find((l) => l.who === 'sora' && l.done)?.text ?? ''
+    const t0 = Date.now()
+    const note = (ms: number) => { this.s = { ...this.s, checks: [...(this.s.checks ?? []), ms] } }
     try {
-      return await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level, jlpt: this.s.jlpt, weak: this.o.weak, goals: this.o.goals })
-    } catch { return null }
+      const r = await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level, jlpt: this.s.jlpt, weak: this.o.weak, goals: this.o.goals })
+      note(Date.now() - t0)
+      return r
+    } catch { note(-1); return null }
   }
 
   /** Verdict : phrase fausse → Sora s'arrête tout de suite et explique en français ; sinon sa réponse part. */

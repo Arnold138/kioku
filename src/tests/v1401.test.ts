@@ -39,6 +39,6 @@ describe('v1.40.1 — traduction rapide (serveur)', () => {
   it('traduction, kana et idées demandées sans réflexion du modèle', () => {
     expect(src).toContain("thinkingLevel: 'minimal'")
     expect(src).toContain('thinkingBudget: 0')
-    expect(src.match(/\}, true\)/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
+    expect(src.match(/\}, true(, true)?\)/g)?.length ?? 0).toBeGreaterThanOrEqual(3)
   })
 })

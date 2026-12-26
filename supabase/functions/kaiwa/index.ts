@@ -94,7 +94,7 @@ async function gemini(model: string, body: unknown) {
     body: JSON.stringify(body),
   })
   const txt = await r.text()
-  if (!r.ok) throw new GeminiError(`Gemini ${model} : ${r.status} ${txt.slice(0, 400)}`, r.status)
+  if (!r.ok) throw new GeminiError(`Gemini ${model} : ${r.status} ${txt.slice(0, r.status === 429 ? 4000 : 400)}`, r.status)
   return JSON.parse(txt)
 }
 
@@ -116,16 +116,32 @@ function withFast(model: string, body: Record<string, unknown>) {
   return { ...body, generationConfig: { ...gc, thinkingConfig } }
 }
 
+// v1.52.1 : la limite gratuite se compte par modèle et par minute. Un modèle qui répond 429 est laissé de côté
+// le temps que Google demande (15 s par défaut, 60 s au plus) : on passe tout de suite au suivant, au lieu
+// d'attendre 1,6 s pour rien à chaque appel.
+const cooling = new Map<string, number>()
+const isCooling = (m: string) => (cooling.get(m) ?? 0) > Date.now()
+function cool(model: string, msg: string) {
+  const s = Number(/retry(?: in |Delay"?\s*:\s*"?)(\d+(?:\.\d+)?)s/i.exec(msg)?.[1] ?? 15)
+  cooling.set(model, Date.now() + Math.min(60, Math.max(5, s)) * 1000)
+}
+/** L'ordre d'essai : les petits à-côtés de l'écran (spare) gardent le premier modèle pour le correcteur et la voix. */
+function order(list: string[], spare: boolean): string[] {
+  const top = list.slice(0, 5)
+  const o = spare && top.length > 1 ? [...top.slice(1), top[0]] : top
+  return [...o.filter((m) => !isCooling(m)), ...o.filter(isCooling)]
+}
+
 /**
  * v1.37 : essaie les modèles du plus récent au plus ancien. Un modèle retiré (404) est écarté ;
- * un modèle saturé (503/429) est réessayé 2 fois (0,4 s puis 1,2 s) avant de passer au suivant.
+ * un modèle saturé (503) est réessayé 2 fois (0,4 s puis 1,2 s) avant de passer au suivant.
  * La conversation ne s'arrête que si aucun modèle ne répond.
  */
-async function generate(kind: 'text' | 'tts', body: unknown, fast = false) {
+async function generate(kind: 'text' | 'tts', body: unknown, fast = false, spare = false) {
   const list = await candidates(kind)
   if (!list.length) throw new Error(kind === 'text' ? 'Aucun modèle texte Gemini disponible.' : 'Aucun modèle de voix Gemini disponible.')
   let last: unknown = null
-  for (const model of list.slice(0, 5)) {
+  for (const model of order(list, spare)) {
     for (const wait of [0, 400, 1200]) {
       if (wait) await sleep(wait)
       try {
@@ -135,9 +151,10 @@ async function generate(kind: 'text' | 'tts', body: unknown, fast = false) {
         if (!(e instanceof GeminiError)) throw e
         if (fast && e.status === 400 && /think/i.test(e.message) && !noThinking.has(model)) {
           noThinking.add(model)
-          try { return await gemini(model, body) } catch (e2) { last = e2; if (!(e2 instanceof GeminiError)) throw e2; if (gone(e2)) { dead.add(model); break } if (busy(e2)) continue; throw e2 }
+          try { return await gemini(model, body) } catch (e2) { last = e2; if (!(e2 instanceof GeminiError)) throw e2; if (gone(e2)) { dead.add(model); break } if (e2.status === 429) { cool(model, e2.message); break } if (busy(e2)) continue; throw e2 }
         }
         if (gone(e)) { dead.add(model); break }
+        if (e.status === 429) { cool(model, e.message); break }
         if (busy(e)) continue
         throw e
       }
@@ -333,7 +350,7 @@ async function hints(b: { lines?: Turn[]; level?: number; jlpt?: string; known?:
     systemInstruction: { parts: [{ text: `Tu aides Arnold, un Français de niveau JLPT ${j ?? 'N4-N3'}, qui bloque pendant une conversation en japonais avec Sora. Propose exactement 3 débuts de phrase différents qu'il pourrait dire maintenant pour répondre à la dernière réplique de Sora : ${j ? `les 3 à son niveau, de la plus courte à la plus longue. Niveau ${LEVELS[j]}.` : 'un très simple, un à son niveau, un un peu plus riche (comparatif, raison avec から, avis avec と思う…).'} Japonais naturel, parlé, です/ます, seulement des mots courants${b.known ? ` (ses mots : ${String(b.known).slice(0, 1500)})` : ''}. Jamais de rōmaji.` }] },
     contents: [{ role: 'user', parts: [{ text: `Conversation :\n${convo || '(début)'}\n\nPalier actuel : ${b.level ?? 3} sur 5.` }] }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: HINTS_SCHEMA, temperature: 0.8, maxOutputTokens: 2048 },
-  }, true)
+  }, true, true)
   const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
   return JSON.parse(raw)
 }
@@ -344,7 +361,7 @@ async function translate(b: { text: string }) {
     systemInstruction: { parts: [{ text: "Traduis la réplique japonaise donnée en français naturel et simple, pour un apprenant. Réponds avec la traduction seule, sans guillemets." }] },
     contents: [{ role: 'user', parts: [{ text: String(b.text ?? '').slice(0, 600) }] }],
     generationConfig: { temperature: 0, maxOutputTokens: 400 },
-  }, true)
+  }, true, true)
   return { fr: (res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '').trim() }
 }
 
@@ -421,7 +438,7 @@ async function gloss(b: { text: string }) {
     systemInstruction: { parts: [{ text: "Découpe la phrase japonaise donnée en mots, dans l'ordre, pour un apprenant francophone : chaque morceau garde exactement l'écriture de la phrase, et mis bout à bout ils redonnent toute la phrase (ponctuation comprise, en morceaux à part). Garde un verbe ou un adjectif avec sa terminaison (食べたい = un seul morceau), et chaque particule à part. Jamais de rōmaji." }] },
     contents: [{ role: 'user', parts: [{ text: String(b.text ?? '').slice(0, 300) }] }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: GLOSS_SCHEMA, temperature: 0, maxOutputTokens: 2048 },
-  }, true)
+  }, true, true)
   const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
   return JSON.parse(raw)
 }
@@ -478,7 +495,7 @@ async function reading(b: { text: string }) {
     systemInstruction: { parts: [{ text: "Réécris le texte japonais donné entièrement en kana (hiragana, katakana pour les mots étrangers), sans rien ajouter ni enlever, ponctuation gardée. Réponds avec le texte seul." }] },
     contents: [{ role: 'user', parts: [{ text: b.text.slice(0, 600) }] }],
     generationConfig: { temperature: 0, maxOutputTokens: 2048 },
-  }, true)
+  }, true, true)
   return { kana: (res?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim() }
 }
 
