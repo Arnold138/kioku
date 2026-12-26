@@ -42,7 +42,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.52.1'
+export const APP_VERSION = '1.52.2'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -113,6 +113,7 @@ const LS_BACKUP502 = 'kioku:backup:avant-v1.50.2'
 const LS_BACKUP51 = 'kioku:backup:avant-v1.51'
 const LS_BACKUP52 = 'kioku:backup:avant-v1.52'
 const LS_BACKUP521 = 'kioku:backup:avant-v1.52.1'
+const LS_BACKUP522 = 'kioku:backup:avant-v1.52.2'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -282,9 +283,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP52)) safeSet(LS_BACKUP52, raw)
   // v1.52.1 : copie prise au premier lancement
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP521)) safeSet(LS_BACKUP521, raw)
+  // v1.52.2 : copie prise au premier lancement
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP522)) safeSet(LS_BACKUP522, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP521) ?? safeGet(LS_BACKUP52) ?? safeGet(LS_BACKUP51) ?? safeGet(LS_BACKUP502) ?? safeGet(LS_BACKUP501) ?? safeGet(LS_BACKUP50) ?? safeGet(LS_BACKUP491) ?? safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481) ?? safeGet(LS_BACKUP48) ?? safeGet(LS_BACKUP472) ?? safeGet(LS_BACKUP471) ?? safeGet(LS_BACKUP47) ?? safeGet(LS_BACKUP461) ?? safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456) ?? safeGet(LS_BACKUP455) ?? safeGet(LS_BACKUP454) ?? safeGet(LS_BACKUP453) ?? safeGet(LS_BACKUP452) ?? safeGet(LS_BACKUP451) ?? safeGet(LS_BACKUP45) ?? safeGet(LS_BACKUP441) ?? safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP522) ?? safeGet(LS_BACKUP521) ?? safeGet(LS_BACKUP52) ?? safeGet(LS_BACKUP51) ?? safeGet(LS_BACKUP502) ?? safeGet(LS_BACKUP501) ?? safeGet(LS_BACKUP50) ?? safeGet(LS_BACKUP491) ?? safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481) ?? safeGet(LS_BACKUP48) ?? safeGet(LS_BACKUP472) ?? safeGet(LS_BACKUP471) ?? safeGet(LS_BACKUP47) ?? safeGet(LS_BACKUP461) ?? safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456) ?? safeGet(LS_BACKUP455) ?? safeGet(LS_BACKUP454) ?? safeGet(LS_BACKUP453) ?? safeGet(LS_BACKUP452) ?? safeGet(LS_BACKUP451) ?? safeGet(LS_BACKUP45) ?? safeGet(LS_BACKUP441) ?? safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)

@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.52.2 — Beaucoup moins de demandes à Google
+
+- **Une seule traduction par réplique de Sora**, au lieu d'une par phrase et par bout de phrase.
+- **Le sens de ta phrase** vient maintenant du correcteur, dans la même demande que la correction.
+- **Les idées** ne sont préparées que si tu ne dis rien pendant 2 secondes. Elles s'affichent toujours au même moment.
+- **Toucher un mot** marche toujours, mais son sens est cherché à ce moment-là : il y a une petite attente au premier mot de chaque phrase.
+- **Les corrections ne changent pas** : Sora te reprend toujours à chaque faute.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.52.2` prise au premier lancement. La fonction `kaiwa` est mise à jour.
+
 ## Nouveautés de la version 1.52.1 — Sora te reprend plus vite
 
 - **La correction doit arriver plus vite** : souvent, Sora te répondait d'abord, puis s'arrêtait pour te corriger. Le correcteur mettait environ 3 secondes, et parfois il ne répondait pas du tout.

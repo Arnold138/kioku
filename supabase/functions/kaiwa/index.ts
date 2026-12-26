@@ -378,11 +378,11 @@ const CHECK_SCHEMA = {
     said: { type: 'STRING', description: 'le morceau fautif tel qu’il l’a dit' },
     correct: { type: 'STRING', description: 'toute sa phrase corrigée, japonais naturel à son niveau' },
     correct_kana: { type: 'STRING' },
-    fr: { type: 'STRING', description: 'le sens de la phrase corrigée, en français' },
+    fr: { type: 'STRING', description: 'toujours rempli si lang = ja, même si le verdict est ok : le sens de sa phrase en français (de la phrase corrigée s’il y a une faute)' },
     explain: { type: 'STRING', description: "en français, 1 à 3 phrases simples : ce qui n'allait pas, ce qui manquait, et pourquoi (ex. « Tu as dit かします, ça veut dire prêter ; pour emprunter c'est かります. »)" },
     used: { type: 'ARRAY', items: { type: 'STRING' }, description: 'parmi ses points à surveiller, ceux qu’il vient d’employer correctement dans cette phrase, recopiés tels quels ; sinon vide' },
   },
-  required: ['heard', 'lang', 'verdict'],
+  required: ['heard', 'lang', 'verdict', 'fr'],
 }
 
 // v1.48.1 : les objectifs servis par cette phrase, dans le même appel. L'app compte et décide.
