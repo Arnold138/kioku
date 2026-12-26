@@ -1,5 +1,6 @@
 // v1.36 — Kioku 会話 : appels à la fonction Supabase « kaiwa » (elle seule connaît la clé Gemini).
 import { supabaseClient } from '../sync'
+import { count } from './tally'
 
 export class KaiwaError extends Error {
   constructor(message: string, public kind: 'login' | 'setup' | 'capped' | 'network' | 'mic' | 'other' = 'other') {
@@ -8,6 +9,14 @@ export class KaiwaError extends Error {
 }
 
 export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  try {
+    const r = await send<T>(action, body)
+    count(action, true)
+    return r
+  } catch (e) { count(action, false); throw e }
+}
+
+async function send<T>(action: string, body: Record<string, unknown>): Promise<T> {
   const sb = supabaseClient()
   if (!sb) throw new KaiwaError('La synchronisation n\'est pas configurée (Réglages → Synchronisation).', 'login')
   const { data: s } = await sb.auth.getSession()

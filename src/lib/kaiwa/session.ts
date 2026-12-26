@@ -1,6 +1,7 @@
 // v1.36 — Kioku 会話 : une séance de conversation, en mode Fluide (Gemini Live, voix en direct)
 // ou Strict (chaque réplique vérifiée avant d'être lue).
 import { call, reportUsage, KaiwaError } from './api'
+import { resetTally } from './tally'
 import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
 import { checkReply, jpLength, maxLen } from './vocab'
 import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
@@ -435,6 +436,7 @@ export class KaiwaSession {
 
   // ═════════ Mode Fluide : Gemini Live ═════════
   private async startLive() {
+    resetTally()
     // v1.40 : le micro s'ouvre pendant que le jeton arrive (gain de temps, et Safari l'accepte mieux près du tap)
     const micP = openMic((pcm, peak) => {
       if (this.o.car) { this.carMic(pcm); return }
@@ -881,7 +883,6 @@ export class KaiwaSession {
     this.modelStarted = false
     this.sendGoal()
     if (this.dropOld) { this.dropOld = false; clearTimeout(this.dropTimer) }
-    if (!this.s.explaining && !this.o.car) this.prefetchHints()
     // v1.37 : Sora attend qu'il ait fini de chercher ses mots. Après 7 s sans rien dire, les idées de début
     // de phrase apparaissent ; Sora ne relance (plus simplement) qu'après 40 s, et seulement en mode Libre.
     const wait = (ms: number, then: () => void) => {
@@ -892,24 +893,32 @@ export class KaiwaSession {
         then()
       }, ms)
     }
+    // v1.52.2 : les idées ne sont demandées que s'il se tait depuis 2 s (avant : à chaque réplique de Sora, même
+    // quand il répondait tout de suite). Elles s'affichent toujours après 4 s.
     // v1.46.1 : en voiture, on lui laisse le temps (Sora ne doit pas reprendre la parole quand il réfléchit)
-    wait(this.o.car ? 9000 : 4000, () => {
-      this.set({ stuck: true })
-      // v1.38 : aide à voix haute → Sora lui souffle en français ce qu'il pourrait dire
-      if (this.o.voiceHelp && !this.helped) {
-        this.helped = true
-        this.sendText(voiceHelpNote(this.s.level), true)
-        return
-      }
-      if (!this.o.ptt) {
-        wait(33000, () => {
-          // v1.48.1 : une seule relance tant qu'il se tait ; jamais pendant une pause, ni une fois la mission finie
-          if (this.nudgedThisTurn || this.s.explaining || (this.s.mission && this.o.closing)) return
-          this.nudgedThisTurn = true
-          this.sendText(silenceNote(this.s.level), true)
-        })
-      }
+    wait(this.o.car ? 7000 : 2000, () => {
+      if (!this.s.explaining && !this.o.car) this.prefetchHints()
+      wait(2000, () => this.onStuck(wait))
     })
+  }
+
+  /** Il ne dit rien depuis un moment : les idées s'affichent, puis une seule relance de Sora. */
+  private onStuck(wait: (ms: number, then: () => void) => void) {
+    this.set({ stuck: true })
+    // v1.38 : aide à voix haute → Sora lui souffle en français ce qu'il pourrait dire
+    if (this.o.voiceHelp && !this.helped) {
+      this.helped = true
+      this.sendText(voiceHelpNote(this.s.level), true)
+      return
+    }
+    if (!this.o.ptt) {
+      wait(33000, () => {
+        // v1.48.1 : une seule relance tant qu'il se tait ; jamais pendant une pause, ni une fois la mission finie
+        if (this.nudgedThisTurn || this.s.explaining || (this.s.mission && this.o.closing)) return
+        this.nudgedThisTurn = true
+        this.sendText(silenceNote(this.s.level), true)
+      })
+    }
   }
 
   /** v1.47 : combien de répliques de Sora dépassent la longueur du niveau (français mis à part), pour le journal. */
@@ -935,6 +944,7 @@ export class KaiwaSession {
 
   // ═════════ Mode Strict : réplique écrite, vérifiée, puis lue ═════════
   private async startStrict() {
+    resetTally()
     this.mic = await openMic((pcm, peak) => this.onStrictAudio(pcm, peak), this.micCtx, this.o.micStream)
     await this.strictTurn({})
   }
@@ -951,6 +961,7 @@ export class KaiwaSession {
     if (this.speechSeen >= 2 && this.quiet >= 22) void this.finishListening(false)
     else if (this.speechSeen < 2) {
       this.waitQuiet++
+      if (this.waitQuiet === 20 && !this.s.explaining) this.prefetchHints() // v1.52.2 : seulement s'il hésite
       if (this.waitQuiet === 40) { this.set({ stuck: true }); if (this.o.voiceHelp) void this.voiceHint() }
       if (this.waitQuiet >= 450) void this.finishListening(true)
     }
@@ -964,9 +975,9 @@ export class KaiwaSession {
     this.waitQuiet = 0
     this.recOn = !this.o.ptt
     this.set({ status: 'listening', hearing: this.recOn })
-    if (!this.s.explaining) this.prefetchHints()
     // mode Appuyer : il réfléchit tranquillement, les idées viennent au bout de 7 s
     if (this.o.ptt) {
+      if (!this.s.explaining) this.prefetchHints()
       this.clearSilence()
       this.silenceTimer = setTimeout(() => {
         if (this.s.status !== 'listening' || this.s.hearing) return
@@ -1031,7 +1042,7 @@ export class KaiwaSession {
         // début de séance ou consigne (« Plus simple ») : gardée dans l'historique pour que les tours restent alternés
         this.history.push({ role: 'user', text: t.note ?? '(début de la séance)' })
       } else {
-        if (heard) this.push('me', heard, { done: true })
+        if (heard) this.push('me', heard, { done: true, fr: (chk?.lang === 'ja' && chk.fr) || undefined })
         this.history.push({ role: 'user', text: heard || '(silence)' })
         const soraLen = (this.history.filter((h) => h.role === 'model').pop()?.text ?? '').length
         const nl = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen, silent: t.silent })
@@ -1291,6 +1302,12 @@ export class KaiwaSession {
   /** Verdict : phrase fausse → Sora s'arrête tout de suite et explique en français ; sinon sa réponse part. */
   private onCheck(c: CheckResult | null, turn = this.turnNo) {
     if (this.closed) return
+    // v1.52.2 : le correcteur donne aussi le sens de sa phrase, plus besoin d'une traduction à part
+    if (c?.lang === 'ja' && c.fr && turn === this.turnNo) {
+      const me = [...this.s.lines].reverse().find((l) => l.who === 'me')
+      const said = this.meTurnText.trim()
+      if (me && said && me.text.includes(said)) this.updateLine(me.id, { fr: c.fr })
+    }
     this.noteCheck(c, turn)
     this.countGoals(c, turn)
     if (turn !== this.turnNo) this.sendGoal() // Sora a déjà fini de répondre

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { useStore, APP_VERSION } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
@@ -636,61 +636,33 @@ const MicOff = () => (
   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 10V6a3 3 0 0 0-5.7-1.3" /><path d="M6 11a6 6 0 0 0 9.5 4.9M18 11a6 6 0 0 1-.6 2.6M12 17v4M4 4l16 16" /></svg>
 )
 
-/** v1.38 : la traduction française de la réplique de Sora (donnée en mode Strict, demandée en mode Fluide). */
+const SENT_END = /[。？！?!]["」』）)]*$/
 /**
- * v1.45.3 : traduction « instantanée ». Chaque phrase finie part tout de suite, et le bout en cours
- * part aussi dès qu'il ne bouge plus (1,2 s), sans attendre la fin de la réplique. Les morceaux
- * s'affichent dès qu'ils arrivent (avant : on attendait toutes les phrases d'un coup).
+ * v1.52.2 : une seule traduction par réplique de Sora. Elle part dès que la réplique est finie, ou un peu avant,
+ * quand le texte s'arrête sur une fin de phrase (0,6 s). Avant : une demande par phrase et par bout de phrase.
+ * Si Sora ajoute quelque chose, la traduction du début reste affichée en attendant.
  */
-const SENT_RE = /[^。？！?!]+[。？！?!]+/g
 export function useLiveFr(text: string, done: boolean, on: boolean): string | null {
-  const [map, setMap] = useState<Record<string, string>>({})
-  const sentences = on ? (text.match(SENT_RE) ?? []).map((x) => x.trim()).filter(Boolean) : []
-  const rest = on ? text.replace(SENT_RE, '').trim() : ''
-  const [still, setStill] = useState('')
-  // v1.48.1 : un morceau dont la traduction échoue est redemandé (2 fois au plus), sinon la phrase restait traduite à moitié
-  const [again, setAgain] = useState(0)
-  const fails = useRef<Record<string, number>>({})
-  useEffect(() => {
-    if (!on || done || rest.length < 4) return
-    // v1.52.1 : 1,2 s au lieu de 0,3 s. Le texte de Sora arrive par à-coups : chaque à-coup partait en traduction
-    const t = setTimeout(() => setStill(rest), 1200)
-    return () => clearTimeout(t)
-  }, [rest, done, on])
-  const parts = rest && (done || still === rest) ? [...sentences, rest] : sentences
-  const key = parts.join('|')
-  useEffect(() => {
-    if (!on) return
-    let alive = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    for (const p of parts) {
-      if (map[p] !== undefined) continue
-      toFr(p).then((f) => { if (alive && f) setMap((m) => ({ ...m, [p]: f })) }).catch(() => {
-        const n = (fails.current[p] = (fails.current[p] ?? 0) + 1)
-        if (alive && n <= 2) { clearTimeout(timer); timer = setTimeout(() => setAgain((x) => x + 1), 1200 * n) }
-      })
-    }
-    return () => { alive = false; clearTimeout(timer) }
-  }, [key, on, again]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!on || !parts.length) return null
-  // un morceau pas encore traduit garde la traduction de son début (pas de clignotement)
-  const shown = parts.map((p) => map[p] ?? Object.keys(map).filter((k) => p.startsWith(k)).sort((a, b) => b.length - a.length).map((k) => map[k])[0] ?? '')
-  const out = shown.filter(Boolean).join(' ')
-  return out || null
-}
-
-/** v1.48.1 : une phrase finie, traduite en une fois ; un échec est réessayé une fois. */
-function useWholeFr(text: string, on: boolean): string | null {
+  const whole = on ? text.trim() : ''
+  const [ask, setAsk] = useState('')
   const [got, setGot] = useState<{ t: string; fr: string } | null>(null)
   useEffect(() => {
-    if (!on || !text) return
+    if (!whole) return
+    if (done) { setAsk(whole); return }
+    if (!SENT_END.test(whole)) return
+    const t = setTimeout(() => setAsk(whole), 600)
+    return () => clearTimeout(t)
+  }, [whole, done])
+  useEffect(() => {
+    if (!on || !ask) return
     let alive = true
     let timer: ReturnType<typeof setTimeout> | undefined
-    const ask = (left: number) => void toFr(text).then((fr) => { if (alive && fr) setGot({ t: text, fr }) }).catch(() => { if (alive && left) timer = setTimeout(() => ask(left - 1), 1500) })
-    ask(1)
+    // v1.48.1 : un échec est redemandé (2 fois au plus)
+    const go = (n: number) => void toFr(ask).then((fr) => { if (alive && fr) setGot({ t: ask, fr }) }).catch(() => { if (alive && n < 2) timer = setTimeout(() => go(n + 1), 1200 * (n + 1)) })
+    go(0)
     return () => { alive = false; clearTimeout(timer) }
-  }, [text, on])
-  return on && got?.t === text ? got.fr : null
+  }, [ask, on])
+  return got && whole.startsWith(got.t) ? got.fr : null
 }
 
 /** v1.52.1 : Sora est en train d'expliquer en français (la langue n'est connue qu'à la fin) → rien à traduire. */
@@ -703,35 +675,68 @@ function SoraFr({ line }: { line: Line }) {
   return <p className="kw-sora-fr">{fr ?? (line.done ? '…' : '')}</p>
 }
 
-/** v1.45.3 : sa propre phrase traduite aussi (FR coché). */
-function MeFr({ line }: { line: Line }) {
+/** v1.45.3 : sa propre phrase traduite aussi (FR coché). v1.52.2 : donnée par le correcteur ; demandée à part seulement s'il ne répond pas. */
+export function MeFr({ line }: { line: Line }) {
   const ja = /[\u3040-\u30ff\u4e00-\u9fff]/.test(line.text)
   // v1.48.1 : sa phrase est traduite en entier, d'un coup (morceau par morceau, 「はい。京都。駅…」 donnait seulement « Kyoto. »)
-  const fr = useWholeFr(line.text.trim(), !!line.done && ja)
+  const [late, setLate] = useState(0)
+  useEffect(() => {
+    if (!line.done || line.fr || !ja) return
+    const t = setTimeout(() => setLate(line.id), 2500)
+    return () => clearTimeout(t)
+  }, [line.id, line.done, line.fr, ja])
+  const asked = useLiveFr(line.text, true, ja && !line.fr && late === line.id)
+  const fr = line.fr ?? asked
   if (!ja || !fr) return null
   return <small className="kw-me-fr">{fr}</small>
 }
 
-function SoraText({ line, display, newWord }: { line: Line; display: Display; newWord?: string }) {
+/** v1.52.2 : découpe en mots faite sur le téléphone, pour pouvoir toucher un mot sans rien demander à Google. */
+export function segments(text: string): string[] {
+  const S = (Intl as unknown as { Segmenter?: new (l: string, o: object) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter
+  return S ? [...new S('ja', { granularity: 'word' }).segment(text)].map((x) => x.segment) : [...text]
+}
+/** Le mot expliqué qui contient le caractère n° `at` (espaces non comptés). */
+export function wordAt(words: GlossWord[], at: number): number {
+  let n = 0
+  return words.findIndex((w) => (n += w.s.replace(/\s/g, '').length) > at)
+}
+
+export function SoraText({ line, display, newWord }: { line: Line; display: Display; newWord?: string }) {
   const [kana, setKana] = useState<string | null>(line.kana ?? null)
-  // v1.44.1 : la phrase découpée en mots arrive en arrière-plan ; Sora n'attend jamais après elle
+  // v1.52.2 : le sens des mots n'est demandé que si tu en touches un (en kana ou rōmaji, il donne aussi la lecture)
   const [words, setWords] = useState<GlossWord[] | null>(null)
   const [open, setOpen] = useState<number | null>(null)
+  const [wait, setWait] = useState<{ i: number; note: string } | null>(null)
+  const tap = useRef(0)
+  const segs = useMemo(() => segments(line.text), [line.text])
+  const ready = line.lang !== 'fr' && !!line.done && !!line.text.trim()
   useEffect(() => {
     setKana(line.kana ?? null)
-    if (display === 'kanji' || line.kana || line.lang === 'fr' || !line.done || !line.text.trim()) return
-    let alive = true
-    toKana(line.text).then((k) => alive && setKana(k)).catch(() => {})
-    return () => { alive = false }
-  }, [line.id, line.done, display]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
     setWords(null)
     setOpen(null)
-    if (line.lang === 'fr' || !line.done || !line.text.trim()) return
+    setWait(null)
+    tap.current++
+    if (display === 'kanji' || line.kana || !ready) return
     let alive = true
-    toGloss(line.text).then((w) => alive && setWords(w)).catch(() => {})
+    const plain = () => toKana(line.text).then((k) => alive && setKana(k)).catch(() => {})
+    toGloss(line.text).then((w) => { if (!alive) return; if (w) setWords(w); else void plain() }).catch(() => {})
     return () => { alive = false }
-  }, [line.id, line.done, line.lang]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [line.id, ready, display]) // eslint-disable-line react-hooks/exhaustive-deps
+  const close = useCallback(() => { tap.current++; setOpen(null); setWait(null) }, [])
+  const touch = (i: number) => {
+    const id = ++tap.current
+    const at = segs.slice(0, i).join('').replace(/\s/g, '').length
+    setWait({ i, note: 'Je cherche…' })
+    toGloss(line.text).then((w) => {
+      if (id !== tap.current) return
+      if (!w) { setWait({ i, note: 'Pas d’explication pour cette phrase.' }); return }
+      setWords(w)
+      setWait(null)
+      setOpen(wordAt(w, at))
+    }).catch(() => { if (id === tap.current) setWait({ i, note: 'Pas de réponse. Touche le mot encore une fois.' }) })
+  }
+  const waiting = useMemo(() => (wait ? [{ s: segs[wait.i] ?? '', r: segs[wait.i] ?? '', fr: wait.note }] : []), [wait, segs])
   if (line.lang === 'fr') return <p className="kw-sora fr">{line.text}</p>
   if (words) {
     const show = (w: GlossWord) => (display === 'kanji' ? w.s : display === 'romaji' ? toRomaji(w.r || w.s) + ' ' : w.r || w.s)
@@ -743,7 +748,19 @@ function SoraText({ line, display, newWord }: { line: Line; display: Display; ne
             ? <span key={i} role="button" tabIndex={0} className={'tap-w' + (open === i ? ' on' : '') + (w.s === newWord ? ' nw' : '')} onClick={(e) => { e.stopPropagation(); setOpen(open === i ? null : i) }} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(i) }}>{show(w)}</span>
             : <span key={i}>{show(w)}</span>)}
         </p>
-        <GlossSheet words={open == null || !words[open] ? [] : [words[open]]} onClose={() => setOpen(null)} />
+        <GlossSheet words={open == null || !words[open] || !tappable(words[open]) ? [] : [words[open]]} onClose={close} />
+      </>
+    )
+  }
+  if (display === 'kanji' && ready) {
+    return (
+      <>
+        <p className="kw-sora tap-sent jp">
+          {segs.map((w, i) => /[\u3040-\u30ff\u3400-\u9fff々a-z0-9]/i.test(w)
+            ? <span key={i} role="button" tabIndex={0} className={'tap-w' + (wait?.i === i ? ' on' : '') + (w === newWord ? ' nw' : '')} onClick={(e) => { e.stopPropagation(); touch(i) }} onKeyDown={(e) => { if (e.key === 'Enter') touch(i) }}>{w}</span>
+            : <span key={i}>{w}</span>)}
+        </p>
+        <GlossSheet words={waiting} onClose={close} />
       </>
     )
   }

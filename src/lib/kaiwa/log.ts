@@ -2,6 +2,7 @@
 // dans la table Supabase « kaiwa_logs », pour améliorer Sora à partir des vraies conversations.
 // Rien n'est envoyé pendant la conversation : tout part à la fin, en arrière-plan. Hors ligne, le texte attend sur le téléphone.
 import { supabaseClient } from '../sync'
+import { getTally } from './tally'
 import type { Snapshot } from './session'
 
 export interface LogCtx {
@@ -51,6 +52,11 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   if (s.checks?.length) {
     const ok = s.checks.filter((x) => x >= 0).sort((a, b) => a - b)
     out.push(`correcteur : ${ok.length ? `médiane ${(ok[Math.floor(ok.length / 2)] / 1000).toFixed(1)} s · ` : ''}${s.checks.length - ok.length} sans réponse sur ${s.checks.length}`)
+  }
+  const calls = Object.entries(getTally())
+  if (calls.length) {
+    const sum = (i: 0 | 1) => calls.reduce((a, [, n]) => a + n[i], 0)
+    out.push(`demandes à Google : ${sum(0)}, dont ${sum(1)} ratées (${calls.map(([k, n]) => `${k} ${n[0]}`).join(', ')})`)
   }
   if (s.said) out.push(`niveau ${s.jlpt} · vitesse ${s.speed} · répliques trop longues : ${s.said.long} sur ${s.said.n}${s.eased ? ` · « Plus simple » : ${s.eased}` : ''}`)
   if (s.pauses) out.push(`pauses demandées par l'app : ${s.pauses}`)
