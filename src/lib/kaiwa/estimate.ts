@@ -4,11 +4,16 @@ import { call } from './api'
 import { countGoals, doneGoals, numberLines } from './goals'
 import { JLPTS, asJlpt, type Jlpt } from './level'
 import { loadLocal, saveMemory, type KaiwaMemory, type SessionLog } from './memory'
+import { aidOf, type Aid } from './oral'
 import type { Snapshot } from './session'
 import { isFrench, sameAsSaid } from './struggle'
 
 /** Note d'une conversation : 5 points de 0 à 4 (comprendre, rester en japonais, justesse, tournures, autonomie). */
-export interface Evaluation { j: Jlpt; s: number[]; n: number; good: string; work: string }
+export interface Evaluation {
+  j: Jlpt; s: number[]; n: number; good: string; work: string
+  /** v1.53 : phrases lues dans les idées affichées (c sur t), et les points qu'elles ont coûté */
+  aid?: { t: number; c: number; lost: number }
+}
 
 export const CRITERIA = ['Tu comprends Sora', 'Tu restes en japonais', 'Tes phrases sont justes', 'Tes tournures sont variées', 'Tu te débrouilles sans aide']
 
@@ -32,6 +37,8 @@ export interface EvalJob {
   tries: number
   /** v1.47.2 : false = conversation trop courte pour une note, on ne vérifie que les objectifs */
   noted?: boolean
+  /** v1.53 : la part de ses phrases qui vient vraiment de lui */
+  aid?: Aid
   /** v1.47.2 : de quoi compter les phrases de chaque objectif au retour */
   goals?: { list: string[]; live: number[]; mine: string[]; sure?: boolean }
 }
@@ -47,6 +54,7 @@ export function evalJob(s: Snapshot, d: number, title: string, goals: string[]):
     j: s.jlpt,
     tries: 0,
     noted: isCounted(s),
+    aid: aidOf(s.lines),
     goals: { list: goals, live: s.goals, mine, ...(s.goalsSure ? { sure: true } : {}) },
     body: {
       jlpt: s.jlpt,
@@ -65,13 +73,16 @@ const text = (x: unknown) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').tri
 const mark = (x: unknown) => Math.max(0, Math.min(4, Math.round(Number(x) || 0)))
 
 /** La réponse du serveur, vérifiée. null si elle est inutilisable. */
-export function toEvaluation(raw: unknown, j: Jlpt): Evaluation | null {
+export function toEvaluation(raw: unknown, j: Jlpt, aid?: Aid): Evaluation | null {
   const r = raw as Record<string, unknown> | null
   if (!r || typeof r !== 'object') return null
   const keys = ['understand', 'japanese', 'correct', 'variety', 'autonomy']
   if (!keys.every((k) => Number.isFinite(Number(r[k])) && r[k] !== null && r[k] !== undefined)) return null
   const s = keys.map((k) => mark(r[k]))
-  return { j, s, n: s.reduce((a, b) => a + b, 0), good: text(r.good), work: text(r.work) }
+  // v1.53 : comprendre Sora compte en entier ; les 16 points de ses phrases suivent la part qui vient de lui
+  const speak = s.slice(1).reduce((a, b) => a + b, 0)
+  const kept = Math.round(speak * (aid?.own ?? 1))
+  return { j, s, n: s[0] + kept, good: text(r.good), work: text(r.work), ...(aid?.c ? { aid: { t: aid.t, c: aid.c, lost: speak - kept } } : {}) }
 }
 
 export const evOf = (l: SessionLog): Evaluation | null => {
@@ -152,7 +163,7 @@ export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown>
       let gl: SessionLog['gl']
       try {
         const raw = await ask(job.body)
-        ev = toEvaluation(raw, job.j)
+        ev = toEvaluation(raw, job.j, job.aid)
         const n = job.goals && countGoals(raw, job.goals.list, job.goals.mine)
         if (n) gl = { ok: doneGoals(job.goals!.list, job.goals!.live, n, job.goals!.sure), n }
       } catch { /* pas de réseau, limite atteinte… */ }

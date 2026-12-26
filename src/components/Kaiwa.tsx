@@ -165,7 +165,7 @@ export function Kaiwa() {
     const act = activityOf(sc, { rep: repOf(done), jlpt, errors: errs, seed: seedOf(now) })
     const told = toldFrom(mem.sessions)
     const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now, voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), told, car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', chat: sc.kind === 'libre', start: act?.start, stay: act?.stay, ...(sc.kind === 'libre' ? { start: chatStart({ now, seed: seedOf(now), facts: mem.facts, told }) } : {}), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', chat: sc.kind === 'libre', start: act?.start, stay: act?.stay, game: act?.game, ...(sc.kind === 'libre' ? { start: chatStart({ now, seed: seedOf(now), facts: mem.facts, told }) } : {}), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
     setUsedMode(m)
@@ -464,6 +464,8 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
   const goals = goalsFor(scene, repOf(played), snap.jlpt)
   // v1.45.3 : les idées se rabattent (glisser vers le bas ou toucher la poignée) pour voir ce que Sora a dit
   const [hintsFolded, setHintsFolded] = useState(false)
+  // v1.53 : une idée rabattue n'est pas lue, donc elle ne compte pas comme une aide
+  useEffect(() => { session?.showIdeas?.(!hintsFolded) }, [session, hintsFolded])
   const soraLine = [...snap.lines].reverse().find((l) => l.who === 'sora')
   const meLine = [...snap.lines].reverse().find((l) => l.who === 'me')
   // v1.48.1 : seulement la faute de la phrase en cours (avant : la dernière de la séance, qui restait affichée)
@@ -796,6 +798,7 @@ export function LevelCard({ snap, sessions, ended, jlpt, setJlpt }: { snap: Snap
         <>
           <p className="kw-est-v"><b>{verdict(ev.n)}</b><span>{ev.n}/20</span></p>
           <p>{trendText(trendOf(sessions, ended.d), ev.n)}</p>
+          {ev.aid && <p><small>Idées lues</small>{ev.aid.c} de tes {ev.aid.t} phrases {ev.aid.c > 1 ? 'reprenaient' : 'reprenait'} une idée affichée{ev.aid.lost ? ` : −${ev.aid.lost} point${ev.aid.lost > 1 ? 's' : ''}` : ''}. Avec tes mots à toi, tu gagnes tout.</p>}
           {ev.good && <p><small>Bien</small>{ev.good}</p>}
           {ev.work && <p><small>À travailler</small>{ev.work}</p>}
         </>

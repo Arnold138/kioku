@@ -23,7 +23,7 @@ describe('v1.41.1 — Sora reprend les vraies erreurs en français', () => {
       expect(p).toContain('Attends Arnold, petite pause')
       expect(p).toContain('On reprend')
       expect(p).toContain('recommencer la scène')
-      expect(p).toContain(mode === 'fluide' ? 'avec log_error' : 'dans errors')
+      expect(p).toContain(mode === 'fluide' ? 'l\'application garde l\'erreur' : 'dans errors')
     })
   }
   it('le direct autorise la pause malgré la règle de brièveté', () => {

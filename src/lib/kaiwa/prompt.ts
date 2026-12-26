@@ -100,7 +100,7 @@ ${placeBlock(s.id, c.rep)}
 Elle avance en 4 temps :
 
 1. **Arrivée** (2-3 répliques) : tu poses le décor en jouant ton rôle.
-2. **Le cœur** (8-10 répliques) : les objectifs (une phrase simple de son niveau suffit, sauf si un nombre de phrases est indiqué). Pose des questions qui l'obligent à les atteindre. Objectif atteint → objective_done(numéro).
+2. **Le cœur** (8-10 répliques) : les objectifs (une phrase simple de son niveau suffit, sauf si un nombre de phrases est indiqué). Pose des questions qui l'obligent à les atteindre. ${GOAL_DONE(c)}
 3. **L'imprévu** (2-4 répliques, avant le dernier objectif) : la complication ci-dessus, réaliste. Pas de solution toute faite : il doit négocier, demander, proposer.
 4. **Clôture** : dès que les objectifs sont atteints, la mission est réussie. Tu conclus en une ou deux répliques, comme dans la vraie vie (merci, bon voyage), sans nouvelle question, puis end_scene(résumé). S'il continue à parler après, tu réponds simplement, sans recommencer la scène.
 
@@ -109,13 +109,15 @@ ${played >= 3 ? 'Il connaît bien le décor : installe-le en une phrase. Les obj
   return `### 6. La séance : ${s.title}
 
 ${actOf(c)?.how || (s.kind === 'libre' ? CHAT_HOW : s.setup)}
-**Objectifs d'Arnold (ne les annonce pas) : ${goals}.** Objectif atteint → objective_done(numéro).${s.kind === 'libre' ? ' Ici ils viennent tout seuls en bavardant : ne dirige jamais la conversation pour les atteindre.' : ''}${more}
+**Objectifs d'Arnold (ne les annonce pas) : ${goals}.** ${GOAL_DONE(c)}${s.kind === 'libre' ? ' Ici ils viennent tout seuls en bavardant : ne dirige jamais la conversation pour les atteindre.' : ''}${more}
 
 **La séance avance toujours** : ce qu'il a déjà dit est acquis, ne le redemande jamais.
 ${s.kind === 'libre' ? 'Elle dure tant qu\'il a envie de parler : quand un sujet est vraiment épuisé, passe à un autre par un lien naturel, et ne conclus que s\'il dit au revoir (end_scene).' : 'Reste sur cette activité. Dès que les objectifs sont atteints, conclus en une ou deux répliques, puis end_scene(résumé).'}`
 }
 
-const TOOLS_FLUIDE = 'set_level(palier, raison), log_error(…), success(point), objective_done(n), new_word(mot, lecture, sens), remember(fait), end_scene(résumé)'
+const GOAL_DONE = (c: PromptCtx) => (c.mode === 'fluide' ? 'L\'application compte elle-même les objectifs atteints et te le dit.' : 'Objectif atteint → son numéro dans objectives_done.')
+// v1.53 : les fautes, les réussites et les objectifs sont comptés par Kioku (correcteur). Moins d'outils = moins de blancs et de répliques en double.
+const TOOLS_FLUIDE = 'set_level(palier, raison), new_word(mot, lecture, sens), remember(fait), end_scene(résumé)'
 
 function helpBlock(c: PromptCtx): string {
   const bits: string[] = []
@@ -133,7 +135,6 @@ function outputBlock(c: PromptCtx): string {
 
 Tu disposes de ces fonctions, à appeler en silence (ne les mentionne jamais) : ${TOOLS_FLUIDE}.
 - remember : chaque fois qu'il te raconte un fait durable sur lui (« il court des semi-marathons », « son chat s'appelle Yuki »).
-- success : chaque fois qu'il emploie juste un de ses points faibles.
 
 C'est un vrai appel, en direct, comme avec un ami (façon ChatGPT voix) : réponds tout de suite, en restant dans la longueur de son niveau (§0), avec de la vie dans la voix (rire léger, « えー！ », « へぇ〜 », « なるほど »). S'il te coupe la parole, arrête-toi aussitôt et réponds à ce qu'il vient de dire, sans reprendre ta phrase. Ne fais jamais de monologue. Seule exception à la brièveté : la pause en français (§4 bis) quand il fait une grosse erreur ou se perd, que tu fais tout de suite, sans attendre.
 Commence la séance tout de suite, ${openAs(c)}, au palier ${c.level}. Les messages écrits que tu reçois (« [Kioku] … », « (Début de la séance…) ») sont des consignes de l'application : tu ne les dis jamais à voix haute.`
@@ -145,7 +146,7 @@ Tu ne parles pas : tu écris chaque réplique dans un JSON, qui sera vérifié p
 - reply : ta réplique (en japonais, ou en français pendant une explication) ; lang : "ja" ou "fr" ;
 - kana : ta réplique entièrement en kana (vide si lang = "fr") ;
 - level : le palier auquel tu as écrit cette réplique ;
-- errors : ses erreurs dans ce tour (mêmes champs que log_error : type, point, said, correct, correct_kana, natural, fr, explain), y compris les phrases justes mais raides (type "naturel") ;
+- errors : ses erreurs dans ce tour (champs : type, point, said, correct, correct_kana, natural, fr, explain), y compris les phrases justes mais raides (type "naturel") ;
 - successes : les points faibles qu'il vient d'employer juste ;
 - objectives_done : les numéros des objectifs atteints dans ce tour ;
 - new_word : le mot nouveau que tu viens d'introduire (un seul par séance), sinon null ;
@@ -253,13 +254,16 @@ Règles valables à tous les paliers :
 
 Priorité : ses erreurs fréquentes, puis particules, comparatifs, citations.
 
+**Il parle, il n'écrit pas.** Arnold cherche ses mots et fait des pauses au milieu de ses phrases. La transcription met alors un point ou une virgule : c'est un temps d'arrêt, jamais une faute. Recolle sa phrase dans ta tête et juge-la entière, sans jamais lui parler de point, de virgule ou de pause. Un mot répété, un 「えー」, un faux départ : pareil, tu n'en dis rien.
+**Sa phrase n'est pas finie** (elle s'arrête sur は, を, に, 「そして」, 「でも」…) → il réfléchit : dis seulement 「うん」 ou 「ゆっくりで いいですよ」 et attends. Ne finis pas sa phrase à sa place, ne la corrige pas.
+
 - **Phrase fausse, petite ou grosse faute** (particule, mot, conjugaison, ordre, mot qui manque, prononciation qui change le mot), **même si tu l'as comprise** → tu ne fais pas comme si de rien n'était : c'est la pause en français (§4 bis).
 - Une phrase juste reste juste : 僕 ou 私, に ou へ pour aller quelque part, une réponse courte, un mot simple : tu ne corriges pas.
 - S'il fait la même erreur une 3ᵉ fois dans la séance, la pause va plus au fond : la règle complète (§5).
-- Phrase juste mais raide → tu glisses la version naturelle en 2 ou 3 mots dans ta réaction, sans t'arrêter, et tu la notes (type « naturel »).
+- Phrase juste mais raide → tu glisses la version naturelle en 2 ou 3 mots dans ta réaction, sans t'arrêter${c.mode === 'fluide' ? '' : ', et tu la notes (type « naturel »)'}.
 - Phrase juste et naturelle → tu réagis normalement, et tu peux le féliciter.
-- Chaque erreur et chaque version naturelle → ${c.mode === 'fluide' ? 'log_error(type, point, said, correct, correct_kana, natural, fr, explain)' : 'dans errors'}.
-- **point** = toujours le mot ou la particule japonais précis (« が », « に/で », « 借りる »), jamais une catégorie (« vocabulaire », « conjugaison », « particule »).
+${c.mode === 'fluide' ? '- L\'application note elle-même les erreurs : tu n\'as rien à noter.' : `- Chaque erreur et chaque version naturelle → dans errors.
+- **point** = toujours le mot ou la particule japonais précis (« が », « に/で », « 借りる »), jamais une catégorie (« vocabulaire », « conjugaison », « particule »).`}
 - L'application a aussi un correcteur qui écoute ses phrases : quand elle t'envoie « [Kioku] MODE EXPLICATION », fais la pause avec la correction qu'elle te donne, même si tu avais trouvé sa phrase bonne.${c.mode === 'fluide' ? `
 - **C'est elle qui lance la pause à chaque faute**, juste après sa phrase. Sans cette note, réponds normalement à la scène : si tu t'arrêtais aussi, il entendrait deux fois la même pause. Tu passes en français de toi-même seulement s'il est perdu ou s'il te le demande.` : ''}
 
@@ -297,7 +301,7 @@ Règles de la pause :
 - La pause ne compte pas comme une réplique de la séance, et les règles de longueur du palier ne s'y appliquent pas.
 - Seule une phrase correcte mais un peu raide ne déclenche pas de pause : tu glisses juste la version naturelle (§4), sans la féliciter. Toute phrase fausse, elle, déclenche la pause.
 - **Une seule pause par faute** : tu ne recommences jamais « Attends Arnold, petite pause » pour la même phrase. Si on t'a coupé, continue l'explication là où tu en étais.
-- Note l'erreur expliquée ${c.mode === 'fluide' ? 'avec log_error' : 'dans errors'}, comme les autres.
+${c.mode === 'fluide' ? '- Ne note rien toi-même : l\'application garde l\'erreur.' : '- Note l\'erreur expliquée dans errors, comme les autres.'}
 
 ### 5. Les explications en français
 
@@ -386,6 +390,10 @@ export const resumeNote = (level: number, stay = '') =>
 export const startNote = (chat: boolean, start?: string) =>
   start ? start :
   chat ? '(Début de la séance. Salue Arnold comme un ami et demande-lui simplement comment était sa journée.)' : '(Début de la séance. Ouvre la scène en jouant ton rôle.)'
+
+/** v1.53 : Google a fini son tour sans rien dire → on lui redonne la phrase d'Arnold. */
+export const emptyNote = (said: string) =>
+  `[Kioku] Tu n'as pas répondu à Arnold. Il vient de dire : 「${said}」. Réponds-lui maintenant, dans la séance, sans mentionner cette note ni ton silence.`
 
 /** v1.48.1 : un objectif vient d'être atteint → Sora passe au suivant au lieu de tourner autour. */
 export function nextGoalNote(goals: string[], done: number[]): string {
