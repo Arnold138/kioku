@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.59 — Regarde
+
+- **Prends en photo un menu, un panneau ou une page** : Kioku lit le japonais et **allume en jaune ce que tu sais déjà lire**. C'est dans **Réviser → Regarde**.
+- **« Tu lis déjà 3 lignes sur 5 »** : une ligne compte quand tu connais tous ses mots, d'après tes cartes.
+- **Touche une ligne** pour l'entendre et voir ses mots. **Garder** en fait une carte dans « Mes cartes ».
+- **Une ligne pas encore sue garde son français caché** jusqu'à ce que tu la touches, pour essayer d'abord.
+- **Ta photo n'est pas gardée** : elle est réduite sur ton appareil et envoyée à Google une seule fois pour être lue. Évite les papiers personnels.
+
+**À savoir** : il faut du réseau et être connecté à ton compte. Une écriture à la main ou très stylée peut être mal lue.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.59` prise au premier lancement. La fonction `kaiwa` est mise à jour, avec une action de plus.
+
 ## Nouveautés de la version 1.58 — Ton immersion, et toutes tes heures depuis septembre
 
 - **« + Immersion »** dans **Progrès → Aujourd'hui** : ajoute ce que tu fais hors de Kioku (série, musique, cours, vrai échange).
