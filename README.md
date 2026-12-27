@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.57 — La baie suit les saisons, et Sora te ment
+
+- **Un décor par saison** derrière les cartes et les phrases : **neige** de décembre à février, **cerisiers** de mars à mai, **feux d'artifice** de juin à août, **érables** de septembre à novembre. Il change tout seul, il n'y a rien à régler.
+- **Nouveau jeu avec Sora : « Deux vrais, un faux »** (Sora, puis « Autres possibilités »). Il dit trois phrases sur sa vie, tu poses des questions, et tu trouves le mensonge. Ensuite, c'est ton tour de mentir.
+- **Tes mensonges ne comptent pas** : ce que tu racontes dans ce jeu n'entre pas dans la mémoire de Sora.
+- **Toujours léger** : le décor reste fixe, sans animation ni image à télécharger. Le jeu ne demande rien de plus à Google.
+- **Ce qui ne change pas** : l'accueil, les corrections à chaque faute, les autres jeux, le planning.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.57` prise au premier lancement.
+
 ## Nouveautés de la version 1.56 — La baie derrière les cartes et les phrases
 
 - **Un nouveau fond** pour les révisions : le ciel du soir, la montagne, la mer et le torii, comme sur l'accueil. Il remplace le fond noir bleuté.
