@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { preloadKaiwa } from './KaiwaLazy'
 import { useStore } from '../lib/store'
 import { countDue, ALL, situationCounts, type Filter } from '../lib/queue'
@@ -13,6 +13,9 @@ import { Icon } from './ui'
 import { bayLight } from '../lib/bay'
 import { ModeSheet, type Launch } from './ModeSheet'
 import { roomBase, roomBooks, roomPoints } from '../lib/room'
+
+// v1.59 : chargé seulement quand on l'ouvre
+const Look = lazy(() => import('./Look').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
 
 const REVIEW: Filter = { ...ALL, scope: 'review' }
 const NEW: Filter = { ...ALL, scope: 'new' }
@@ -30,6 +33,7 @@ export function currentSky(setting: string | undefined, now = Date.now()): Sky {
 export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const { state, items, startSession, setLoop, setKaiwa } = useStore()
   const [modeOpen, setModeOpen] = useState(false)
+  const [lookOpen, setLookOpen] = useState(false)
   const [villageOpen, setVillageOpen] = useState(false)
   // la chambre : fermée, ouverte, ou en train de se refermer (démontée ensuite : plus rien ne tourne)
   const [room, setRoom] = useState<'off' | 'on' | 'out'>('off')
@@ -113,6 +117,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
           counts={{ all: due.total, ...dueBy }}
           fresh={fresh}
           onLearn={() => { setModeOpen(false); startSession(NEW, 0) }}
+          onLook={() => { setModeOpen(false); setLookOpen(true) }}
           situations={situations}
           onClose={() => setModeOpen(false)}
           onQuick={() => { setModeOpen(false); startSession({ ...REVIEW, cap: QUICK }, 0) }}
@@ -125,6 +130,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
           }}
         />
       )}
+      {lookOpen && <Suspense fallback={null}><Look onClose={() => setLookOpen(false)} /></Suspense>}
       <VillageSheet open={villageOpen} onClose={() => setVillageOpen(false)} />
     </div>
   )
