@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.57.1 — Sora ne se répond plus, accueil plus clair
+
+- **Sora ne se répond plus à lui-même** : le micro reprenait parfois sa voix par le haut-parleur, et il la prenait pour ta réponse. Tant qu'il parle, son écho n'est plus envoyé.
+- **Si un écho passe quand même**, la fausse réplique est retirée de la conversation et Sora attend ta vraie réponse.
+- **Tu peux toujours lui couper la parole** : parle normalement, un peu plus fort que lui, pendant une demi-seconde.
+- **Accueil** : le bonjour en japonais est parti, et **Réviser** a la même forme que **Parler avec Sora**.
+- **Ce qui ne change pas** : les corrections à chaque faute, le mode voiture, le bouton à maintenir pour parler.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.57.1` prise au premier lancement.
+
 ## Nouveautés de la version 1.57 — La baie suit les saisons, et Sora te ment
 
 - **Un décor par saison** derrière les cartes et les phrases : **neige** de décembre à février, **cerisiers** de mars à mai, **feux d'artifice** de juin à août, **érables** de septembre à novembre. Il change tout seul, il n'y a rien à régler.

@@ -10,7 +10,7 @@ import { VillageSheet } from './Village'
 import { RoomScene } from './RoomScene'
 import { BayScene } from './Bay'
 import { Icon } from './ui'
-import { bayHello, bayLight } from '../lib/bay'
+import { bayLight } from '../lib/bay'
 import { ModeSheet, type Launch } from './ModeSheet'
 import { roomBase, roomBooks, roomPoints } from '../lib/room'
 
@@ -95,12 +95,8 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
 
       {room !== 'on' && (
         <>
-          <h1 className="bay-hello" lang="ja">{bayHello(hour)}</h1>
           <button className="bay-go" onPointerDown={preloadKaiwa} onClick={() => setKaiwa(true)}><span>Parler avec Sora</span></button>
-          <button className="bay-rev" onClick={onReview}>
-            {Icon.book()}Réviser
-            {due.total > 0 && <em className="tnum">{due.total} carte{due.total > 1 ? 's' : ''}</em>}
-          </button>
+          <button className="bay-rev" onClick={onReview}><span>Réviser{due.total > 0 && <em className="tnum">{due.total} carte{due.total > 1 ? 's' : ''}</em>}</span></button>
         </>
       )}
 
