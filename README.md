@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.58 — Ton immersion, et toutes tes heures depuis septembre
+
+- **« + Immersion »** dans **Progrès → Aujourd'hui** : ajoute ce que tu fais hors de Kioku (série, musique, cours, vrai échange).
+- **La durée que tu veux** : − et + par 10 minutes, ou **20 min, 30 min, 45 min, 1 h** d'un toucher. Tu peux choisir **un jour passé**, jusqu'au 1er septembre.
+- **Depuis le 1er septembre** : ton total d'heures, avec le détail. Il compte le départ estimé (48 h 45 jusqu'au 9 décembre), puis le **temps réel dans Kioku** (Sora, cartes, écoute) et ton immersion.
+- **Rien n'est compté deux fois** : tes anciennes séances ajoutées à la main comprenaient déjà Kioku, seul le reste s'ajoute.
+- **Une erreur ?** « Retirer » à côté de chaque ajout. Dans **Réglages → Mon japonais**, la ligne ouvre la même feuille.
+
+**À savoir** : le total reste une estimation, car le temps d'avant le 10 décembre n'était pas mesuré en entier.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.58` prise au premier lancement. L'immersion est rangée dans l'historique (`jt:i`), un appareil resté sur l'ancienne version la garde sans l'afficher.
+
 ## Nouveautés de la version 1.57.1 — Sora ne se répond plus, accueil plus clair
 
 - **Sora ne se répond plus à lui-même** : le micro reprenait parfois sa voix par le haut-parleur, et il la prenait pour ta réponse. Tant qu'il parle, son écho n'est plus envoyé.

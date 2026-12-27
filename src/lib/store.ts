@@ -22,7 +22,7 @@ import { KEPT_PREFIX, NEW_PREFIX } from './firsts'
 import { isNaturalId } from './natural'
 import { type CustomCard, type Item, buildCatalog, parseCardId } from './deck'
 import { knownSnap, type KnownSnap } from './roundmem'
-import { addJapaneseTime, undoJapaneseTime, withJapaneseBase } from './jtime'
+import { addImmersion, removeJapaneseTime, withJapaneseBase } from './jtime'
 import { ALL, type Filter, buildPractice, buildQueue, interleave, pickWarmup, withUnlimitedReviews, withMoreNew, exerciseRound, NEW_ROUND } from './queue'
 import { ACHIEVEMENTS, TIERS, buildStats, newlyUnlocked, type Achievement } from './achievements'
 import { ALL_CHALLENGES_BONUS, cardComboBonus, challengeProgress, comboKey, comboStepsReached, listenKey, listenReward, rewardStats, type ListenMode, type ListenReward } from './rewards'
@@ -42,7 +42,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.57.1'
+export const APP_VERSION = '1.58.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -121,6 +121,7 @@ const LS_BACKUP55 = 'kioku:backup:avant-v1.55'
 const LS_BACKUP56 = 'kioku:backup:avant-v1.56'
 const LS_BACKUP57 = 'kioku:backup:avant-v1.57'
 const LS_BACKUP571 = 'kioku:backup:avant-v1.57.1'
+const LS_BACKUP58 = 'kioku:backup:avant-v1.58'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -306,9 +307,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP57)) safeSet(LS_BACKUP57, raw)
   // v1.57.1
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP571)) safeSet(LS_BACKUP571, raw)
+  // v1.58
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP58)) safeSet(LS_BACKUP58, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP571) ?? safeGet(LS_BACKUP57) ?? safeGet(LS_BACKUP56) ?? safeGet(LS_BACKUP55) ?? safeGet(LS_BACKUP54) ?? safeGet(LS_BACKUP531) ?? safeGet(LS_BACKUP53) ?? safeGet(LS_BACKUP522) ?? safeGet(LS_BACKUP521) ?? safeGet(LS_BACKUP52) ?? safeGet(LS_BACKUP51) ?? safeGet(LS_BACKUP502) ?? safeGet(LS_BACKUP501) ?? safeGet(LS_BACKUP50) ?? safeGet(LS_BACKUP491) ?? safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481) ?? safeGet(LS_BACKUP48) ?? safeGet(LS_BACKUP472) ?? safeGet(LS_BACKUP471) ?? safeGet(LS_BACKUP47) ?? safeGet(LS_BACKUP461) ?? safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456) ?? safeGet(LS_BACKUP455) ?? safeGet(LS_BACKUP454) ?? safeGet(LS_BACKUP453) ?? safeGet(LS_BACKUP452) ?? safeGet(LS_BACKUP451) ?? safeGet(LS_BACKUP45) ?? safeGet(LS_BACKUP441) ?? safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP58) ?? safeGet(LS_BACKUP571) ?? safeGet(LS_BACKUP57) ?? safeGet(LS_BACKUP56) ?? safeGet(LS_BACKUP55) ?? safeGet(LS_BACKUP54) ?? safeGet(LS_BACKUP531) ?? safeGet(LS_BACKUP53) ?? safeGet(LS_BACKUP522) ?? safeGet(LS_BACKUP521) ?? safeGet(LS_BACKUP52) ?? safeGet(LS_BACKUP51) ?? safeGet(LS_BACKUP502) ?? safeGet(LS_BACKUP501) ?? safeGet(LS_BACKUP50) ?? safeGet(LS_BACKUP491) ?? safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481) ?? safeGet(LS_BACKUP48) ?? safeGet(LS_BACKUP472) ?? safeGet(LS_BACKUP471) ?? safeGet(LS_BACKUP47) ?? safeGet(LS_BACKUP461) ?? safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456) ?? safeGet(LS_BACKUP455) ?? safeGet(LS_BACKUP454) ?? safeGet(LS_BACKUP453) ?? safeGet(LS_BACKUP452) ?? safeGet(LS_BACKUP451) ?? safeGet(LS_BACKUP45) ?? safeGet(LS_BACKUP441) ?? safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)
@@ -439,9 +442,9 @@ interface Store {
   editCustom: (id: string, c: { jp: string; kana: string; fr: string; note?: string }) => void
   deleteCustom: (id: string) => void
   startSession: (f?: Filter, extra?: number, opts?: { warm?: number; typeTr?: boolean }) => void
-  /** v1.30 : ajoute une séance de japonais (minutes) au temps total estimé ; et annule la dernière */
-  addJpTime: (min: number) => void
-  undoJpTime: () => void
+  /** v1.58 : ajoute de l'immersion hors de Kioku (minutes, moment) ; et retire un ajout */
+  addImmersion: (min: number, at?: number) => void
+  removeJpTime: (t: number) => void
   /** Pause entre deux manches : passe à la manche suivante. */
   continueRound: () => void
   /** Pause entre deux manches : arrête la séance (les cartes restantes attendent la prochaine séance). */
@@ -708,8 +711,8 @@ export const useStore = create<Store>((set, get) => {
 
     updateSettings: (patch) => commit({ settings: { ...get().state.settings, ...patch, _t: Date.now() } }),
 
-    addJpTime: (min) => commit({ ach: addJapaneseTime(get().state.ach, min, Date.now()) }),
-    undoJpTime: () => commit({ ach: undoJapaneseTime(get().state.ach) }),
+    addImmersion: (min, at = Date.now()) => commit({ ach: addImmersion(get().state.ach, min, at) }),
+    removeJpTime: (t) => commit({ ach: removeJapaneseTime(get().state.ach, t) }),
 
     /** Astuce personnelle sur une carte déjà vue : voyage avec la carte (même format de sauvegarde). */
     setMemo: (cardKey, text) => {

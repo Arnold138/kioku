@@ -5,7 +5,7 @@
 import type { Item } from './deck'
 import { dayKey, dayNumber, isKnown } from './scheduler'
 import { dayTotal, type AppState } from './state'
-import { japaneseTime } from './jtime'
+import { japaneseTime, JT_COUNTED_FROM } from './jtime'
 import { estimateLevel, MILESTONES, type Milestone } from './level'
 import { KEPT_PREFIX, NEW_PREFIX } from './firsts'
 import { KW_PREFIX, keyToDay } from './recap'
@@ -45,6 +45,32 @@ export function daySum(state: AppState, talks: Talk[], dn: number): DaySum {
   const cards = min(dayTotal(state, dayKey(dn)).sec)
   const other = japaneseTime(state.ach).entries.filter((e) => dayNumber(e.t) === dn).reduce((n, e) => n + e.min, 0)
   return { dn, sora, cards, other, total: sora + cards + other }
+}
+
+// ───────── Depuis le 1er septembre ─────────
+export interface SinceStart { base: number; app: number; sessions: number; immersion: number; total: number } // minutes
+
+/**
+ * v1.58 — Toutes les heures de japonais : le départ estimé (jusqu'au 9 décembre), puis le temps réel dans Kioku
+ * (Sora, cartes, écoute) et l'immersion ajoutée. Les anciennes séances ajoutées à la main comprenaient déjà Kioku :
+ * ce jour-là, on garde le plus grand des deux, pour ne rien compter deux fois.
+ */
+export function sinceStart(state: AppState, talks: Talk[], today: number): SinceStart {
+  const jt = japaneseTime(state.ach)
+  const old = new Map<number, number>()
+  let immersion = 0
+  for (const e of jt.entries) {
+    if (e.imm) immersion += e.min
+    else old.set(dayNumber(e.t), (old.get(dayNumber(e.t)) ?? 0) + e.min)
+  }
+  let app = 0, sessions = 0
+  for (const [dn, m] of old) if (dn < JT_COUNTED_FROM) sessions += m
+  for (let dn = JT_COUNTED_FROM; dn <= today; dn++) {
+    const d = daySum(state, talks, dn)
+    app += d.sora + d.cards
+    sessions += Math.max(0, (old.get(dn) ?? 0) - d.sora - d.cards)
+  }
+  return { base: jt.base, app, sessions, immersion, total: jt.base + app + sessions + immersion }
 }
 
 export interface DayBilan extends DaySum {

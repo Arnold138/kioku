@@ -5,7 +5,8 @@ import { dayKey, dayNumber } from '../lib/scheduler'
 import type { Item } from '../lib/deck'
 import { fmtHours as hours } from '../lib/jtime'
 import { shortDate, buildRecap } from '../lib/recap'
-import { dayBilan, daySum, HORIZON, mergeTalks, speakForecast, usualMinutes, wordForecast, type DaySum, type SpeakForecast, type WordForecast } from '../lib/bilan'
+import { dayBilan, daySum, HORIZON, mergeTalks, sinceStart, speakForecast, usualMinutes, wordForecast, type DaySum, type SpeakForecast, type WordForecast } from '../lib/bilan'
+import { ImmersionSheet } from './Immersion'
 import { loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
 import { loadLocal, loadMemory } from '../lib/kaiwa/memory'
 import { chosenJlpt } from '../lib/kaiwa/level'
@@ -14,7 +15,7 @@ import { lastJlpt } from '../lib/kaiwa/estimate'
 const SRC = [
   { k: 'sora', label: 'Sora' },
   { k: 'cards', label: 'Cartes et écoute' },
-  { k: 'other', label: 'Ajouté à la main' },
+  { k: 'other', label: 'Immersion' },
 ] as const
 
 // « 17 min » ne se coupe jamais en fin de ligne
@@ -125,6 +126,8 @@ export default function Bilan() {
   const jlpt = chosenJlpt() ?? lastJlpt(mem)
   const speak = useMemo(() => speakForecast(mem, talks, today, jlpt), [mem, talks, today, jlpt])
   const talk = speak && speakText(speak, today)
+  const since = useMemo(() => sinceStart(state, talks, today), [state.daily, state.ach, talks, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [imm, setImm] = useState(false)
 
   return (
     <>
@@ -141,12 +144,18 @@ export default function Bilan() {
             <div key={k}>
               <i className={'bl-' + k} aria-hidden="true" />
               <span className="grow">{label}
-                <small>{k === 'sora' ? `${plural(b.talks, 'conversation')} · ${plural(b.turns, 'phrase dite', 'phrases dites')}` : k === 'cards' ? (b.answers ? plural(b.answers, 'réponse') : 'Écoute en boucle') : 'Immersion, cours, vidéos'}</small>
+                <small>{k === 'sora' ? `${plural(b.talks, 'conversation')} · ${plural(b.turns, 'phrase dite', 'phrases dites')}` : k === 'cards' ? (b.answers ? plural(b.answers, 'réponse') : 'Écoute en boucle') : 'Hors de Kioku, ajoutée par toi'}</small>
               </span>
               <b className="tnum">{fmtHours(b[k])}</b>
             </div>
           ))}
         </div>
+
+        <div className="bl-imm">
+          <button className="bl-add" onClick={() => setImm(true)}>+ Immersion</button>
+          <button className="bl-since" onClick={() => setImm(true)}><small>Depuis le 1er septembre</small><b className="tnum">{fmtHours(since.total)}</b></button>
+        </div>
+        <ImmersionSheet open={imm} onClose={() => setImm(false)} talks={talks} day={dn} />
 
         <Week days={days} dn={dn} today={today} onPick={setDn} />
 
