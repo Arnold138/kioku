@@ -52,7 +52,7 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   }
   if (s.checks?.length) {
     const ok = s.checks.filter((x) => x >= 0).sort((a, b) => a - b)
-    out.push(`correcteur : ${ok.length ? `médiane ${(ok[Math.floor(ok.length / 2)] / 1000).toFixed(1)} s · ` : ''}${s.checks.length - ok.length} sans réponse sur ${s.checks.length}`)
+    out.push(`correcteur : ${ok.length ? `médiane ${(ok[Math.floor(ok.length / 2)] / 1000).toFixed(1)} s · ` : ''}${s.checks.length - ok.length} sans réponse sur ${s.checks.length}${s.deaf || s.reheard ? ` · rien entendu : ${s.deaf ?? 0} · rattrapés à la réécoute : ${s.reheard ?? 0}` : ''}`)
   }
   const calls = Object.entries(getTally())
   if (calls.length) {

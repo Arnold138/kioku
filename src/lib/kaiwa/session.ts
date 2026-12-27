@@ -120,6 +120,9 @@ export interface Snapshot {
   waits?: number[]
   /** v1.52.1 : temps de réponse du correcteur (ms, -1 = pas de réponse), pour le journal */
   checks?: number[]
+  /** v1.53.1 : contrôles où le correcteur n'a rien entendu, et ceux rattrapés par la réécoute */
+  deaf?: number
+  reheard?: number
   /** Voiture : réseau perdu, Kioku se reconnecte tout seul */
   offline?: boolean
   /** Voiture : il a dit « pause » ; Sora se tait jusqu'à « reprends » */
@@ -1374,6 +1377,8 @@ export class KaiwaSession {
     try {
       const r = await call<CheckResult>('check', { audio: chunks.length >= 5 ? toBase64(toWav(chunks)) : undefined, mime: 'audio/wav', heard, sora, level: this.s.level, jlpt: this.s.jlpt, weak: this.o.weak, goals: this.o.goals })
       note(Date.now() - t0)
+      if (r && !r.heard?.trim()) this.s = { ...this.s, deaf: (this.s.deaf ?? 0) + 1 }
+      else if (r?.again) this.s = { ...this.s, reheard: (this.s.reheard ?? 0) + 1 }
       return r
     } catch { note(-1); return null }
   }
@@ -1390,7 +1395,8 @@ export class KaiwaSession {
     this.noteCheck(c, turn)
     this.countGoals(c, turn)
     if (turn !== this.turnNo) this.sendGoal() // Sora a déjà fini de répondre
-    if (c && turn === this.turnNo) this.judged = true
+    // v1.53.1 : s'il n'a rien entendu, il n'a rien jugé : les fautes notées par Sora comptent
+    if (c && c.heard?.trim() !== '' && turn === this.turnNo) this.judged = true
     // v1.50.1 : chaque vraie erreur, même petite, est reprise à voix haute
     const wrong = !this.s.explaining && !this.turnActed && needsPause(c)
     if (wrong && this.soraPauses(turn)) {
