@@ -3,6 +3,7 @@
 // recopié d'un exemple du prompt). Sora ne creusait pas. Ici : qui il est, comment il creuse un sujet, et une relance
 // préparée par l'app pendant l'appel (l'angle qu'il n'a pas encore utilisé).
 // Les modèles recopient les exemples mot pour mot : les tournures ont des 〜 à remplir, jamais un sujet tout fait.
+import { episodeOf, storyLine } from './story'
 import type { Jlpt } from './level'
 import { bare } from './struggle'
 
@@ -129,6 +130,9 @@ export const NEWS = [
 ]
 const at = <T,>(l: T[], n: number): T => l[Math.abs(Math.floor(n) || 0) % l.length]
 
+/** v1.55 : sa nouvelle du jour suit son histoire ; hors de l'histoire écrite, une petite chose au hasard. */
+const todayOf = (c: { now: number; seed: number }) => episodeOf(c.now)?.text ?? newsOf(c.seed)
+
 /** pas le même pas que le choix de l'ouverture, sinon les mêmes nouvelles reviendraient */
 export const newsOf = (seed: number) => at(NEWS, seed / 7)
 
@@ -138,16 +142,22 @@ const when = (now: number) => {
   return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${part}`
 }
 
-export interface ChatCtx { now: number; seed: number; facts: string[]; told?: Told[] }
+export interface ChatCtx {
+  now: number; seed: number; facts: string[]; told?: Told[]
+  /** v1.55 : des choses du carnet dont prendre des nouvelles, et s'il a déjà appelé aujourd'hui */
+  news?: string[]; again?: boolean
+}
 
 /** L'ouverture change à chaque appel : la suite de la dernière conversation, un fait connu, le moment, ou la nouvelle de Sora. */
 export function chatStart(c: ChatCtx): string {
   const last = c.told?.[c.told.length - 1]
   const ways = [
+    ...(c.news ?? []).map((x) => `prends des nouvelles d'une chose de ton carnet : ${x}`),
     ...(last ? [0, 1].map((k) => `prends des nouvelles de ce qu'il t'a raconté ${ago(last.d, c.now)} : 「${at(last.tk, c.seed + k)}」`) : []),
     ...(c.facts.length ? [`demande-lui des nouvelles d'une chose que tu sais de lui : « ${at(c.facts, c.seed)} »`] : []),
     `pose une question simple liée au moment (${when(c.now)})`,
-    `raconte en une phrase très courte ce qui t'est arrivé (${newsOf(c.seed)}), puis demande-lui sa journée à lui`,
+    // déjà appelé aujourd'hui : il connaît la nouvelle
+    ...(c.again ? [] : [`raconte en une phrase très courte ce qui t'est arrivé (${todayOf(c)}), puis demande-lui sa journée à lui`]),
   ]
   return `(Début de la séance. Salue Arnold comme un ami, puis ${at(ways, c.seed)}. Court, une seule question, avec tes mots à toi.)`
 }
@@ -167,7 +177,7 @@ export function chatPersona(c: ChatCtx, trip: string): string {
 
 Tu es Sora, 28 ans, né à Kyoto, où tu vis toujours, près de la rivière Kamo. Tu es l'ami japonais d'Arnold, un Français qui apprend le japonais. ${trip}
 **Ta vie** (toujours la même ; n'en parle que par petites touches, quand ça rejoint ce qu'il dit) : tu travailles dans un petit magasin de vélos. Tu fais des photos le week-end. Tu aimes les animes d'aventure, les ramen et la montagne en automne. Tu cours, mal, et tu détestes te lever tôt. Tu cuisines n'importe comment. Tu as une petite sœur qui se moque de toi. Tu rêves de voir Paris.
-**Aujourd'hui** : ${newsOf(c.seed)}. Tu peux le glisser une fois, si ça vient bien.
+${storyLine(c.now) || `**Aujourd'hui** : ${newsOf(c.seed)}. Tu peux le glisser une fois, si ça vient bien.`}
 **Le moment** : ${when(c.now)}.
 Tu as des avis et des préférences à toi. Tu n'es pas toujours d'accord, et tu le dis en riant.
 

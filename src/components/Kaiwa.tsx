@@ -10,8 +10,9 @@ import { buildVocab } from '../lib/kaiwa/vocab'
 import { activityOf } from '../lib/kaiwa/activities'
 import { buildPrompt, seedOf } from '../lib/kaiwa/prompt'
 import { chatStart, toldFrom } from '../lib/kaiwa/chat'
+import { askFor, carnetLine, catchUp, daysAgo, daysOf, dayName, forget, livesOf, loadCarnet, newsFrom, syncCarnet, type Kind, type Page } from '../lib/kaiwa/carnet'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, LS_PREFS, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
-import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
+import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, isChat, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
 import { GROUPS, placeOf, PLACES, withPlace, type Heard } from '../lib/kaiwa/places'
@@ -52,6 +53,7 @@ export function Kaiwa() {
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs)
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n })
   const [mem, setMem] = useState<KaiwaMemory>(() => loadLocal())
+  const [carnet, setCarnet] = useState<Page[]>([])
   const [status, setStatus] = useState<ApiStatus | null>(null)
   const [statusErr, setStatusErr] = useState<KaiwaError | null>(null)
   const [sceneId, setSceneIdState] = useState<string>(() => sceneOfDay(loadLocal().reps).id)
@@ -70,9 +72,11 @@ export function Kaiwa() {
   const alive = useRef(true)
   const estimate = async () => {
     const m = await flushEvals()
+    const pages = await loadCarnet()
     if (m) awardSora(soraTrophies(m.sessions))
     if (!alive.current) return
     if (m) setMem(m)
+    setCarnet(pages)
     setEnded((e) => (e ? { ...e, pending: false } : e))
   }
 
@@ -94,6 +98,15 @@ export function Kaiwa() {
       if (!picked.current) setSceneIdState(sceneOfDay(m.reps).id)
       void estimate() // une note restée en attente (hors ligne, app fermée) arrive maintenant
     })
+    // v1.55 : le carnet de l'appareil tout de suite, puis celui des autres appareils, puis les discussions jamais notées
+    void (async () => {
+      const show = (l: Page[] | null) => { if (alive && l) setCarnet(l) }
+      show(await loadCarnet())
+      show(await syncCarnet())
+      const wait = pendingPages()
+      await new Promise((ok) => setTimeout(ok, 4000)) // d'abord l'écran, et l'envoi des textes en attente
+      if (alive) show(await catchUp(wait))
+    })()
     getStatus().then((s) => alive && setStatus(s)).catch((e) => alive && setStatusErr(e instanceof KaiwaError ? e : new KaiwaError(String(e))))
     return () => {
       alive = false
@@ -164,9 +177,12 @@ export function Kaiwa() {
     const voiceHelp = inCar || prefs.fr === 'voice'
     const now = Date.now()
     const act = activityOf(sc, { rep: repOf(done), jlpt, errors: errs, seed: seedOf(now) })
-    const told = toldFrom(mem.sessions)
-    const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now, voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), told, car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: !isChat(sc.kind), chat: isChat(sc.kind), start: act?.start, stay: act?.stay, game: act?.game, ...(sc.kind === 'libre' ? { start: chatStart({ now, seed: seedOf(now), facts: mem.facts, told }) } : {}), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    // v1.55 : le carnet d'abord ; ses phrases telles quelles seulement pour une discussion pas encore notée
+    const chat = isChat(sc.kind)
+    const noted = carnet[carnet.length - 1]?.at ?? 0
+    const told = toldFrom(mem.sessions.filter((l) => l.d > noted + 60_000))
+    const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now, voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), told, ...(chat ? { carnet: carnetLine(carnet, now) } : {}), car: inCar })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: !isChat(sc.kind), chat: isChat(sc.kind), start: act?.start, stay: act?.stay, game: act?.game, ...(sc.kind === 'libre' ? { start: chatStart({ now, seed: seedOf(now), facts: carnet.length ? livesOf(carnet).map((x) => x.text) : mem.facts, told, news: newsFrom(carnet, now, seedOf(now)), again: mem.sessions.some((l) => l.scene === 'libre' && daysAgo(l.d, now) === 0) }) } : {}), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
     setUsedMode(m)
@@ -211,6 +227,7 @@ export function Kaiwa() {
     await s.stop()
     releaseMic()
     logSession(s)
+    const logId = logCtx.current?.id
     logCtx.current = null
     void flushLogs()
     const sn = s.snapshot
@@ -229,7 +246,7 @@ export function Kaiwa() {
       const judged = isJudged(sn)
       setEnded({ d: now, counted, pending: judged })
       awardSora(soraTrophies(m.sessions, sn, scene.id))
-      if (judged) { queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(playing), sn.jlpt))); void estimate() }
+      if (judged) { queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(playing), sn.jlpt), logId && isChat(scene.kind) ? { id: logId, scene: scene.id, ...askFor(carnet, now) } : undefined)); void estimate() }
       setPhase('bilan')
       if (car) void speakFr('C\'est enregistré. À bientôt !')
       getStatus().then(setStatus).catch(() => {})
@@ -271,6 +288,8 @@ export function Kaiwa() {
           errs={errs.map((e) => e.point)}
           jlpt={jlpt}
           sessions={mem.sessions}
+          carnet={carnet}
+          erase={(kind, text, page) => void forget(kind, text, page).then(setCarnet)}
           pick={setSceneId}
           prefs={prefs}
           setPrefs={setPrefs}
@@ -299,9 +318,10 @@ const scenesOf = (g: string): Scene[] => Object.keys(PLACES).filter((id) => PLAC
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
   errs: string[]; jlpt?: Jlpt; sessions?: SessionLog[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number
+  carnet?: Page[]; erase?: (kind: Kind, text: string, page?: string) => void
   reopen?: boolean; go: (inCar?: boolean) => void; talk: (inCar?: boolean) => void
 }) {
-  const [sheet, setSheet] = useState<'mission' | 'options' | null>(p.reopen ? 'mission' : null)
+  const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | null>(p.reopen ? 'mission' : null)
   const [more, setMore] = useState(false)
   // v1.50 : les thèmes rangés par moment du voyage ; un seul groupe ouvert à la fois
   const [group, setGroup] = useState<string | null>(null)
@@ -319,6 +339,7 @@ export function Setup(p: {
   // v1.49.1 : la discussion libre se lance sans attendre la réponse du serveur (le bouton restait gris sur un réseau lent)
   const canTalk = canGo || (!p.status && !p.statusErr)
   const go = (inCar = false) => { closeMission(); p.go(inCar) }
+  const nbDays = daysOf(p.carnet ?? []).length
   const row = (s: Scene, sub: ReactNode) => (
     <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
       <span><b>{s.title}</b><small>{sub}</small></span>
@@ -370,6 +391,10 @@ export function Setup(p: {
         {/* v1.44.2 : les minutes ne s'affichent que quand il en reste moins de 30 */}
         {p.status && !empty && p.left < 1800 && <p className="kw-fine tnum">Il reste {mins(p.left)} min ce mois-ci.</p>}
 
+        <button className="sp-row" onClick={() => setSheet('carnet')}>
+          <span><b>Carnet de Sora</b><small>{nbDays ? `Il se souvient de ${nbDays} jour${nbDays > 1 ? 's' : ''} avec toi` : 'Ce qu\'il retiendra de vos discussions'}</small></span>
+        </button>
+
         <p className="sp-sec">Discuter d'un sujet</p>
         {TOPIC_GROUPS.map((g) => fold(g.id, g.title, sujetsOf(g.id), (id) => topicOf(id)!.short))}
         <p className="sp-sec">Thèmes de voyage</p>
@@ -412,6 +437,8 @@ export function Setup(p: {
         </div>
       </Sheet>
 
+      <Sheet open={sheet === 'carnet'} onClose={() => setSheet(null)}><Carnet pages={p.carnet ?? []} erase={p.erase} /></Sheet>
+
       <Sheet open={sheet === 'options'} onClose={() => setSheet(null)}>
         <div className="sp-sheet">
           <h2>Sora</h2>
@@ -433,6 +460,39 @@ export function Setup(p: {
         </div>
       </Sheet>
     </>
+  )
+}
+
+/** v1.55 : ce que Sora a retenu. Toucher la croix, puis « Effacer » : il oublie la ligne. */
+export function Carnet({ pages, erase }: { pages: Page[]; erase?: (kind: Kind, text: string, page?: string) => void }) {
+  const [ask, setAsk] = useState<string | null>(null)
+  const now = Date.now()
+  const line = (kind: Kind, text: string, page?: string) => {
+    const k = `${kind}|${page ?? ''}|${text}`
+    return (
+      <li key={k}>
+        <span>{kind === 'sora' && <small>Sora </small>}{text}</span>
+        {ask === k
+          ? <button className="sp-forget on" onClick={() => { setAsk(null); erase?.(kind, text, page) }}>Effacer</button>
+          : <button className="sp-forget" onClick={() => setAsk(k)} aria-label={`Faire oublier : ${text}`}>×</button>}
+      </li>
+    )
+  }
+  const lives = livesOf(pages)
+  const days = daysOf(pages).filter((d) => d.pages.some((x) => x.jour.length || x.sora.length))
+  return (
+    <div className="sp-sheet sp-carnet">
+      <h2>Carnet de Sora</h2>
+      <small>Il le relit avant chaque discussion et le remplit après.</small>
+      {!lives.length && !days.length && <p className="sp-here">Encore vide. Parle avec Sora en discussion libre ou sur un sujet : ce que tu racontes s'écrit ici.</p>}
+      {lives.length > 0 && <><h3>Ce qu'il sait de toi</h3><ul>{[...lives].reverse().map((x) => line('vie', x.text))}</ul></>}
+      {days.map((d) => (
+        <section key={d.at}>
+          <h3>{daysAgo(d.at, now) === 0 ? 'Aujourd\'hui' : daysAgo(d.at, now) === 1 ? 'Hier' : dayName(d.at)}</h3>
+          <ul>{[...d.pages].reverse().flatMap((x) => [...x.jour.map((t) => line('jour', t, x.id)), ...x.sora.map((t) => line('sora', t, x.id))])}</ul>
+        </section>
+      ))}
+    </div>
   )
 }
 
