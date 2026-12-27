@@ -7,7 +7,7 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 ## Nouveautés de la version 1.55 — Sora se souvient de toi, et vit sa vie
 
 - **Le carnet de Sora** : après chaque discussion (libre ou sur un sujet), il note **jour par jour** ce que tu as raconté, et ce qu'il sait de toi. **Il le relit avant la discussion suivante** et te demande la suite, comme un copain.
-- **Plus de 2 mois de mémoire** : les deux dernières semaines en détail, le reste en plus court. Ses pages restent 120 jours dans l'app.
+- **6 mois de mémoire** : les dernières semaines en détail, puis chaque jour en une ligne pendant 2 mois, puis chaque semaine en quelques souvenirs, **toujours les mêmes**. Ce qu'il sait de toi reste.
 - **Tu peux le lire** : « Carnet de Sora », sous la discussion libre. La croix lui fait **oublier** une ligne.
 - **Rien ne se perd** : si l'app se ferme d'un coup ou si le réseau coupe, la discussion est relue à la prochaine ouverture (deux au plus à la fois).
 - **Sora a sa propre histoire** : un épisode par jour, du 27 décembre au 28 février. Un vieux vélo français à réparer, une course de 10 km, un chat au magasin, sa sœur Mio qui déménage. Il te raconte où il en est, et ne se contredit pas d'un jour à l'autre.

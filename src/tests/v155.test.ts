@@ -76,8 +76,25 @@ describe('v1.55 — le carnet', () => {
     const long = pages.map((p) => ({ ...p, jour: p.jour.map((x) => x.padEnd(140, ' et encore')) }))
     const l = carnetLine(long, NOW)
     expect(l).toContain('il y a 60 jours')
-    expect(l.length).toBeLessThan(17_000)
+    expect(l.length).toBeLessThan(21_000)
     expect(t).toContain('La chose 3-0'.replace('La', 'la'))
+  })
+  it('6 mois : condensés par semaine, avec toujours les mêmes souvenirs, et qui il est reste', async () => {
+    const { carnetLine } = await load()
+    const long = (x: string) => x.padEnd(140, ' et encore')
+    const pages = Array.from({ length: 180 }, (_, d) => [0, 1].map((k) => page(`${d}-${k}`, NOW - d * D + k, {
+      vie: [`Fait ${d}-${k}.`], jour: [long(`Chose ${d}-${k}.`), long(`Autre ${d}-${k}.`)],
+    }))).flat().sort((a, b) => a.at - b.at)
+    const t = carnetLine(pages, NOW)
+    expect(t).toContain('il y a 61 jours')
+    expect(t).toMatch(/semaine du \d+ août \(il y a 2[56] semaines\)/)
+    expect(t).toContain('Fait 179-0')
+    expect(t).toContain('Fait 0-1')
+    expect(t.length).toBeLessThan(24_000)
+    // une semaine passée depuis longtemps ne change pas quand le temps avance
+    const weeks = (x: string) => [...x.matchAll(/semaine du (.+?) \(.*?\) : (.+)/g)].map((m) => `${m[1]} ${m[2]}`)
+    const later = weeks(carnetLine(pages, NOW + 5 * D))
+    for (const w of weeks(t).slice(2)) expect(later).toContain(w)
   })
   it('une discussion à 1 h du matin compte pour la veille', async () => {
     const { daysAgo, daysOf } = await load()

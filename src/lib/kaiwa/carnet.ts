@@ -23,8 +23,8 @@ export interface Page {
 export type Kind = 'vie' | 'jour' | 'sora'
 
 const DAY = 86400_000
-/** pages gardées sur l'appareil et relues : largement plus de 2 mois */
-export const KEEP_DAYS = 120
+/** pages gardées sur l'appareil et relues : un peu plus de 6 mois */
+export const KEEP_DAYS = 200
 const MAX: Record<Kind, number> = { vie: 5, jour: 7, sora: 3 }
 
 const list = (x: unknown, max: number): string[] =>
@@ -66,15 +66,37 @@ export function daysOf(pages: Page[]): Day[] {
   return [...m.entries()].sort((a, b) => b[0] - a[0]).map(([, d]) => d)
 }
 
-const MAX_CHARS = 14_000
+const MAX_CHARS = 19_000
+/** au-delà, un souvenir par semaine et plus par jour */
+const DAILY = 62
+
+/** Les faits durables à relire. S'il y en a trop, on garde les plus anciens (qui il est) et les plus récents. */
+export function knownOf(pages: Page[]): string[] {
+  const l = livesOf(pages).map((x) => x.text)
+  return l.length <= 120 ? l : [...l.slice(0, 40), ...l.slice(-80)]
+}
+
+const short = (t: string) => (t.length > 90 ? `${t.slice(0, 89).trimEnd()}…` : t)
+/** Les vieux jours, condensés par semaine du calendrier : le choix ne dépend pas de la date du jour, donc Sora garde toujours les mêmes souvenirs. */
+function weeksOf(days: Array<{ at: number; said: string[] }>, now: number): string[] {
+  const m = new Map<number, string[]>()
+  for (const d of days) {
+    const k = new Date(dayKey(d.at))
+    k.setDate(k.getDate() - ((k.getDay() + 6) % 7))
+    m.set(k.getTime(), [d.said[0], ...(m.get(k.getTime()) ?? [])])
+  }
+  return [...m.entries()].map(([k, said]) => `  - semaine du ${new Date(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} (il y a ${Math.round((dayKey(now) - k) / (7 * DAY))} semaines) : ${[...new Set(said)].slice(0, 3).map(short).join(' ; ')}`)
+}
 /** choses gardées par jour : cette semaine, la semaine d'avant, ce mois-ci, avant. Si ça ne tient pas, on raccourcit d'abord les jours récents. */
 const PER_DAY = [[8, 4, 2, 1], [5, 3, 1, 1], [3, 2, 1, 1], [2, 1, 1, 1]]
-/** Ce que Sora relit avant l'appel. Les jours récents en détail, les anciens en une ligne : 2 mois tiennent, tous les jours y sont. */
+/** Ce que Sora relit avant l'appel. Les jours récents en détail, les anciens en une ligne : 2 mois jour par jour, puis 6 mois semaine par semaine. */
 export function carnetLine(pages: Page[], now: number): string {
   if (!pages.length) return ''
-  const vie = livesOf(pages).slice(-60).map((x) => x.text)
-  const days = daysOf(pages).map((d) => ({ at: d.at, n: daysAgo(d.at, now), said: [...new Set(d.pages.flatMap((p) => p.jour))] })).filter((d) => d.said.length && d.n <= KEEP_DAYS)
-  const rowsFor = ([week, two, month, old]: number[]) => days.map((d) => `  - ${dayName(d.at)} (${agoText(d.n)}) : ${d.said.slice(0, d.n <= 7 ? week : d.n <= 14 ? two : d.n <= 30 ? month : old).join(' ; ')}`)
+  const vie = knownOf(pages)
+  const all = daysOf(pages).map((d) => ({ at: d.at, n: daysAgo(d.at, now), said: [...new Set(d.pages.flatMap((p) => p.jour))] })).filter((d) => d.said.length && d.n <= KEEP_DAYS)
+  const days = all.filter((d) => d.n <= DAILY)
+  const weeks = weeksOf(all.filter((d) => d.n > DAILY), now)
+  const rowsFor = ([week, two, month, old]: number[]) => days.map((d) => `  - ${dayName(d.at)} (${agoText(d.n)}) : ${d.said.slice(0, d.n <= 7 ? week : d.n <= 14 ? two : d.n <= 30 ? month : old).join(' ; ')}`).concat(weeks)
   const size = (l: string[]) => l.reduce((a, x) => a + x.length + 1, 0)
   const rows = PER_DAY.map(rowsFor).find((l) => size(l) <= MAX_CHARS) ?? rowsFor(PER_DAY[3])
   while (size(rows) > MAX_CHARS) rows.pop()
@@ -163,7 +185,7 @@ export const linesOf = (txt: string): Array<{ role: 'model' | 'user'; text: stri
   txt.split('\n').flatMap((l) => { const m = /^(S|S\(fr\)|A): (.+)$/.exec(l); return m ? [{ role: m[1] === 'A' ? 'user' as const : 'model' as const, text: m[2].slice(0, 300) }] : [] }).slice(-240)
 
 /** Ce que la relecture doit savoir pour remplir une page. */
-export const askFor = (pages: Page[], at: number) => ({ day: dayName(at), known: livesOf(pages).slice(-60).map((x) => x.text) })
+export const askFor = (pages: Page[], at: number) => ({ day: dayName(at), known: knownOf(pages) })
 
 /**
  * Une discussion sans page (app fermée d'un coup, réseau coupé, quota atteint) est relue à partir de son texte.
