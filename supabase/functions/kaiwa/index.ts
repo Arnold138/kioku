@@ -375,7 +375,7 @@ async function translate(b: { text: string }) {
 const CHECK_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    heard: { type: 'STRING', description: "ce qu'Arnold a vraiment dit, transcrit fidèlement avec ses fautes et sa prononciation réelle (kana/kanji), sans corriger" },
+    heard: { type: 'STRING', description: "ce qu'Arnold a vraiment dit, transcrit fidèlement avec ses fautes et sa prononciation réelle (kana/kanji), sans corriger ; vide seulement si on n'entend aucune parole" },
     lang: { type: 'STRING', enum: ['ja', 'fr', 'none'], description: 'langue principale de sa phrase ; none s’il ne dit rien de clair' },
     verdict: { type: 'STRING', enum: ['ok', 'small', 'big'], description: 'ok : correcte et naturelle ; small : correcte mais raide ; big : incorrecte (même compréhensible)' },
     type: { type: 'STRING', enum: ['particule', 'vocabulaire', 'conjugaison', 'prononciation', 'ordre', 'naturel', 'autre'] },
@@ -403,16 +403,28 @@ async function check(b: { goals?: string[]; audio?: string; mime?: string; heard
   const weak = (Array.isArray(b.weak) ? b.weak : []).slice(0, 3).map((w) => String(w).slice(0, 30)).join('、')
   const goals = (Array.isArray(b.goals) ? b.goals : []).slice(0, 3).map((g, i) => `${i + 1}. ${String(g).slice(0, 120)}`).join(' ; ')
   const schema = goals ? { ...CHECK_SCHEMA, properties: { ...CHECK_SCHEMA.properties, goals: CHECK_GOALS }, required: [...CHECK_SCHEMA.required, 'goals'] } : CHECK_SCHEMA
-  const parts: unknown[] = []
-  if (b.audio) parts.push({ inlineData: { mimeType: b.mime || 'audio/wav', data: b.audio } })
-  parts.push({ text: `Sora (son partenaire) venait de dire : 「${String(b.sora ?? '').slice(0, 300)}」\nTranscription automatique de sa réponse (peut être déjà « corrigée » par erreur, fie-toi d'abord à l'audio) : 「${String(b.heard ?? '').slice(0, 300)}」\nPalier : ${b.level ?? 3} sur 5.${weak ? `\nSes points à surveiller : ${weak}` : ''}${goals ? `\nObjectifs de la scène : ${goals}` : ''}` })
-  const res = await generate('text', {
+  const said = String(b.heard ?? '').trim().slice(0, 300)
+  // v1.53.1 : le correcteur part souvent avant la transcription. On le dit, au lieu de lui montrer une réponse vide.
+  const ask = (again = false) => [
+    ...(b.audio ? [{ inlineData: { mimeType: b.mime || 'audio/wav', data: b.audio } }] : []),
+    { text: `Sora (son partenaire) venait de dire : 「${String(b.sora ?? '').slice(0, 300)}」\n${said || !b.audio ? `Transcription automatique de sa réponse (peut être déjà « corrigée » par erreur, fie-toi d'abord à l'audio) : 「${said}」` : "La transcription automatique de sa réponse n'est pas encore arrivée : écoute l'audio, transcris dans heard ce qu'il dit, puis juge."}${again ? "\nUne première écoute n'a rien donné. Réécoute tout l'audio, sa voix peut être faible ou arriver tard. Si on n'entend vraiment aucune parole, garde heard vide et lang none : n'invente rien." : ''}\nPalier : ${b.level ?? 3} sur 5.${weak ? `\nSes points à surveiller : ${weak}` : ''}${goals ? `\nObjectifs de la scène : ${goals}` : ''}` },
+  ]
+  const body = (again = false) => ({
     systemInstruction: { parts: [{ text: `Tu es un correcteur de japonais exigeant mais juste pour Arnold, un Français de niveau JLPT ${jlptOf(b.jlpt) ?? 'N4-N3'}, qui parle avec un partenaire japonais. Écoute sa réponse et juge-la. Sois franc : une phrase qu'un Japonais comprendrait mais qui n'est pas correcte est « big » (mauvais mot, mauvaise particule, mauvaise conjugaison, ordre faux, mot qui manque, ou prononciation qui change le mot : voyelle longue oubliée おばさん/おばあさん, っ oublié きて/きって, ん, つ/す, ら行…). Une formule juste en soi mais qui ne va pas avec la situation est aussi « big » (はじめまして à un serveur, こんにちは en partant, ください tout seul…) : dans explain, dis ce qu'on dit à ce moment-là. Une phrase correcte mais raide ou peu naturelle est « small ». Une phrase correcte et naturelle, ou une simple réponse courte correcte (はい, そうです…), est « ok ». S'il parle français ou ne dit rien de clair, verdict ok et lang fr ou none. Une phrase simple, courte mais juste est « ok » : ne lui demande jamais une tournure plus avancée que son niveau, ni un registre différent. Si ta phrase corrigée est la même que la sienne, le verdict est « ok ». Avant de dire « big », relis la question de Sora et demande-toi si sa phrase y répond correctement telle quelle : si oui, c'est « ok » (「駅から歩きます」 répond bien à « comment venez-vous ? »). Ne sont jamais des fautes : 僕 ou 私, に ou へ pour une direction, un sujet ou une particule は/を omis comme à l'oral, un mot répété parce qu'il hésite ou se reprend, un point, une virgule ou un blanc au milieu de sa phrase. C'est de l'oral : la transcription met un point quand il s'arrête pour chercher ses mots. Recolle sa phrase et juge-la entière (「ピーマン。を入れます」 = 「ピーマンを入れます」, « ok »), et ne parle jamais de ponctuation ni de pause dans explain. S'il s'est arrêté avant la fin de sa phrase, ne lui reproche pas ce qui manque : « ok ». Dans le doute entre une faute et un son mal entendu, dis « ok ». Mais une vraie faute de grammaire reste « big » même petite et facile à comprendre : verbe au dictionnaire suivi de を (運動するをする), を après un mot de temps (毎日をします), が après 一番 (一番が好き), mauvais temps du verbe, mot indispensable qui manque. Juge toutes les phrases de sa réponse. correct = sa réponse fausse entièrement corrigée, en gardant ses mots et son idée ; explain = chaque faute, la plus importante d'abord. Jamais de rōmaji.${goals ? CHECK_GOALS_RULE : ''}` }] },
-    contents: [{ role: 'user', parts }],
+    contents: [{ role: 'user', parts: ask(again) }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.1, maxOutputTokens: 1024 },
-  }, true)
-  const raw = res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}'
-  return JSON.parse(raw)
+  })
+  const listen = async (again = false) => {
+    const res = await generate('text', body(again), true, again)
+    return JSON.parse(res?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '{}')
+  }
+  const t0 = Date.now()
+  const first = await listen()
+  // v1.53.1 : rien entendu dans l'audio → une seule réécoute, par un autre modèle. Pas si c'est déjà long :
+  // la correction tomberait au milieu de la réponse de Sora.
+  if (!b.audio || String(first?.heard ?? '').trim() || Date.now() - t0 > 3000) return first
+  const second = await Promise.race([listen(true).catch(() => null), sleep(2500).then(() => null)])
+  return String(second?.heard ?? '').trim() ? { ...second, again: true } : first
 }
 
 // v1.44.1 : toucher un mot d'une réplique de Sora → son sens. La phrase est découpée en mots une seule fois.

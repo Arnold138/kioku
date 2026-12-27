@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.53.1 — Le correcteur t'entend vraiment
+
+- **Le problème** : le 26 décembre, le correcteur a rendu une réponse vide environ **2 fois sur 3**. Une faute pouvait donc passer sans être reprise, et le sens de ta phrase était redemandé à part.
+- **Une consigne plus claire** : le correcteur part souvent avant que ta phrase soit écrite. Il croyait peut-être que tu n'avais rien dit. Kioku lui dit maintenant d'écouter ta voix.
+- **Une deuxième écoute** : s'il n'entend rien, il réécoute **une seule fois**, avec un autre modèle. S'il a déjà mis plus de 3 secondes, il ne le fait pas, pour ne pas couper Sora trop tard.
+- **Les règles de correction ne changent pas.** Tu seras sûrement repris un peu plus souvent, sur de vraies fautes qui passaient avant.
+- **Le journal** compte les fois où il n'a rien entendu, pour vérifier que c'est réglé.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.53.1` prise au premier lancement. La fonction `kaiwa` est mise à jour.
+
 ## Nouveautés de la version 1.53 — Sora te juge comme à l'oral
 
 - **Les points ne comptent plus** : quand tu cherches tes mots, la transcription met un point au milieu de ta phrase. Kioku recolle ta phrase, et ni Sora, ni le correcteur, ni la note finale ne doivent te le reprocher. Une hésitation ou un mot répété non plus.
