@@ -4,7 +4,10 @@
 // Prix et horaires relevés en décembre 2026 (shinkansen, envoi de valise, Kiyomizu-dera, bus de Kyoto, détaxe) ;
 // les autres sont des ordres de grandeur crédibles, qui servent seulement à la scène.
 
-export type GroupId = 'route' | 'table' | 'repos' | 'visite' | 'achats' | 'rencontres' | 'soucis'
+import { PLACES_RENCONTRES } from './places-rencontres'
+import { TOPICS } from './topics'
+
+export type GroupId = 'route' | 'table' | 'repos' | 'visite' | 'achats' | 'rencontres' | 'vivre' | 'soucis'
 
 /** Une vraie phrase du lieu : japonais, kana (mots séparés), français. */
 export type Heard = [jp: string, kana: string, fr: string]
@@ -29,12 +32,13 @@ export interface Place {
 }
 
 export const GROUPS: Array<{ id: GroupId; title: string }> = [
+  { id: 'rencontres', title: 'Rencontres' },
   { id: 'table', title: 'Manger et boire' },
   { id: 'route', title: 'Se déplacer' },
   { id: 'repos', title: 'Dormir et se détendre' },
   { id: 'visite', title: 'Vivre le Japon' },
   { id: 'achats', title: 'Acheter' },
-  { id: 'rencontres', title: 'Rencontres' },
+  { id: 'vivre', title: 'S\'installer au Japon' },
   { id: 'soucis', title: 'En cas de souci' },
 ]
 
@@ -408,6 +412,8 @@ export const PLACES: Record<string, Place> = {
       ['こちらですか？', 'こちら ですか', 'C\'est celui-ci ?'],
     ],
   },
+  // ───────── v1.54 : rencontres, s'installer, et 3 sorties
+  ...PLACES_RENCONTRES,
 }
 
 export const placeOf = (id: string): Place | undefined => PLACES[id]
@@ -417,12 +423,12 @@ export const castOf = (p: Place, rep: number): string => p.who[(Math.max(1, rep)
 
 const KANJI = /[\u4e00-\u9fff\u3400-\u4dbf々〆]+/g
 
-/** Les mots des vraies phrases du lieu sont permis à Sora : le contrôle de niveau ne les prend pas pour des mots trop durs. */
+/** Les mots des vraies phrases du lieu (ou des questions du sujet) sont permis à Sora : le contrôle de niveau ne les prend pas pour des mots trop durs. */
 export function withPlace(runs: Set<string>, id: string): Set<string> {
-  const p = PLACES[id]
-  if (!p) return runs
+  const list = PLACES[id]?.hear ?? TOPICS[id]?.asks
+  if (!list) return runs
   const out = new Set(runs)
-  for (const [jp] of p.hear) for (const r of jp.match(KANJI) ?? []) out.add(r)
+  for (const [jp] of list) for (const r of jp.match(KANJI) ?? []) out.add(r)
   return out
 }
 

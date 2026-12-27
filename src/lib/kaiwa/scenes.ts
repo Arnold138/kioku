@@ -2,8 +2,14 @@
 
 import type { Jlpt } from './level'
 import { JAPON } from './scenes-japon'
+import { RENCONTRES } from './scenes-rencontres'
+import { SUJETS } from './topics'
 
-export type SceneKind = 'voyage' | 'libre' | 'particules' | 'debat' | 'histoire' | 'jeux'
+/** `sujet` (v1.54) : une discussion entre amis, comme `libre`, mais sur un sujet choisi. */
+export type SceneKind = 'voyage' | 'libre' | 'sujet' | 'particules' | 'debat' | 'histoire' | 'jeux'
+
+/** Sora est un ami au téléphone (pas de rôle, il creuse) : discussion libre et discussions sur un sujet. */
+export const isChat = (kind: SceneKind): boolean => kind === 'libre' || kind === 'sujet'
 
 export interface Scene {
   id: string
@@ -22,7 +28,7 @@ export interface Scene {
 
 const V = (id: string, title: string, sub: string, setup: string, goals: Scene['goals'], twists: string[]): Scene => ({ id, kind: 'voyage', title, sub, setup, goals, twists })
 
-/** Les 8 premières scènes, puis les 16 de la v1.50 (scenes-japon.ts). L'ordre compte pour la scène du jour ; à l'écran, elles sont rangées par moment du voyage (places.ts). */
+/** Les 8 premières scènes, puis les 16 de la v1.50 (scenes-japon.ts) et les 15 de la v1.54 (scenes-rencontres.ts). L'ordre compte pour la scène du jour ; à l'écran, elles sont rangées par moment du voyage (places.ts). */
 export const VOYAGE: Scene[] = [
   V('resto-kyoto', 'Restaurant à Kyoto', 'Une table pour 2, commander', "Tu es serveur dans un petit restaurant d'obanzai (cuisine familiale de Kyoto) à Gion, un soir. Arnold arrive avec sa compagne.",
     [['Dire combien vous êtes', 'Demander une table près de la fenêtre', 'Commander avec 〜をください'],
@@ -97,6 +103,7 @@ export const VOYAGE: Scene[] = [
     ['il n\'y a plus de sauce', 'la file est très longue', 'il fait tomber une takoyaki',
      'il n\'y a plus de place pour s\'asseoir', 'le vendeur lui fait goûter une sauce très piquante', 'il commence à pleuvoir']),
   ...JAPON,
+  ...RENCONTRES,
 ]
 
 const OTHER = (id: string, kind: SceneKind, title: string, sub: string, setup: string, goals: string[], easy?: string[]): Scene => ({ id, kind, title, sub, setup, goals: [goals, goals, goals], easy, twists: [] })
@@ -122,7 +129,7 @@ export const PLAISIR: Scene[] = [
     ['Poser 3 questions pour deviner', 'Trouver l\'objet ou le lieu secret', 'Faire deviner un objet à son tour']),
 ]
 
-export const ALL_SCENES: Scene[] = [...VOYAGE, ...POUR_TOI, ...PLAISIR]
+export const ALL_SCENES: Scene[] = [...VOYAGE, ...SUJETS, ...POUR_TOI, ...PLAISIR]
 export const sceneById = (id: string): Scene | undefined => ALL_SCENES.find((s) => s.id === id)
 
 /** Mission 1 à 6. Les 3 premières sont l'apprentissage de la scène, les autres la renouvellent (v1.45.7). */
@@ -161,7 +168,7 @@ const NEED: Record<string, number> = {
   'Poser 3 questions pour deviner': 3,
   'Poser 5 questions pour deviner': 5,
 }
-export const needFor = (goal: string): number => NEED[goal] ?? 1
+export const needFor = (goal: string): number => NEED[goal] ?? (/^Raconter /.test(goal) ? 3 : 1)
 
 export function twistFor(s: Scene, rep: Rep): string | null {
   return s.twists.length ? s.twists[(rep - 1) % s.twists.length] : null

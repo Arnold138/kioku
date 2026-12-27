@@ -2,6 +2,7 @@
 import type { CustomCard } from '../deck'
 import type { ErrorRec, Hint, Line, Snapshot } from './session'
 import { keepTold } from './chat'
+import { isChat, sceneById } from './scenes'
 import { addError, addFact, addSuccess, endSession, precisePoint, type KaiwaMemory } from './memory'
 
 export const MAX_CARDS = 5
@@ -55,7 +56,7 @@ export function applyToMemory(m: KaiwaMemory, s: Snapshot, scene: string, mode: 
   // 3 conversations réussies d'affilée → le point est maîtrisé
   for (const p of new Set(s.successes.map((x) => precisePoint({ point: x })))) if (p && !missed.has(p)) next = addSuccess(next, p, now)
   for (const f of s.facts) next = addFact(next, f)
-  const tk = scene === 'libre' ? keepTold(s.lines, s.errors) : []
+  const tk = isChat(sceneById(scene)?.kind ?? 'voyage') ? keepTold(s.lines, s.errors) : []
   const turns = s.lines.filter((l) => l.who === 'me').length
   return endSession(next, { d: now, scene, sec: s.elapsed, turns, errors: s.errors.filter((e) => e.type !== 'naturel').length, goals: s.goals.length, level: s.level, mode, j: s.jlpt, ...(tk.length ? { tk } : {}) }, countsAsRep(s))
 }
