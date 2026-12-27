@@ -1598,7 +1598,7 @@ a { color: var(--accent); }
 @supports (overflow: clip) { .bay, .bay-art, .bay-room { overflow: clip; } }
 .bay-art { position: absolute; inset: 0; overflow: hidden; }
 .bay { --ink:#fff;--soft:#d5e0e8;--py:0px;--stars:0;--tor:#c9472f;
- --hz:330px;--pills:176px;--rows:98px;--lift:max(0px,calc(var(--safe-b) - 20px)) }
+ --hz:330px;--pills:164px;--rows:98px;--lift:max(0px,calc(var(--safe-b) - 20px)) }
 .bay[data-t=nuit] { --s1:#06121f;--s2:#0d2a40;--s3:#2b5a70;--m1:#173a4e;--m2:#0c2435;--w1:#1c4257;--w2:#071624;--glow:#bfdcf04d;--stars:1;--tor:#b9422d }
 .bay[data-t=aube] { --s1:#2f5873;--s2:#6f93a3;--s3:#f3cdb0;--m1:#7d97a3;--m2:#48697a;--w1:#7f8f94;--w2:#17384b;--glow:#fff1dfb3;--py:6px }
 .bay[data-t=jour] { --s1:#1f618c;--s2:#4f98bd;--s3:#cfe8ee;--m1:#7fb0c2;--m2:#3f7c8e;--w1:#4a93a8;--w2:#0d3d55;--glow:#ffffffb3;--py:-8px }
@@ -1624,7 +1624,7 @@ a { color: var(--accent); }
 .bay-torii path, .bay-refl path { fill:currentColor;stroke:none }
 .bay-refl { left:50%;width:236px;height:88px;margin-left:-118px;top:calc(100% - var(--hz) + 10px);color:var(--tor);opacity:.34;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent) }
 @media(max-height:700px) {
-  .bay { --hz:276px;--pills:138px;--rows:74px }
+  .bay { --hz:276px;--pills:138px;--rows:72px }
   .bay-moon { bottom:calc(var(--hz) + 18px);width:54px;height:54px;margin-left:-27px }
   .bay-torii { width:180px;height:159px;margin-left:-90px }
   .bay-refl { width:180px;margin-left:-90px;height:66px }
@@ -1637,13 +1637,12 @@ a { color: var(--accent); }
 .bay-round svg { width: 22px; height: 22px; }
 .bay.room .bay-house { background: #fff; color: #0b0b14; }
 .bay .glass-chip { height: 36px; padding: 0 13px; color: #fff; background: #0003; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
-.bay-hello { position: absolute; z-index: 2; top: calc(var(--safe-t) + 84px); left: 20px; margin: 0; font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
 .bay-go { position: absolute; z-index: 2; left: 20px; right: 20px; height: 250px; bottom: calc(var(--pills) + var(--lift)); display: flex; align-items: flex-end; }
-.bay-go span { width: 100%; height: 54px; border-radius: 27px; display: grid; place-items: center; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; background: #fff; color: #0a1c2a; transition: transform 0.15s; }
-.bay-go:active span { transform: scale(0.97); }
-.bay-rev { position: absolute; z-index: 2; left: 20px; right: 20px; bottom: calc(var(--rows) + var(--lift)); height: 54px; display: flex; align-items: center; gap: 13px; font-size: 17px; font-weight: 600; }
-.bay-rev svg { width: 24px; height: 24px; }
-.bay-rev em { margin-left: auto; font-style: normal; font-weight: 500; font-size: 16px; color: var(--soft); }
+.bay-go span, .bay-rev span { width: 100%; height: 54px; border-radius: 27px; display: grid; place-items: center; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; background: #fff; color: #0a1c2a; transition: transform 0.15s; }
+.bay-rev span { grid-auto-flow: column; justify-content: center; gap: 10px; background: #0a1c2a8c; color: #fff; box-shadow: inset 0 0 0 1px #ffffff40; }
+.bay-go:active span, .bay-rev:active span { transform: scale(0.97); }
+.bay-rev { position: absolute; z-index: 2; left: 20px; right: 20px; bottom: calc(var(--rows) + var(--lift)); height: 54px; }
+.bay-rev em { font-style: normal; font-weight: 500; font-size: 16px; opacity: 0.8; }
 /* la chambre (ou le village) : montée seulement quand on l'ouvre */
 .bay-room { position: absolute; z-index: 5; inset: 0; overflow: hidden; background: #0b0820; --hx: calc(100% - var(--house, 118px)); --hy: calc(var(--safe-t) + 38px); animation: bay-open 0.8s cubic-bezier(0.22, 1, 0.36, 1); clip-path: circle(150% at var(--hx) var(--hy)); }
 .bay-room.out { clip-path: circle(0 at var(--hx) var(--hy)); transition: clip-path 0.5s ease-in; }
@@ -1658,7 +1657,7 @@ a { color: var(--accent); }
 .app:has(.bay) .tabbar .tab.active::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 2px; background: #fff; }
 .app:has(.bay) .tabbar .dot { display: none; }
 .app:has(.bay.room) .tabbar { opacity: 0; visibility: hidden; }
-@media (max-height: 700px) { .bay-hello { top: calc(var(--safe-t) + 64px); font-size: 27px; } .bay-go { height: 210px; } .bay-rev { height: 48px; } }
+@media (max-height: 700px) { .bay-go { height: 210px; } }
 @media (prefers-reduced-motion: reduce) { .bay *, .bay-room { animation: none !important; transition: none !important; } }
 
 /* ───────── v1.48 — l'écran Sora : discuter, thèmes, autres possibilités ───────── */

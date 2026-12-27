@@ -7,6 +7,7 @@ import { checkReply, jpLength, maxLen } from './vocab'
 import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
 import { askedAgain, asksRepeat, GoalTracker } from './mission'
 import { needFor } from './scenes'
+import { EchoGuard, isEcho } from './echo'
 import { STAY_EVERY, stayNote, watchOf, type Game, type Lies, type Watch } from './activities'
 import { ideaTexts, isCopy, oral } from './oral'
 import { startNote, emptyNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
@@ -143,6 +144,8 @@ export interface Snapshot {
   tools?: number
   twice?: number
   empties?: number
+  /** v1.57.1 : fois où le micro avait repris la voix de Sora */
+  echoes?: number
 }
 
 export interface SessionOpts {
@@ -508,9 +511,12 @@ export class KaiwaSession {
       this.set({ peak })
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
       if (this.o.ptt && !this.streaming) return
+      // v1.57.1 : tant que la voix de Sora joue, on n'envoie pas ce que le micro en reprend (sinon elle se répond)
+      const go = this.o.ptt ? [pcm] : this.echo.feed(pcm, peak, this.player.playing, Date.now())
+      if (!go) { this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: silenceB64(pcm.byteLength), mimeType: 'audio/pcm;rate=16000' } } })); return }
       // v1.44.1 : on garde l'audio de sa réplique (15 s max) pour le correcteur
-      this.turnAudio.push(pcm)
-      if (this.turnAudio.length > 150) this.turnAudio.shift()
+      this.turnAudio.push(...go)
+      if (this.turnAudio.length > 150) this.turnAudio.splice(0, this.turnAudio.length - 150)
       // v1.44.2 : il se tait depuis 1 s après avoir parlé → le correcteur part tout de suite (avant que Sora réponde)
       if (this.s.status === 'listening' && !this.s.explaining && !this.turnActed && !this.s.paused) {
         const now = Date.now()
@@ -524,7 +530,7 @@ export class KaiwaSession {
         // renvoie sa phrase en entier, une seule fois, pour que Sora réponde quand même
         if (this.spoke && !this.resent && this.lastServer < this.speechAt && this.lastVoice - this.speechAt > 600 && now - this.lastVoice > 4000) this.resendTurn()
       }
-      this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }))
+      for (const c of go) this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(c), mimeType: 'audio/pcm;rate=16000' } } }))
       if (!this.o.ptt && peak > 0.06) this.clearSilence()
     }, this.micCtx, this.o.micStream)
     // le micro est rangé dès qu'il est prêt : stop() le fermera même si la connexion échoue
@@ -831,16 +837,40 @@ export class KaiwaSession {
     this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete } }))
   }
 
+  private echo = new EchoGuard()
+  /**
+   * v1.57.1 : un écho plus fort que prévu est quand même passé. Sora commence à répondre à sa propre phrase :
+   * on retire la fausse réplique d'Arnold, on n'entend pas la réponse, et on lui dit d'attendre.
+   */
+  private dropEcho() {
+    const lines = this.s.lines
+    const i = lines.length - 1
+    const sora = [...lines].reverse().find((l) => l.who === 'sora')
+    if (!this.echo.over || lines[i]?.who !== 'me' || !sora || !isEcho(lines[i].text, sora.text)) return
+    this.echo.over = false
+    this.echo.wasEcho()
+    this.set({ lines: lines.slice(0, -1), echoes: (this.s.echoes ?? 0) + 1 })
+    this.selfTalk = true
+    this.pending = null
+    this.turnAudio = []
+    this.spoke = false
+    this.meTurnText = ''
+    this.sendText("[Kioku] Le micro a repris ta propre voix : Arnold n'a rien dit. Oublie cette réplique et ta réponse, et attends sa vraie réponse à ta dernière question. Ne réponds pas à cette note.", false)
+  }
+  /** le tour en cours est une réponse de Sora à elle-même : ni son, ni texte */
+  private selfTalk = false
+
   private onLive(msg: Record<string, unknown>) {
     const sc = msg.serverContent as Record<string, unknown> | undefined
     if (sc) {
+      if (sc.modelTurn || sc.outputTranscription) this.dropEcho()
       if (sc.inputTranscription || sc.modelTurn || sc.turnComplete || sc.interrupted) this.lastServer = Date.now()
       const parts = ((sc.modelTurn as { parts?: Array<{ inlineData?: { data: string; mimeType?: string } }> } | undefined)?.parts) ?? []
       for (const p of parts) {
         if (p.inlineData?.data) {
           this.spokeNow = true
           // v1.44.2 : la fin d'une réponse coupée pour une correction ne doit pas s'entendre
-          if (this.dropOld || this.s.paused) continue
+          if (this.dropOld || this.s.paused || this.selfTalk) continue
           // v1.46.1 : en voiture, Sora ne parle jamais par-dessus sa phrase
           if (this.o.car && this.streaming) continue
           if (!this.modelStarted) {
@@ -865,9 +895,10 @@ export class KaiwaSession {
       }
       const out = (sc.outputTranscription as { text?: string } | undefined)?.text
       if (out) this.spokeNow = true
-      if (out && !this.s.paused) this.appendTo('sora', out)
+      if (out && !this.s.paused && !this.selfTalk) this.appendTo('sora', out)
       const inp = (sc.inputTranscription as { text?: string } | undefined)?.text
       if (inp) {
+        this.selfTalk = false
         this.appendTo('me', inp)
         this.clearSilence()
         this.meTurnText += inp
@@ -890,6 +921,7 @@ export class KaiwaSession {
         this.endModelTurn()
       }
       if (sc.turnComplete) {
+        this.selfTalk = false
         if (!this.gated) this.player.flush()
         // v1.53 : Google finit parfois son tour sans rien dire alors qu'il a bien entendu Arnold → on redemande, une fois
         const empty = !this.spokeNow && !this.cutNow && Date.now() - this.lastVoice > 800 && !this.toolsDue.length && !this.nudgedEmpty && !!this.meTurnText.trim() && !this.turnActed && !this.helpPending && !this.s.paused && !(this.o.car && this.streaming)
@@ -956,6 +988,7 @@ export class KaiwaSession {
     if (this.leaving) { clearTimeout(this.leaving); this.leaving = undefined; void this.reconnect(true); return }
     // v1.44.1 : nouvelle réplique d'Arnold à venir
     if (!(this.o.car && this.streaming)) { this.turnAudio = []; this.spoke = false }
+    if (!this.echo.open) this.echo.over = false
     this.meTurnText = ''
     this.helpPending = false
     this.turnChecked = false
