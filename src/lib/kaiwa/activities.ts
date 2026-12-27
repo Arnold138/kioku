@@ -18,7 +18,7 @@ export interface Activity {
   /** exemples de répliques, à la place de ceux de la discussion (les modèles recopient les exemples) */
   good?: string
   /** v1.53 : le jeu tiré au sort, pour suivre la manche pendant l'appel */
-  game?: Game
+  game?: Game | Lies
 }
 
 export interface Game { object: Riddle; spot: Riddle }
@@ -54,6 +54,50 @@ export const SPOTS: Riddle[] = [
   ['ほっかいどう', 'きたに あります。', 'とても さむいです。', 'ゆきまつりが あります。'],
   ['おきなわ', 'みなみに あります。', 'あたたかいです。', 'うみが きれいです。'],
   ['しぶや', 'とうきょうに あります。', 'ひとが おおいです。', 'ハチこうが います。'],
+]
+
+/**
+ * v1.57 : « Deux vrais, un faux ». Trois phrases sur la vie de Sora, dont une fausse, et de quoi répondre aux questions.
+ * Les vraies viennent de sa vie (topics.ts, story.ts) : il ne doit pas se contredire d'un appel à l'autre.
+ */
+export interface Lies {
+  /** les 3 phrases, dans l'ordre où il les dit */
+  says: [string, string, string]
+  /** la place de la fausse : 0, 1 ou 2 */
+  lie: 0 | 1 | 2
+  /** ce qu'il peut raconter si Arnold questionne, une par phrase */
+  more: [string, string, string]
+  /** un mot de la 2ᵉ et de la 3ᵉ phrase, en kana et en kanji : la transcription écrit l'un ou l'autre */
+  keys: [RegExp, RegExp]
+  /** l'aveu, une fois le mensonge trouvé */
+  truth: string
+}
+
+export const LIES: Lies[] = [
+  { says: ['いもうとが います。', 'いぬを かっています。', 'じてんしゃが すきです。'], lie: 1,
+    more: ['Mio, 22 ans, étudiante, plus forte que toi aux jeux vidéo', 'tu inventes : un chien noir nommé Kuro, qui dort beaucoup', 'tu travailles dans un petit magasin de vélos'],
+    keys: [/いぬ|犬/, /じてんしゃ|自転車/], truth: 'いぬは いません！' },
+  { says: ['フランスに いきました。', 'しゃしんが すきです。', 'きょうとに すんでいます。'], lie: 0,
+    more: ['tu inventes : Paris, il y a deux ans, avec ta sœur ; reste très vague sur la tour Eiffel', 'surtout des photos de montagne', 'un petit appartement d\'une pièce, près d\'un bain public'],
+    keys: [/しゃしん|写真/, /きょうと|京都/], truth: 'フランスは まだです！' },
+  { says: ['あさ、みそしるを のみます。', 'さむい へやに すんでいます。', 'りょうりが じょうずです。'], lie: 2,
+    more: ['avec du riz, et parfois du natto', 'l\'hiver, tu vis sous le kotatsu', 'tu inventes : ton curry est parfait à chaque fois'],
+    keys: [/さむい|寒い/, /りょうり|料理/], truth: 'カレーは いつも しっぱいです！' },
+  { says: ['ともだちは おおさかに います。', 'すうがくが とくいでした。', 'えが じょうずでした。'], lie: 1,
+    more: ['Ken, ton meilleur ami, vous vous voyez une fois par mois', 'tu inventes : 100 points à tous les contrôles', 'à l\'école, tu dessinais tout le temps'],
+    keys: [/すうがく|数学/, /えが|絵が/], truth: 'すうがくは だめでした！' },
+  { says: ['まいあさ、５じに おきます。', 'アニメが すきです。', 'ときどき はしります。'], lie: 0,
+    more: ['tu inventes : pour voir le soleil se lever sur la rivière', 'les animes d\'aventure', 'mal, et pas très vite'],
+    keys: [/アニメ/, /はしり|走り/], truth: 'あさは とても にがてです！' },
+  { says: ['ゆきの ほっかいどうに いきました。', 'おばあさんは やまに すんでいます。', 'とうきょうが いちばん すきです。'], lie: 2,
+    more: ['avec Ken, et vous avez raté le dernier bus', 'il y a des singes dans son jardin', 'tu inventes : tu y vas chaque week-end'],
+    keys: [/おばあ|祖母|山/, /とうきょう|東京/], truth: 'きょうとが いちばん すきです！' },
+  { says: ['クリスマスに チキンを たべます。', 'きんトレが だいすきです。', 'バスが すきじゃないです。'], lie: 1,
+    more: ['avec un gâteau aux fraises, et ta sœur', 'tu inventes : tous les soirs, une heure', 'à Kyoto, les bus sont toujours pleins'],
+    keys: [/きんトレ|筋トレ/, /バス/], truth: 'きんトレは １かいだけです！' },
+  { says: ['みせで うたを うたいます。', 'こどものとき、むしを とりました。', 'こたつが すきです。'], lie: 0,
+    more: ['tu inventes : tu chantes très bien au travail', 'enfant, l\'été, au bord de la rivière Kamo', 'l\'hiver, tu ne sors plus de dessous'],
+    keys: [/むし|虫/, /こたつ|コタツ/], truth: 'うたうのは てんちょうです！' },
 ]
 
 /** Sujets de débat : les deux camps, et 3 arguments simples pour chacun. */
@@ -113,6 +157,32 @@ export function activityOf(s: Scene, c: ActivityCtx): Activity | null {
   }
   if (s.kind === 'sujet') return { start: topicStart(s, c.seed), stay: topicStay(s), how: topicHow(s) }
   const noRole = 'Tu es Sora, son ami : tu ne joues aucun personnage, il n\'y a ni client, ni restaurant, ni commande.'
+  if (s.id === 'mensonge') {
+    const g = at(LIES, c.seed)
+    const w = new LieWatch(g)
+    const line = (i: number) => `${i + 1}) 「${g.says[i]}」 ${i === g.lie ? '**← LE MENSONGE**' : '(vrai)'} : ${g.more[i]}`
+    return {
+      game: g,
+      start: `(Début de la séance de jeu. Annonce le jeu et dis tout de suite ta première phrase : 「ゲームです！${g.says[0]}」. Rien d'autre.)`,
+      stay: w.rule(),
+      good: `「ゲームです！${g.says[0]}」「はい、そうですよ。」「つぎは、${g.says[1]}」「うそは どれですか？」「せいかい！${g.truth}」`,
+      how: `**Le jeu « Deux vrais, un faux ».** ${noRole} Tu dis trois phrases sur ta vie : deux sont vraies, une est fausse. Il pose des questions pour trouver le mensonge, puis c'est son tour.
+
+**Manche 1 · Ton mensonge.** Tes trois phrases, à dire telles quelles, **une seule par réplique**, dans cet ordre :
+${[0, 1, 2].map(line).join('\n')}
+- Après chaque phrase, tu te tais : c'est lui qui questionne (「どこですか？」「なまえは？」「いつですか？」). Tu réponds en une phrase courte, avec le détail prévu, **sans jamais dire si c'est vrai ou faux**, même s'il demande 「ほんとうですか？」 : tu fais durer le suspense (「どうかな〜」).
+- Pour la phrase fausse, tu mens avec aplomb, mais avec un petit détail un peu louche qui le met sur la piste.
+- Il ne sait pas quoi demander → 「しつもん、どうぞ！」, puis au besoin une question possible en français (« Tu peux demander : 「どこですか？」 »).
+- Une ou deux questions par phrase suffisent, puis 「つぎは、…」 et la phrase suivante.
+- Après la troisième, tu demandes 「うそは どれですか？」. S'il a oublié tes phrases, redis-les, très courtes.
+- Il trouve → 「せいかい！${g.truth}」. Il se trompe → 「ざんねん！」 et un indice, puis un deuxième essai ; ensuite tu avoues : 「${g.truth}」.
+
+**Manche 2 · À lui.** 「つぎは アーノルドさん！」 Il dit trois phrases sur lui, dont une fausse. Tu poses une petite question sur chacune, puis tu proposes : 「うそは、これですか？」. Trompe-toi la première fois si tu peux, en riant.
+- **Dans ce jeu, ce qu'il dit sur lui peut être faux : n'appelle jamais remember, et ne le corrige jamais sur les faits.** Ses fautes de japonais, elles, se corrigent comme d'habitude.
+
+${n5 ? 'Tout tient en une phrase très courte.' : 'Tes réponses peuvent être un peu plus riches, à son niveau, mais toujours une à la fois.'}`,
+    }
+  }
   if (s.kind === 'jeux') {
     const game: Game = { object: at(OBJECTS, c.seed), spot: at(SPOTS, c.seed) }
     const [w, a1, a2, a3] = game.object
@@ -186,11 +256,20 @@ export const stayNote = (stay: string) => `[Kioku] Rappel : ${stay} Ne réponds 
 /** Un rappel toutes les 3 répliques d'Arnold (v1.53, avant : 4). Il passe par l'appel en cours : aucune demande de plus à Google. */
 export const STAY_EVERY = 3
 
+/** Suit un jeu pendant l'appel. */
+export interface Watch {
+  /** À appeler une fois par réplique d'Arnold, avec la réponse de Sora. Rend le rappel à lui donner, ou null. */
+  after(reply: string): string | null
+  /** La règle de la manche en cours. */
+  rule(): string
+}
+export const watchOf = (g: Game | Lies): Watch => ('says' in g ? new LieWatch(g) : new GameWatch(g))
+
 /**
  * v1.53 : où en est le jeu. Vu dans le journal du 26/12 : à la 3ᵉ manche, Sora devait deviner et a recommencé à donner
  * les indices de la première. Kioku suit la manche d'après ce que Sora annonce, et lui redit la bonne règle.
  */
-export class GameWatch {
+export class GameWatch implements Watch {
   stage: 1 | 2 | 3 = 1
   private turns = 0
   constructor(private g: Game) {}
@@ -214,3 +293,35 @@ export class GameWatch {
     return `${head} Manche ${this.stage} : il doit trouver 「${word}」, et c'est lui qui pose les questions. Réponds はい ou いいえ, ou donne l'indice suivant qu'il n'a pas encore eu (${clues.map((x) => `「${x}」`).join(' ')}). Ne dis pas le mot avant qu'il l'ait trouvé.${this.stage === 1 ? ' Quand il a trouvé : 「せいかい！つぎは、ばしょです！」.' : ' Quand il a trouvé : 「せいかい！つぎは アーノルドさん！」, et là c\'est toi qui devines.'}`
   }
 }
+
+/** v1.57 : « Deux vrais, un faux ». Kioku suit les phrases déjà dites, pour que Sora n'en saute pas et n'avoue pas trop tôt. */
+export class LieWatch implements Watch {
+  stage: 1 | 2 = 1
+  /** combien de ses phrases Sora a déjà dites (la première ouvre la séance) */
+  said = 1
+  private turns = 0
+  constructor(private g: Lies) {}
+
+  after(reply: string): string | null {
+    const t = plain(reply)
+    const before = `${this.stage}${this.said}`
+    if (this.stage === 1) {
+      if (/(つぎ|次)は(アーノルド|あなた)/.test(t) || /せいかい|正解/.test(t)) this.stage = 2
+      else if (/(うそ|嘘|ウソ)は(どれ|どっち)/.test(t)) this.said = 3
+      else if (this.said < 3 && (/(つぎ|次)は/.test(t) || this.g.keys[this.said - 1].test(t))) this.said++
+    }
+    this.turns = before === `${this.stage}${this.said}` ? this.turns + 1 : 0
+    return this.turns % 2 === 0 ? stayNote(this.rule()) : null
+  }
+
+  rule(): string {
+    const g = this.g
+    const head = "C'est le JEU « deux vrais, un faux », pas une conversation."
+    if (this.stage === 2) return `${head} Manche 2 : c'est ARNOLD qui dit trois phrases sur lui, dont une fausse (「つぎは アーノルドさん！」), et c'est TOI qui cherches le mensonge. Une petite question à la fois, puis 「うそは、これですか？」. Ne redis plus tes trois phrases. Ce qu'il dit peut être faux : n'appelle pas remember.`
+    const next = this.said < 3
+      ? `Tu as dit ${this.said} phrase${this.said > 1 ? 's' : ''} sur 3. Réponds d'abord à sa question ; après une ou deux questions, dis la suivante : 「つぎは、${g.says[this.said]}」.`
+      : 'Tes trois phrases sont dites. Réponds à ses questions, puis demande 「うそは どれですか？」.'
+    return `${head} Manche 1 : il cherche ton mensonge, et c'est lui qui pose les questions. ${next} Le mensonge est 「${g.says[g.lie]}」 : ne le révèle pas avant qu'il ait choisi. S'il trouve : 「せいかい！${g.truth}」, puis 「つぎは アーノルドさん！」.`
+  }
+}
+const plain = (t: string) => t.replace(/[\s、。！？!?「」]/g, '')

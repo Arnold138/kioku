@@ -11,3 +11,8 @@ export function bayLight(setting: string | undefined, hour: number): BayLight {
 
 /** Le bonjour japonais du moment. */
 export const bayHello = (hour: number): string => (hour >= 5 && hour < 10 ? 'おはよう' : hour >= 10 && hour < 18 ? 'こんにちは' : 'こんばんは')
+
+export type Season = 'hiver' | 'printemps' | 'ete' | 'automne'
+
+/** v1.57 — La saison du décor des révisions, au Japon comme en France : hiver de décembre à février, et ainsi de suite. */
+export const seasonOf = (month: number): Season => (['hiver', 'printemps', 'ete', 'automne'] as const)[Math.floor(((month + 1) % 12) / 3)]

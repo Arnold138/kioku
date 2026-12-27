@@ -7,7 +7,7 @@ import { checkReply, jpLength, maxLen } from './vocab'
 import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
 import { askedAgain, asksRepeat, GoalTracker } from './mission'
 import { needFor } from './scenes'
-import { GameWatch, STAY_EVERY, stayNote, type Game } from './activities'
+import { STAY_EVERY, stayNote, watchOf, type Game, type Lies, type Watch } from './activities'
 import { ideaTexts, isCopy, oral } from './oral'
 import { startNote, emptyNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
 import { asksDeeper, deeperNote, DepthCoach, lastTold, RESUME_CHAT } from './chat'
@@ -163,7 +163,7 @@ export interface SessionOpts {
   start?: string
   stay?: string
   /** v1.53 : séance de jeu → Kioku suit la manche */
-  game?: Game
+  game?: Game | Lies
   /** Voiture : mode voiture (reconnexion automatique, ordres à la voix). Absent = comportement inchangé. */
   car?: boolean
   level: Level
@@ -291,7 +291,7 @@ export class KaiwaSession {
     this.o = o
     this.lv = { level: o.level, streak: 0, misses: 0 }
     this.ceil = o.level
-    if (o.game) this.game = new GameWatch(o.game)
+    if (o.game) this.game = watchOf(o.game)
     if (o.goals?.length) this.tracker = new GoalTracker(o.goals)
     this.player.speed = RATE_OF[o.speed ?? 'lent']
     this.s = { status: 'connecting', lines: [], level: o.level, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 0, maxSec: DEFAULT_MAX, hearing: false, peak: 0, sceneEnded: false, jlpt: o.jlpt ?? 'N5', speed: o.speed ?? 'lent', ...(this.tracker ? { goalsSure: true } : {}) }
@@ -407,7 +407,8 @@ export class KaiwaSession {
     } else if (name === 'new_word') {
       if (!this.s.newWord && str('word')) this.set({ newWord: { word: str('word'), reading: str('reading'), meaning: str('meaning') } })
     } else if (name === 'remember') {
-      if (str('fact')) this.set({ facts: [...this.s.facts, str('fact')] })
+      // v1.57 : au jeu du mensonge, ce qu'il dit sur lui peut être faux → jamais dans la mémoire de Sora
+      if (str('fact') && !(this.o.game && 'says' in this.o.game)) this.set({ facts: [...this.s.facts, str('fact')] })
     } else if (name === 'end_scene') {
       this.set({ sceneEnded: true, summary: str('summary') || undefined })
     }
@@ -439,7 +440,7 @@ export class KaiwaSession {
   }
   private sinceStay = 0
   /** v1.53 : la manche en cours, et la règle à redire après une pause */
-  private game: GameWatch | null = null
+  private game: Watch | null = null
   private get stay() { return this.game?.rule() ?? this.o.stay }
 
   /** v1.53 : les idées sont-elles vraiment à l'écran (pas rabattues) ? */

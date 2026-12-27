@@ -118,6 +118,9 @@ export const POUR_TOI: Scene[] = [
 ]
 
 export const PLAISIR: Scene[] = [
+  OTHER('mensonge', 'jeux', 'Deux vrais, un faux', 'Trouve le mensonge de Sora, puis à toi', 'Jeu : trois phrases sur soi, deux vraies et une fausse. L\'autre pose des questions pour trouver le mensonge.',
+    ['Poser 5 questions pour trouver le mensonge', 'Dire quelle phrase est fausse', 'Dire 3 phrases sur lui, dont une fausse'],
+    ['Poser 3 questions pour trouver le mensonge', 'Dire quelle phrase est fausse', 'Dire 3 phrases sur lui, dont une fausse']),
   OTHER('debat', 'debat', 'Débat', 'Un sujet léger, tu défends ton camp', 'Débat amical sur un sujet léger. Tu prends le camp opposé au sien.',
     ['Donner son avis avec と思う', 'Justifier avec から ou ので', 'Comparer avec より ou のほうが'],
     ['Dire ce qu\'il préfère (〜が好きです)', 'Comparer avec より', 'Demander à Sora ce qu\'il préfère']),
@@ -167,6 +170,9 @@ const NEED: Record<string, number> = {
   'Employer juste son point faible 3 fois': 3,
   'Poser 3 questions pour deviner': 3,
   'Poser 5 questions pour deviner': 5,
+  'Poser 3 questions pour trouver le mensonge': 3,
+  'Poser 5 questions pour trouver le mensonge': 5,
+  'Dire 3 phrases sur lui, dont une fausse': 3,
 }
 export const needFor = (goal: string): number => NEED[goal] ?? (/^Raconter /.test(goal) ? 3 : 1)
 
@@ -234,6 +240,7 @@ const POUR_LUI: Record<string, string> = {
   'Dire ce qu\'il préfère (〜が好きです)': 'Dire ce que tu préfères (〜が好きです)',
   'Donner son avis avec と思う': 'Donner ton avis avec と思う',
   'Demander à Sora ce qu\'il préfère': 'Demander à Sora ce qu\'elle préfère',
+  'Dire 3 phrases sur lui, dont une fausse': 'Dire 3 phrases sur toi, dont une fausse',
   'Faire deviner un objet à son tour': 'Faire deviner un objet à ton tour',
 }
 export const goalForYou = (g: string): string => POUR_LUI[g] ?? g
