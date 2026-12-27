@@ -1,6 +1,6 @@
 // v1.36 — Kioku 会話 : le prompt de Sora (validé par Arnold le 20/12/2026), rempli avec ses données à chaque séance.
 import type { Scene } from './scenes'
-import { goalsFor, needFor, twistFor, type Rep } from './scenes'
+import { goalsFor, isChat, needFor, twistFor, type Rep } from './scenes'
 import type { ErrStat } from './memory'
 import { activityOf } from './activities'
 import { placeBlock, placeOf } from './places'
@@ -74,7 +74,7 @@ const actOf = (c: PromptCtx) => activityOf(c.scene, { rep: c.rep, jlpt: c.jlpt, 
 /** Le même tirage pour le prompt et pour la consigne de départ. */
 export const seedOf = (now: number) => Math.floor(now / 1000)
 /** À qui la séance donne un rôle : les scènes de voyage seulement. */
-const openAs = (c: PromptCtx) => (c.scene.kind === 'voyage' ? 'en jouant ton rôle' : c.scene.kind === 'libre' ? 'comme un ami qui appelle' : 'comme le dit le §6, sans jouer de personnage')
+const openAs = (c: PromptCtx) => (c.scene.kind === 'voyage' ? 'en jouant ton rôle' : isChat(c.scene.kind) ? 'comme un ami qui appelle' : 'comme le dit le §6, sans jouer de personnage')
 
 function sceneBlock(c: PromptCtx): string {
   const s = c.scene
@@ -109,10 +109,10 @@ ${played >= 3 ? 'Il connaît bien le décor : installe-le en une phrase. Les obj
   return `### 6. La séance : ${s.title}
 
 ${actOf(c)?.how || (s.kind === 'libre' ? CHAT_HOW : s.setup)}
-**Objectifs d'Arnold (ne les annonce pas) : ${goals}.** ${GOAL_DONE(c)}${s.kind === 'libre' ? ' Ici ils viennent tout seuls en bavardant : ne dirige jamais la conversation pour les atteindre.' : ''}${more}
+**Objectifs d'Arnold (ne les annonce pas) : ${goals}.** ${GOAL_DONE(c)}${s.kind === 'libre' ? ' Ici ils viennent tout seuls en bavardant : ne dirige jamais la conversation pour les atteindre.' : s.kind === 'sujet' ? ' Amène-le à les atteindre par tes questions, sans jamais avoir l\'air de suivre une liste.' : ''}${more}
 
 **La séance avance toujours** : ce qu'il a déjà dit est acquis, ne le redemande jamais.
-${s.kind === 'libre' ? 'Elle dure tant qu\'il a envie de parler : quand un sujet est vraiment épuisé, passe à un autre par un lien naturel, et ne conclus que s\'il dit au revoir (end_scene).' : 'Reste sur cette activité. Dès que les objectifs sont atteints, conclus en une ou deux répliques, puis end_scene(résumé).'}`
+${s.kind === 'libre' ? 'Elle dure tant qu\'il a envie de parler : quand un sujet est vraiment épuisé, passe à un autre par un lien naturel, et ne conclus que s\'il dit au revoir (end_scene).' : s.kind === 'sujet' ? 'Elle dure tant qu\'il a envie de parler de ce sujet : objectifs atteints ou pas, continue à creuser, et ne conclus que s\'il dit au revoir (end_scene).' : 'Reste sur cette activité. Dès que les objectifs sont atteints, conclus en une ou deux répliques, puis end_scene(résumé).'}`
 }
 
 const GOAL_DONE = (c: PromptCtx) => (c.mode === 'fluide' ? 'L\'application compte elle-même les objectifs atteints et te le dit.' : 'Objectif atteint → son numéro dans objectives_done.')
@@ -194,7 +194,7 @@ export function buildPrompt(c: PromptCtx): string {
   const talk = TALK[jl]
   const act = actOf(c)
   // v1.51 : la discussion libre a sa propre personnalité et sa propre façon d'écouter
-  const chat = c.scene.kind === 'libre'
+  const chat = isChat(c.scene.kind)
   const rule = chat ? chatRule(jl, maxLen(LEVEL_OF[jl], true)) : talk.rule
   return `## Tu es Sora
 

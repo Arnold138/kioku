@@ -433,7 +433,7 @@ export class KaiwaSession {
 
   /** v1.50.2 : toutes les quelques répliques, on redit à Sora ce que vous êtes en train de faire. */
   private stayDue(reply: string): string | null {
-    if (!this.o.stay || this.s.explaining || this.s.mission) return null
+    if (!this.o.stay || this.s.explaining || (this.s.mission && this.o.closing !== false)) return null
     if (this.game) return this.game.after(reply)
     return ++this.sinceStay % STAY_EVERY === 0 ? stayNote(this.o.stay) : null
   }

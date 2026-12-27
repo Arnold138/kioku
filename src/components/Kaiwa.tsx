@@ -13,8 +13,9 @@ import { chatStart, toldFrom } from '../lib/kaiwa/chat'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, LS_PREFS, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
 import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
-import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
-import { GROUPS, placeOf, PLACES, withPlace } from '../lib/kaiwa/places'
+import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, isChat, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
+import { GROUPS, placeOf, PLACES, withPlace, type Heard } from '../lib/kaiwa/places'
+import { sujetsOf, TOPIC_GROUPS, topicOf } from '../lib/kaiwa/topics'
 import { hintKana, KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
 import { flushLogs, keepLog, newLogId, type LogCtx } from '../lib/kaiwa/log'
@@ -165,7 +166,7 @@ export function Kaiwa() {
     const act = activityOf(sc, { rep: repOf(done), jlpt, errors: errs, seed: seedOf(now) })
     const told = toldFrom(mem.sessions)
     const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now, voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), told, car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: sc.kind !== 'libre', chat: sc.kind === 'libre', start: act?.start, stay: act?.stay, game: act?.game, ...(sc.kind === 'libre' ? { start: chatStart({ now, seed: seedOf(now), facts: mem.facts, told }) } : {}), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: !isChat(sc.kind), chat: isChat(sc.kind), start: act?.start, stay: act?.stay, game: act?.game, ...(sc.kind === 'libre' ? { start: chatStart({ now, seed: seedOf(now), facts: mem.facts, told }) } : {}), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
     logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
     setUsedMode(m)
@@ -305,6 +306,8 @@ export function Setup(p: {
   // v1.50 : les thèmes rangés par moment du voyage ; un seul groupe ouvert à la fois
   const [group, setGroup] = useState<string | null>(null)
   const place = p.scene.kind === 'voyage' ? placeOf(p.scene.id) : undefined
+  const topic = p.scene.kind === 'sujet' ? topicOf(p.scene.id) : undefined
+  const here = place?.here ?? topic?.here
   const closeMission = () => { stopSpeaking(); setSheet(null) }
   const blocked = p.statusErr || (p.status && !p.status.ready)
   const canGo = !!p.status?.ready && p.left >= 60
@@ -319,8 +322,32 @@ export function Setup(p: {
   const row = (s: Scene, sub: ReactNode) => (
     <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
       <span><b>{s.title}</b><small>{sub}</small></span>
-      {s.kind === 'voyage' && <Dots n={p.reps[s.id] ?? 0} />}
+      {(s.kind === 'voyage' || s.kind === 'sujet') && <Dots n={p.reps[s.id] ?? 0} />}
     </button>
+  )
+  /** un groupe qui s'ouvre au toucher ; un seul ouvert à la fois */
+  const fold = (id: string, title: string, list: Scene[], short: (id: string) => string) => {
+    const on = group === id
+    return (
+      <div key={id} className={'sp-group' + (on ? ' on' : '')}>
+        <button className="sp-row" onClick={() => setGroup(on ? null : id)} aria-expanded={on}>
+          <span><b>{title}</b><small>{list.map((s) => short(s.id)).join(', ')}</small></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6" /></svg>
+        </button>
+        {on && <div className="sp-in">{list.map((s) => row(s, s.sub))}</div>}
+      </div>
+    )
+  }
+  /** des phrases à écouter : japonais, lecture, sens */
+  const phrases = (list: Heard[]) => (
+    <div className="sp-hear">
+      {list.map(([jp, kana, fr]) => (
+        <button key={jp} onClick={() => void speak(jp, 0.8)} aria-label={`Écouter : ${jp}`}>
+          <span><b className="jp">{jp}</b><small>{p.prefs.display === 'romaji' ? toRomaji(kana) : <span className="jp">{kana}</span>}</small><small>{fr}</small></span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" /></svg>
+        </button>
+      ))}
+    </div>
   )
   return (
     <>
@@ -343,20 +370,10 @@ export function Setup(p: {
         {/* v1.44.2 : les minutes ne s'affichent que quand il en reste moins de 30 */}
         {p.status && !empty && p.left < 1800 && <p className="kw-fine tnum">Il reste {mins(p.left)} min ce mois-ci.</p>}
 
+        <p className="sp-sec">Discuter d'un sujet</p>
+        {TOPIC_GROUPS.map((g) => fold(g.id, g.title, sujetsOf(g.id), (id) => topicOf(id)!.short))}
         <p className="sp-sec">Thèmes de voyage</p>
-        {GROUPS.map((g) => {
-          const list = scenesOf(g.id)
-          const on = group === g.id
-          return (
-            <div key={g.id} className={'sp-group' + (on ? ' on' : '')}>
-              <button className="sp-row" onClick={() => setGroup(on ? null : g.id)} aria-expanded={on}>
-                <span><b>{g.title}</b><small>{list.map((s) => placeOf(s.id)!.short).join(', ')}</small></span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6" /></svg>
-              </button>
-              {on && <div className="sp-in">{list.map((s) => row(s, s.sub))}</div>}
-            </div>
-          )
-        })}
+        {GROUPS.map((g) => fold(g.id, g.title, scenesOf(g.id), (id) => placeOf(id)!.short))}
         <p className="sp-sec">Autres possibilités</p>
         {[...POUR_TOI, ...PLAISIR].filter((s) => s.kind !== 'libre').map((s) => row(s, s.kind === 'particules' && p.errs.length ? <span className="jp">{p.errs.join(' · ')}</span> : s.sub))}
         <p className="kw-fine" style={{ marginTop: 18 }}>Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
@@ -371,24 +388,25 @@ export function Setup(p: {
         <div className="sp-sheet">
           <h2>{p.scene.title}</h2>
           <small>{p.scene.sub}{p.scene.kind === 'voyage' ? ` · ${repLabel(p.reps[p.scene.id] ?? 0)}` : ''}</small>
-          {place && <p className="sp-here">{place.here}</p>}
-          <h3>{place ? 'Ta mission' : 'Tes objectifs'}</h3>
+          {here && <p className="sp-here">{here}</p>}
+          <h3>{place ? 'Ta mission' : topic ? 'Pour guider la discussion' : 'Tes objectifs'}</h3>
           <ol>
             {goalsFor(p.scene, p.rep, jlpt).map((g, i) => <li key={i}><i>{i + 1}</i><span>{goalForYou(g)}{needFor(g) > 1 && !/\d/.test(g) ? ` · ${needFor(g)} phrases` : ''}</span></li>)}
           </ol>
           {place && (
             <>
               <h3>Ce que tu vas entendre</h3>
-              <div className="sp-hear">
-                {place.hear.map(([jp, kana, fr]) => (
-                  <button key={jp} onClick={() => void speak(jp, 0.8)} aria-label={`Écouter : ${jp}`}>
-                    <span><b className="jp">{jp}</b><small>{p.prefs.display === 'romaji' ? toRomaji(kana) : <span className="jp">{kana}</span>}</small><small>{fr}</small></span>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" /></svg>
-                  </button>
-                ))}
-              </div>
+              {phrases(place.hear)}
               <h3>Bon à savoir</h3>
               <p className="sp-tip">{place.tip}</p>
+            </>
+          )}
+          {topic && (
+            <>
+              <h3>Ce que Sora peut te demander</h3>
+              {phrases(topic.asks)}
+              <h3>Pour démarrer</h3>
+              {phrases(topic.say)}
             </>
           )}
         </div>

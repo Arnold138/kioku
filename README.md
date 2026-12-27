@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.54 — Des rencontres, et des discussions sur là où on vit
+
+- **Discuter d'un sujet**, juste sous la discussion libre : **14 sujets** en 3 groupes. **Là où on vit** (ta ville, ton quartier, chez toi, ville ou campagne, France et Japon, vivre au Japon), **la vie de tous les jours** (travail, famille et amis, cuisine, passions), **souvenirs et envies** (voyages, enfance, fêtes, saisons).
+- **Sora y reste ton ami** : pas de rôle, il parle de sa vie à Kyoto, compare avec la tienne et creuse le sujet. Chaque sujet a 3 séries d'objectifs, et la discussion ne s'arrête pas quand ils sont atteints.
+- **Avant de commencer** : les questions que Sora peut te poser, et 3 phrases pour démarrer, à écouter.
+- **8 rencontres de plus** : le voisin du shinkansen, le salon d'une auberge à Hakone, un dîner chez une famille, l'interview de collégiens à Nara, un échange de langues, le parc avec un chien, un karaoké, un cours de cuisine.
+- **S'installer au Japon** : le nouveau voisin, chercher un appartement, le coiffeur, le premier jour au bureau.
+- **3 sorties** : les daims de Nara, un vélo à Kyoto, les pruniers en fleurs de février.
+- **En tout** : 39 thèmes de voyage au lieu de 24, avec 6 missions et 2 personnages chacun.
+- **Ce qui ne change pas** : la discussion libre, les corrections à chaque faute, les anciens thèmes et tes répétitions déjà faites.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.54` prise au premier lancement. La fonction `kaiwa` ne change pas. Pas de demande automatique de plus à Google.
+
 ## Nouveautés de la version 1.53.1 — Le correcteur t'entend vraiment
 
 - **Le problème** : le 26 décembre, le correcteur a rendu une réponse vide environ **2 fois sur 3**. Une faute pouvait donc passer sans être reprise, et le sens de ta phrase était redemandé à part.

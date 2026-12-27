@@ -27,6 +27,21 @@ const THEMES: Record<string, string[]> = {
   akihabara: ['Achats', 'Courses'],
   bar: ['Rencontre', 'Présentation'],
   sport: ['Rencontre', 'Demander'],
+  train: ['Rencontre', 'Transports'],
+  auberge: ['Rencontre', 'Voyage'],
+  famille: ['Rencontre', 'Maison', 'Salutations'],
+  ecoliers: ['Rencontre', 'Présentation'],
+  langue: ['Rencontre', 'Présentation', 'Étude'],
+  parc: ['Rencontre', 'Quotidien'],
+  karaoke: ['Rencontre', 'Rendez-vous'],
+  'cours-cuisine': ['Nourriture', 'Demander'],
+  voisin: ['Rencontre', 'Maison', 'Salutations'],
+  appartement: ['Maison', 'Comparer', 'Demander'],
+  coiffeur: ['Rencontre', 'Rendez-vous'],
+  bureau: ['Travail', 'Présentation', 'Rencontre'],
+  nara: ['Visites', 'Demander'],
+  velo: ['Visites', 'Transports'],
+  pruniers: ['Visites', 'Rencontre'],
 }
 const EVERYDAY = ['Quotidien', 'Rencontre', 'Voyage']
 

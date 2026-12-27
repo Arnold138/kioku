@@ -6,6 +6,7 @@ import type { Jlpt } from './level'
 import type { ErrStat } from './memory'
 import { castOf, placeOf } from './places'
 import type { Rep, Scene } from './scenes'
+import { topicHow, topicStart, topicStay } from './topics'
 
 export interface Activity {
   /** consigne qui lance la séance */
@@ -110,6 +111,7 @@ export function activityOf(s: Scene, c: ActivityCtx): Activity | null {
       good: n5 && p ? p.hear.map(([jp]) => `「${jp}」`).join('') : undefined,
     }
   }
+  if (s.kind === 'sujet') return { start: topicStart(s, c.seed), stay: topicStay(s), how: topicHow(s) }
   const noRole = 'Tu es Sora, son ami : tu ne joues aucun personnage, il n\'y a ni client, ni restaurant, ni commande.'
   if (s.kind === 'jeux') {
     const game: Game = { object: at(OBJECTS, c.seed), spot: at(SPOTS, c.seed) }
