@@ -51,7 +51,7 @@ describe('v1.55 — données', () => {
     expect(APP_VERSION).toBe(pkg.version)
     expect(storeSrc).toContain("LS_BACKUP55 = 'kioku:backup:avant-v1.55'")
     expect(storeSrc).toContain('!safeGet(LS_BACKUP55)) safeSet(LS_BACKUP55, raw)')
-    expect(storeSrc).toMatch(/getBackup = .*?=> safeGet\(LS_BACKUP55\)/)
+    expect(storeSrc).toMatch(/getBackup = .*safeGet\(LS_BACKUP55\) \?\? safeGet\(LS_BACKUP54\)/)
     const old = { ...emptyState(), ach: { 'm:test': 42 } }
     const s = sanitize(JSON.parse(JSON.stringify(old)))
     expect(s.ach['m:test']).toBe(42)

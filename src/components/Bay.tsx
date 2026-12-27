@@ -18,3 +18,30 @@ export const BayScene = memo(function BayScene() {
     </div>
   )
 })
+
+const TORII = 'M1 5C40 14 98 14 137 5l-4 13C98 24 40 24 5 18zM12 23c36 4 78 4 114 0l-1 6c-34 4-78 4-112 0zM64 30h10v15H64zM17 44h104v9H17zM32 28h10l-3 94H26zM96 28h10l6 94H99z'
+/** étoiles : x et y en %, forte ou non */
+const STARS: Array<[number, number, boolean]> = [[10, 7, true], [28, 14, false], [51, 5, false], [67, 20, true], [85, 27, false], [15, 31, false], [38, 37, true], [77, 11, false], [90, 39, false], [8, 47, true], [59, 30, false], [46, 21, false]]
+
+/**
+ * v1.56 — La même baie, à la tombée de la nuit, derrière les cartes et les phrases (choix d'Arnold parmi 4 fonds).
+ * Un seul décor fixe, sans animation ni flou : il est peint une fois et ne coûte rien pendant la séance.
+ * Le paysage est collé en bas et sa hauteur est limitée (--h) : le mot reste sur un ciel uni, sur petit iPhone comme sur PC.
+ */
+export const BayBackdrop = memo(function BayBackdrop() {
+  return (
+    <div className="bay-back" aria-hidden="true">
+      <svg className="bb-stars" width="100%" height="100%">{STARS.map(([x, y, big]) => <circle key={x} cx={`${x}%`} cy={`${y}%`} r={big ? 1.3 : 0.8} fill="#fff" opacity={big ? 0.65 : 0.45} />)}</svg>
+      <svg className="bb-land" viewBox="0 624 390 220" preserveAspectRatio="none">
+        <defs><linearGradient id="bb-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8c6a5b" /><stop offset="0.3" stopColor="#17384b" /><stop offset="1" stopColor="#071624" /></linearGradient></defs>
+        <path fill="#5b7078" d="M-20 699C40 686 80 672 120 662c26-7 40-20 56-28q8-4 16 0c20 12 40 28 74 36 44 10 88 14 150 20V729H-20z" />
+        <path fill="#22404f" d="M-20 702c50 0 80 8 120 13s90 4 130 4c62 2 90-6 180-14V729H-20z" />
+        <rect y="724" width="390" height="121" fill="url(#bb-sea)" />
+      </svg>
+      <svg className="bb-land" viewBox="0 624 390 220" preserveAspectRatio="xMidYMax meet">
+        <path d={TORII} transform="translate(151 650) scale(0.64)" fill="#a93823" />
+        <path d={TORII} transform="translate(151 804) scale(0.64 -0.64)" fill="#c9472f" opacity="0.28" />
+      </svg>
+    </div>
+  )
+})

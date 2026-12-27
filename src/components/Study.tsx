@@ -25,6 +25,7 @@ import { dayKey } from '../lib/scheduler'
 import { speak, canSpeak } from '../lib/tts'
 import { checkTranslation, checkTyped, type TranslationResult, type TypedResult } from '../lib/typing'
 import { Icon } from './ui'
+import { BayBackdrop } from './Bay'
 import { ComboBadge } from './Rewards'
 import { cardComboBonus } from '../lib/rewards'
 import { shinyBefore, SHINY_MULT, COLLECTION_MULT } from '../lib/shiny'
@@ -468,7 +469,8 @@ export function Study() {
     const missedHere = s.missed.slice(s.roundFrom.missed)
     const left = s.later.length
     return (
-      <motion.div className="study neon" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <motion.div className="study neon on-bay" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <BayBackdrop />
         <div className="study-top">
           <button className="icon-btn" onClick={stopRounds} aria-label="Arrêter">{Icon.close()}</button>
           <div className="study-progress"><motion.i animate={{ width: `${pct * 100}%` }} /></div>
@@ -519,7 +521,8 @@ export function Study() {
         />
       )
     return (
-      <motion.div className="study neon" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <motion.div className="study neon on-bay" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <BayBackdrop />
         <div className="study-top">
           <button className="icon-btn" onClick={endSession} aria-label="Fermer">{Icon.close()}</button>
           <div className="study-progress"><i style={{ width: '100%' }} /></div>
@@ -627,7 +630,8 @@ export function Study() {
     blockRes ? blockRes.rating : typed && typed.script !== 'vide' ? (typed.ok ? 4 : 1) : tr && tr.verdict !== 'vide' ? (tr.verdict === 'ok' ? 4 : tr.verdict === 'close' ? 3 : 1) : null
 
   return (
-    <motion.div className="study neon" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
+    <motion.div className="study neon on-bay" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
+      <BayBackdrop />
       <div className="study-top">
         <button className="icon-btn" onClick={endSession} aria-label="Fermer">{Icon.close()}</button>
         <div className="study-progress"><motion.i animate={{ width: `${pct * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} /></div>

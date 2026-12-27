@@ -8,6 +8,7 @@ import { GapCard, type GapResult } from './GapCard'
 import { OrderCard, WriteCard } from './ExoCards'
 import { TapSentence } from './TapSentence'
 import { Icon } from './ui'
+import { BayBackdrop } from './Bay'
 
 /** Le japonais de l'explication en blanc, le reste en gris. */
 function Tip({ text }: { text: string }) {
@@ -34,7 +35,8 @@ export function ExoScreen({ it, sb, exo, cardKey, seed, noRo, pct, round, result
 }) {
   const good = !!result && result.rating >= 2
   return (
-    <motion.div className="study neon exo" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.div className="study neon exo on-bay" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <BayBackdrop />
       <div className="exo-top">
         <button className="icon-btn" onClick={onClose} aria-label="Fermer">{Icon.close()}</button>
         <div className="study-progress"><motion.i animate={{ width: `${pct * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} /></div>

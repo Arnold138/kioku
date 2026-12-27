@@ -6,6 +6,7 @@ import { dayKey, dayNumber } from '../lib/scheduler'
 import { parseCardId } from '../lib/deck'
 import { buildRecap, shortDate, type Recap as RecapData } from '../lib/recap'
 import { Icon } from './ui'
+import { BayBackdrop } from './Bay'
 
 const W = 326
 
@@ -129,7 +130,8 @@ export function Recap({ s, acc, mins, deferred, onEnd, onMoreReviews, onMoreCard
   const showVs = r.weeks.length >= 2 && r.accFirst !== null
 
   return (
-    <motion.div className="study neon recap" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.div className="study neon recap on-bay" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <BayBackdrop />
       <div className="rc-top">
         <button className="icon-btn" onClick={onEnd} aria-label="Fermer">{Icon.close()}</button>
         <span className="rc-date">{dateLabel}</span>
