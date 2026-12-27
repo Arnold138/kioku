@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.56 — La baie derrière les cartes et les phrases
+
+- **Un nouveau fond** pour les révisions : le ciel du soir, la montagne, la mer et le torii, comme sur l'accueil. Il remplace le fond noir bleuté.
+- **Partout où tu révises** : cartes, phrases à trous, entre deux manches, résumé de fin de séance et « Construire des phrases ».
+- **Le texte reste facile à lire** : le paysage est tout en bas, le mot est sur un ciel uni, et les réponses sont dans des petites cartes foncées.
+- **Pas de ralentissement** : le décor est fixe, sans animation ni image à télécharger.
+- **Ce qui ne change pas** : l'écran de Sora, l'écoute en boucle, les notes, le planning.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.56` prise au premier lancement.
+
 ## Nouveautés de la version 1.55 — Sora se souvient de toi, et vit sa vie
 
 - **Le carnet de Sora** : après chaque discussion (libre ou sur un sujet), il note **jour par jour** ce que tu as raconté, et ce qu'il sait de toi. **Il le relit avant la discussion suivante** et te demande la suite, comme un copain.
