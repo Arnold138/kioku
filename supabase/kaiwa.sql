@@ -74,3 +74,20 @@ create policy "kaiwa_logs_update_own" on public.kaiwa_logs
   for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "kaiwa_logs_delete_own" on public.kaiwa_logs
   for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- v1.55 — Le carnet de Sora : une page de notes par discussion (id = celui de kaiwa_logs), pour qu'il se souvienne d'un jour à l'autre.
+create table if not exists public.kaiwa_carnet (
+  id      uuid primary key,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  at      timestamptz not null,
+  scene   text not null,
+  notes   jsonb not null check (length(notes::text) <= 8000),
+  t       bigint not null
+);
+create index if not exists kaiwa_carnet_user_at on public.kaiwa_carnet (user_id, at desc);
+alter table public.kaiwa_carnet enable row level security;
+revoke all on public.kaiwa_carnet from anon;
+grant select, insert, update, delete on public.kaiwa_carnet to authenticated;
+drop policy if exists "kaiwa_carnet_own" on public.kaiwa_carnet;
+create policy "kaiwa_carnet_own" on public.kaiwa_carnet for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);

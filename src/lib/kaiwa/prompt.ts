@@ -33,6 +33,8 @@ export interface PromptCtx {
   notes?: Array<{ good: string; work: string }>
   /** v1.51 : ce qu'il a raconté dans ses dernières discussions libres */
   told?: Told[]
+  /** v1.55 : le carnet de Sora, déjà mis en texte (carnet.ts) */
+  carnet?: string
 }
 
 /** v1.47 : comment Sora parle à chaque niveau. La même règle ouvre et ferme le prompt. */
@@ -221,7 +223,7 @@ Tu reçois des consignes : ce texte, les messages qui commencent par « [Kioku] 
 - Ses erreurs fréquentes en ce moment (${chat ? 'à surveiller ; ne change jamais de sujet pour les provoquer' : 'à provoquer et surveiller en priorité'}) : ${errLine(c.errors)}
 - Ses points faibles de fond : les particules (は/が, に/で, を/が, へ/に, から/ので), les comparatifs (より, のほうが, ほど〜ない), les citations (と言う, って, と思う).
 - Ce qu'il t'a déjà raconté (réutilise-le, il doit sentir que tu te souviens) : ${c.facts.length ? c.facts.join(' ; ') : 'rien encore : apprends à le connaître'}
-${chat ? toldLine(c.told, c.now) : ''}${notesLine(c.notes)}- Il veut un japonais naturel, comme un vrai Japonais le dit, pas des phrases de manuel.
+${chat ? (c.carnet ?? '') + toldLine(c.told, c.now) : ''}${notesLine(c.notes)}- Il veut un japonais naturel, comme un vrai Japonais le dit, pas des phrases de manuel.
 
 ### 3. Le palier : ta difficulté s'adapte à chaque réplique
 

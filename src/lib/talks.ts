@@ -46,7 +46,7 @@ export const digest = (r: TalkRow, items: Item[]): TalkDigest => {
 // ───────── Copie sur l'appareil ─────────
 // IndexedDB et pas localStorage : celui-ci est réservé à la progression et à ses copies de sécurité.
 const DB = 'kioku-bilan'
-function store<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+export function kv<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(DB, 1)
     open.onupgradeneeded = () => open.result.createObjectStore('kv')
@@ -63,7 +63,7 @@ function store<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReques
 
 interface Saved { uid: string; talks: TalkDigest[] }
 const empty = (): Saved => ({ uid: '', talks: [] })
-const read = async (): Promise<Saved> => { try { return (await store<Saved | undefined>('readonly', (s) => s.get('talks'))) ?? empty() } catch { return empty() } }
+const read = async (): Promise<Saved> => { try { return (await kv<Saved | undefined>('readonly', (s) => s.get('talks'))) ?? empty() } catch { return empty() } }
 
 export const loadTalks = async (): Promise<TalkDigest[]> => (await read()).talks
 
@@ -89,7 +89,7 @@ export async function refreshTalks(items: Item[]): Promise<TalkDigest[] | null> 
       if ((data ?? []).length < PAGE) break
     }
     const talks = [...map.values()].sort((a, b) => a.at - b.at)
-    await store('readwrite', (st) => st.put({ uid, talks }, 'talks')).catch(() => {})
+    await kv('readwrite', (st) => st.put({ uid, talks }, 'talks')).catch(() => {})
     return talks
   } catch {
     return null

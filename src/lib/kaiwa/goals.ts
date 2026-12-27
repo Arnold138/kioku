@@ -19,9 +19,9 @@ export interface Numbered {
 /** v1.53 : la marque d'une phrase lue dans les idées, expliquée au correcteur côté serveur */
 export const COPY_MARK = '(idée recopiée)'
 
-export function numberLines(lines: Pick<Line, 'who' | 'text' | 'ideas'>[]): Numbered {
+export function numberLines(lines: Pick<Line, 'who' | 'text' | 'ideas'>[], max = 90): Numbered {
   const mine: string[] = []
-  const out = lines.filter((l) => l.text.trim()).slice(-90).map((l) => {
+  const out = lines.filter((l) => l.text.trim()).slice(-max).map((l) => {
     const text = l.text.slice(0, 300)
     if (l.who === 'sora') return { role: 'model' as const, text }
     return { role: 'user' as const, text: (text.match(SENTENCE) ?? [text]).map((s) => (JP.test(s) ? `[${mine.push(s.trim())}] ${s.trim()}` : s.trim())).join(' ') + (isCopy(l) ? ` ${COPY_MARK}` : '') }

@@ -1,6 +1,7 @@
 // v1.47 — Kioku 会話 : le niveau oral estimé. Après une conversation, un seul appel en arrière-plan relit le texte
 // et la note sur 20. La note est rangée avec la séance (memory.sessions), et la barre se recalcule à partir de là.
 import { call } from './api'
+import { savePage, toPage, type Page } from './carnet'
 import { countGoals, doneGoals, numberLines } from './goals'
 import { JLPTS, asJlpt, type Jlpt } from './level'
 import { loadLocal, saveMemory, type KaiwaMemory, type SessionLog } from './memory'
@@ -41,14 +42,16 @@ export interface EvalJob {
   aid?: Aid
   /** v1.47.2 : de quoi compter les phrases de chaque objectif au retour */
   goals?: { list: string[]; live: number[]; mine: string[]; sure?: boolean }
+  /** v1.55 : la page du carnet à remplir avec la même relecture (discussions seulement) */
+  page?: { id: string; scene: string }
 }
 
 /** Y a-t-il quelque chose à relire ? Une phrase en japonais suffit pour vérifier les objectifs. */
 export const isJudged = (s: Snapshot) => said(s).some((l) => JP.test(l.text))
 
-export function evalJob(s: Snapshot, d: number, title: string, goals: string[]): EvalJob {
+export function evalJob(s: Snapshot, d: number, title: string, goals: string[], page?: { id: string; scene: string; day: string; known: string[] }): EvalJob {
   const errors = s.errors.filter((e) => e.type !== 'naturel' && !sameAsSaid(e)).slice(0, 12).map((e) => ({ said: e.said, correct: e.correct }))
-  const { lines, mine } = numberLines(s.lines)
+  const { lines, mine } = numberLines(s.lines, page ? 240 : 90)
   return {
     d,
     j: s.jlpt,
@@ -56,6 +59,7 @@ export function evalJob(s: Snapshot, d: number, title: string, goals: string[]):
     noted: isCounted(s),
     aid: aidOf(s.lines),
     goals: { list: goals, live: s.goals, mine, ...(s.goalsSure ? { sure: true } : {}) },
+    ...(page ? { page: { id: page.id, scene: page.scene } } : {}),
     body: {
       jlpt: s.jlpt,
       scene: title,
@@ -65,6 +69,7 @@ export function evalJob(s: Snapshot, d: number, title: string, goals: string[]):
       errors,
       hints: s.allHints?.length ? Math.ceil(s.allHints.length / 3) : 0,
       eased: s.eased ?? 0,
+      ...(page ? { carnet: { day: page.day, known: page.known } } : {}),
     },
   }
 }
@@ -150,11 +155,14 @@ const LS = 'kioku:kaiwa:evals'
 const read = (): EvalJob[] => { try { const x = JSON.parse(localStorage.getItem(LS) ?? '[]'); return Array.isArray(x) ? x : [] } catch { return [] } }
 const write = (q: EvalJob[]) => { try { localStorage.setItem(LS, JSON.stringify(q.slice(-3))) } catch { /* navigation privée */ } }
 
+/** Les discussions dont la page du carnet arrive avec une note en attente. */
+export const pendingPages = () => read().flatMap((q) => (q.page ? [q.page.id] : []))
+
 export const queueEval = (job: EvalJob) => write([...read().filter((q) => q.d !== job.d), job])
 
 let running: Promise<KaiwaMemory | null> | null = null
 /** Envoie les notes en attente, l'une après l'autre. Rend la mémoire à jour si au moins une note est arrivée. */
-export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown> = (b) => call('evaluate', b)): Promise<KaiwaMemory | null> {
+export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown> = (b) => call('evaluate', b), keep: (p: Page) => Promise<unknown> = savePage): Promise<KaiwaMemory | null> {
   // une séance finie pendant qu'une note plus ancienne arrive : on enchaîne
   running = (running ?? Promise.resolve(null)).then(async () => {
     let out: KaiwaMemory | null = null
@@ -163,6 +171,8 @@ export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown>
       let gl: SessionLog['gl']
       try {
         const raw = await ask(job.body)
+        const page = job.page && toPage(raw, job.page.id, job.d, job.page.scene)
+        if (page) await keep(page).catch(() => {})
         ev = toEvaluation(raw, job.j, job.aid)
         const n = job.goals && countGoals(raw, job.goals.list, job.goals.mine)
         if (n) gl = { ok: doneGoals(job.goals!.list, job.goals!.live, n, job.goals!.sure), n }

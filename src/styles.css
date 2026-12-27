@@ -1718,6 +1718,13 @@ a { color: var(--accent); }
 .sp-hear svg { flex: none; color: var(--muted); }
 .sheet:has(.sp-sheet) .sheet-foot { background: #10263a; border-top-color: #ffffff14; }
 .sp-foot { color: #fff; }
+/* v1.55 : le carnet de Sora */
+.sp-carnet ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.sp-carnet li { justify-content: space-between; min-height: 48px; padding: 6px 0; font-size: 16px; border-bottom: 1px solid #ffffff14; }
+.sp-carnet li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sp-carnet li small { color: #8fd0ff; font-weight: 600; }
+.sp-forget { flex: none; min-width: 44px; height: 44px; font-family: inherit; font-size: 20px; color: var(--muted); }
+.sp-forget.on { padding: 0 12px; font-size: 15px; font-weight: 600; color: #ffb4a8; }
 .sp-alt:disabled { opacity: 0.4; }
 .sp-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 62px; border-bottom: 1px solid #ffffff14; }
 .sp-opt small { display: block; font-size: 13px; color: var(--muted); }

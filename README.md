@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.55 — Sora se souvient de toi, et vit sa vie
+
+- **Le carnet de Sora** : après chaque discussion (libre ou sur un sujet), il note **jour par jour** ce que tu as raconté, et ce qu'il sait de toi. **Il le relit avant la discussion suivante** et te demande la suite, comme un copain.
+- **Plus de 2 mois de mémoire** : les deux dernières semaines en détail, le reste en plus court. Ses pages restent 120 jours dans l'app.
+- **Tu peux le lire** : « Carnet de Sora », sous la discussion libre. La croix lui fait **oublier** une ligne.
+- **Rien ne se perd** : si l'app se ferme d'un coup ou si le réseau coupe, la discussion est relue à la prochaine ouverture (deux au plus à la fois).
+- **Sora a sa propre histoire** : un épisode par jour, du 27 décembre au 28 février. Un vieux vélo français à réparer, une course de 10 km, un chat au magasin, sa sœur Mio qui déménage. Il te raconte où il en est, et ne se contredit pas d'un jour à l'autre.
+- **Ce qui ne change pas** : les corrections à chaque faute, les thèmes de voyage, les jeux. Le carnet est rempli par la relecture qui donne déjà ta note : pas de demande de plus à Google, sauf pour rattraper une discussion coupée.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.55` prise au premier lancement. Le carnet est dans une table à part (`kaiwa_carnet`), que toi seul peux lire. La fonction `kaiwa` change : elle est redéployée.
+
 ## Nouveautés de la version 1.54 — Des rencontres, et des discussions sur là où on vit
 
 - **Discuter d'un sujet**, juste sous la discussion libre : **14 sujets** en 3 groupes. **Là où on vit** (ta ville, ton quartier, chez toi, ville ou campagne, France et Japon, vivre au Japon), **la vie de tous les jours** (travail, famille et amis, cuisine, passions), **souvenirs et envies** (voyages, enfance, fêtes, saisons).
