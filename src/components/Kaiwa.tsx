@@ -19,6 +19,7 @@ import { GROUPS, placeOf, PLACES, withPlace, type Heard } from '../lib/kaiwa/pla
 import { sujetsOf, TOPIC_GROUPS, topicOf } from '../lib/kaiwa/topics'
 import { hintKana, KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
+import { correctTakes, loadTakes, markTold, type Take } from '../lib/kaiwa/trip'
 import { flushLogs, keepLog, newLogId, toLogText, type LogCtx } from '../lib/kaiwa/log'
 import { ACQUIRED, acquired, FORM_TALKS, FULL_GOOD, FULL_SAID, FULL_SCENES, nextForm, oralLevel, type OralLevel } from '../lib/kaiwa/oralLevel'
 import { digest, loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
@@ -95,6 +96,22 @@ export function Kaiwa() {
   const [snap, setSnap] = useState<Snapshot | null>(null)
   const [cards, setCards] = useState<NewCard[]>([])
   const [finalAcc, setFinalAcc] = useState<number | null>(null)
+
+  // v1.63 : les phrases dites en voiture sans réseau, corrigées dès qu'il revient
+  const [takes, setTakes] = useState<Take[]>([])
+  const reviewTakes = useCallback(async () => {
+    const show = async () => { const l = await loadTakes(); if (alive.current) setTakes(l); return l }
+    if ((await show()).some((t) => !t.verdict)) { await correctTakes(jlpt, LEVEL_OF[jlpt]); await show() }
+  }, [jlpt])
+  useEffect(() => {
+    if (phase !== 'setup') return // pendant un trajet, c'est la séance qui s'en occupe
+    void reviewTakes()
+    const again = () => { getStatus().then((s) => { if (alive.current) { setStatus(s); setStatusErr(null) } }).catch(() => {}) }
+    if (statusErr?.kind === 'network') again() // parti sans réseau, il est peut-être revenu pendant le trajet
+    const back = () => { void reviewTakes(); again() }
+    window.addEventListener('online', back)
+    return () => window.removeEventListener('online', back)
+  }, [phase, reviewTakes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useEffect(() => {
@@ -197,9 +214,9 @@ export function Kaiwa() {
     const noted = carnet[carnet.length - 1]?.at ?? 0
     const told = toldFrom(mem.sessions.filter((l) => l.d > noted + 60_000))
     const system = buildPrompt({ scene: sc, rep: repOf(done), played: done, level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: mem.facts, mode: m, now, voiceHelp, jlpt, speed: prefs.speed, notes: notesFor(mem.sessions), told, ...(chat ? { carnet: carnetLine(carnet, now) } : {}), car: inCar })
-    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: !isChat(sc.kind), chat: isChat(sc.kind), start: act?.start, stay: act?.stay, game: act?.game, ...(sc.kind === 'libre' ? { start: chatStart({ now, seed: seedOf(now), facts: carnet.length ? livesOf(carnet).map((x) => x.text) : mem.facts, told, news: newsFrom(carnet, now, seedOf(now)), again: mem.sessions.some((l) => l.scene === 'libre' && daysAgo(l.d, now) === 0) }) } : {}), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
+    const s: KaiwaSession = new KaiwaSession({ mode: m, ptt: !inCar && prefs.ptt, car: inCar || undefined, ...(inCar ? { trip: tripOf(jlpt) } : {}), system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, repOf(done), jlpt), closing: !isChat(sc.kind), chat: isChat(sc.kind), start: act?.start, stay: act?.stay, game: act?.game, ...(sc.kind === 'libre' ? { start: chatStart({ now, seed: seedOf(now), facts: carnet.length ? livesOf(carnet).map((x) => x.text) : mem.facts, told, news: newsFrom(carnet, now, seedOf(now)), again: mem.sessions.some((l) => l.scene === 'libre' && daysAgo(l.d, now) === 0) }) } : {}), level, voiceHelp, jlpt, speed: prefs.speed, micStream: micStream.current ?? undefined, onUpdate: (x) => { if (session.current === s) setSnap(x) } })
     session.current = s
-    logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION }
+    logCtx.current = { id: newLogId(), at: Date.now(), scene: sc.id, title: sc.title, rep: repOf(done), mode: m, version: APP_VERSION, ...(inCar ? { car: true } : {}) }
     setUsedMode(m)
     setPlaying(done)
     setSnap(s.snapshot)
@@ -273,6 +290,7 @@ export function Kaiwa() {
       getStatus().then(setStatus).catch(() => {})
     } else {
       // séance trop courte (ou qui n'a pas démarré) : rien n'est compté, retour au choix
+      if (car && sn.takes) void speakFr('C\'est gardé. Sora corrigera tes phrases dès que le réseau revient.')
       session.current = null
       setSnap(null)
       setPhase('setup')
@@ -309,6 +327,7 @@ export function Kaiwa() {
           errs={errs.map((e) => e.point)}
           jlpt={jlpt}
           levelOf={levelOf}
+          takes={takes}
           carnet={carnet}
           erase={(kind, text, page) => void forget(kind, text, page).then(setCarnet)}
           pick={setSceneId}
@@ -339,10 +358,10 @@ const scenesOf = (g: string): Scene[] => Object.keys(PLACES).filter((id) => PLAC
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
   errs: string[]; jlpt?: Jlpt; levelOf?: (j: Jlpt) => OralLevel | null; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number
-  carnet?: Page[]; erase?: (kind: Kind, text: string, page?: string) => void
+  takes?: Take[]; carnet?: Page[]; erase?: (kind: Kind, text: string, page?: string) => void
   reopen?: boolean; go: (inCar?: boolean) => void; talk: (inCar?: boolean) => void
 }) {
-  const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | 'niveau' | null>(p.reopen ? 'mission' : null)
+  const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | 'niveau' | 'trajet' | null>(p.reopen ? 'mission' : null)
   const [more, setMore] = useState(false)
   // v1.50 : les thèmes rangés par moment du voyage ; un seul groupe ouvert à la fois
   const [group, setGroup] = useState<string | null>(null)
@@ -359,6 +378,8 @@ export function Setup(p: {
   const empty = !!p.status && p.left < 60
   // v1.49.1 : la discussion libre se lance sans attendre la réponse du serveur (le bouton restait gris sur un réseau lent)
   const canTalk = canGo || (!p.status && !p.statusErr)
+  // v1.63 : en voiture, on peut partir sans réseau (Sora arrive quand il revient)
+  const canCar = (canGo && !noLive) || (!p.status && (!p.statusErr || p.statusErr.kind === 'network'))
   const go = (inCar = false) => { closeMission(); p.go(inCar) }
   const nbDays = daysOf(p.carnet ?? []).length
   const row = (s: Scene, sub: ReactNode) => (
@@ -396,7 +417,7 @@ export function Setup(p: {
       <div className="sp-bar">
         <button className="sp-round" onClick={p.close} aria-label="Retour à l'accueil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg></button>
         <button className="sp-set" onClick={() => setSheet('options')} aria-label={`Réglages de Sora : ${jlpt}, ${speedName(p.prefs.speed)}`}>{jlpt} · {speedName(p.prefs.speed)}</button>
-        <button className="sp-round" onClick={() => p.talk(true)} disabled={!canGo || noLive} aria-label="Parler en voiture"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 16v-3.5L6 7h12l2 5.500V16zM4 16v2.500M20 16v2.500M4.500 12h15M7.500 14.200h.01M16.500 14.200h.01" /></svg></button>
+        <button className="sp-round" onClick={() => p.talk(true)} disabled={!canCar} aria-label="Parler en voiture"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 16v-3.5L6 7h12l2 5.500V16zM4 16v2.500M20 16v2.500M4.500 12h15M7.500 14.200h.01M16.500 14.200h.01" /></svg></button>
       </div>
       <div className="kw-scroll">
         <div className="sp-h">
@@ -418,6 +439,12 @@ export function Setup(p: {
           <span><b>Carnet de Sora</b><small>{nbDays ? `Il se souvient de ${nbDays} jour${nbDays > 1 ? 's' : ''} avec toi` : 'Ce qu\'il retiendra de vos discussions'}</small></span>
         </button>
 
+        {!!p.takes?.length && (
+          <button className="sp-row" onClick={() => setSheet('trajet')}>
+            <span><b>Tes phrases en voiture</b><small>{tripText(p.takes)}</small></span>
+          </button>
+        )}
+
         <p className="sp-sec">Discuter d'un sujet</p>
         {TOPIC_GROUPS.map((g) => fold(g.id, g.title, sujetsOf(g.id), (id) => topicOf(id)!.short))}
         <p className="sp-sec">Thèmes de voyage</p>
@@ -430,7 +457,7 @@ export function Setup(p: {
       <Sheet open={sheet === 'mission'} onClose={closeMission} footer={
         <div className="sp-foot">
           <button className="sp-cta" onClick={() => go()} disabled={!canGo}>{empty ? 'Plus de minutes ce mois-ci' : 'Commencer'}</button>
-          <button className="sp-alt" onClick={() => go(true)} disabled={!canGo || noLive}>En voiture</button>
+          <button className="sp-alt" onClick={() => go(true)} disabled={!canCar}>En voiture</button>
         </div>
       }>
         <div className="sp-sheet">
@@ -461,6 +488,8 @@ export function Setup(p: {
       </Sheet>
 
       <Sheet open={sheet === 'carnet'} onClose={() => setSheet(null)}><Carnet pages={p.carnet ?? []} erase={p.erase} /></Sheet>
+
+      <Sheet open={sheet === 'trajet'} onClose={() => setSheet(null)}><Trip takes={p.takes ?? []} /></Sheet>
 
       <Sheet open={sheet === 'niveau'} onClose={() => setSheet(null)}>{p.levelOf && <LevelSheet key={jlpt} start={jlpt} levelOf={p.levelOf} />}</Sheet>
 
@@ -558,9 +587,49 @@ export function Carnet({ pages, erase }: { pages: Page[]; erase?: (kind: Kind, t
   )
 }
 
+/** v1.63 : ce que la séance en voiture sait des phrases dites sans réseau */
+const tripOf = (jlpt: Jlpt) => {
+  const fresh = async () => (await loadTakes()).filter((t) => !t.told)
+  return {
+    waiting: async () => (await fresh()).length,
+    correct: async () => { await correctTakes(jlpt, LEVEL_OF[jlpt]); return (await fresh()).filter((t) => t.verdict) },
+    told: markTold,
+  }
+}
+
+export function tripText(ts: Take[]): string {
+  const wait = ts.filter((t) => !t.verdict).length
+  if (wait) return `${wait} phrase${wait > 1 ? 's' : ''} à corriger dès que le réseau revient`
+  const heard = ts.filter((t) => t.verdict !== 'rien')
+  const ok = heard.filter((t) => t.verdict === 'juste').length
+  return heard.length ? `${ok} juste${ok > 1 ? 's' : ''} sur ${heard.length}` : 'Aucune phrase bien entendue'
+}
+
+/** Les phrases dites sans réseau, les dernières d'abord. Toucher une phrase la fait entendre. */
+export function Trip({ takes }: { takes: Take[] }) {
+  return (
+    <div className="sp-sheet">
+      <h2>Tes phrases en voiture</h2>
+      <small>{tripText(takes)}</small>
+      <div className="sp-hear" style={{ marginTop: 14 }}>
+        {[...takes].reverse().map((t) => (
+          <button key={t.id} onClick={() => void speak(t.correct || t.jp, 0.8)} aria-label={`Écouter : ${t.correct || t.jp}`}>
+            <span>
+              <small>{t.fr}</small>
+              <b className="jp">{t.correct || t.jp}</b>
+              {t.verdict === 'faute' && <small>Tu as dit : <span className="jp">{t.heard}</span>{t.explain ? `. ${t.explain}` : ''}</small>}
+              <small>{!t.verdict ? 'En attente du réseau' : t.verdict === 'juste' ? 'Juste' : t.verdict === 'faute' ? 'À revoir' : 'Pas bien entendu'}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function SetupHelp({ err, status }: { err: KaiwaError | null; status: ApiStatus | null }) {
   if (err?.kind === 'login') return <div className="kw-help"><b>Connexion nécessaire</b><p>{err.message}</p></div>
-  if (err && err.kind === 'network') return <div className="kw-help"><b>Sora est injoignable</b><p>{err.message}</p></div>
+  if (err && err.kind === 'network') return <div className="kw-help"><b>Sora est injoignable</b><p>Le réseau manque ici. Touche la voiture en haut : tu peux déjà parler japonais, et Sora te corrigera quand le réseau reviendra.</p></div>
   if (status && !status.hasKey) {
     return (
       <div className="kw-help">

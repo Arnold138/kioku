@@ -12,8 +12,9 @@ import { STAY_EVERY, stayNote, watchOf, type Game, type Lies, type Watch } from 
 import { ideaTexts, isCopy, oral } from './oral'
 import { startNote, emptyNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
 import { asksDeeper, deeperNote, DepthCoach, lastTold, RESUME_CHAT } from './chat'
-import { backNote, threadNote, carCommand, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
+import { backNote, threadNote, carCommand, carTalk, REVIEWING, UNHEARD, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
+import { tripNote, type Take } from './trip'
 import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
 
 
@@ -139,6 +140,9 @@ export interface Snapshot {
   eased?: number
   /** v1.46.1 (voiture) : chaque coupure et sa cause, pour le journal */
   cuts?: string[]
+  /** v1.63 (voiture) : fois où il a parlé sans être compris, et phrases dites sans réseau */
+  unheard?: number
+  takes?: number
   /** v1.61.1 : connexions remplacées sans que ça s'entende, et ce qui a mis fin à la conversation, pour le journal */
   swaps?: string[]
   why?: 'au revoir' | 'temps' | 'bouton'
@@ -178,6 +182,8 @@ export interface SessionOpts {
   game?: Game | Lies
   /** Voiture : mode voiture (reconnexion automatique, ordres à la voix). Absent = comportement inchangé. */
   car?: boolean
+  /** v1.63 : les phrases dites sans réseau : combien attendent, les faire corriger, noter que Sora en a parlé */
+  trip?: { waiting: () => Promise<number>; correct: () => Promise<Take[]>; told: (t: Take[]) => Promise<void> }
   level: Level
   voice?: string
   /** v1.38 : aide à voix haute (voiture) : traduction dite après chaque réplique, idée de réponse dite quand il bloque */
@@ -562,12 +568,64 @@ export class KaiwaSession {
     }, this.micCtx, this.o.micStream)
     // le micro est rangé dès qu'il est prêt : stop() le fermera même si la connexion échoue
     micP.then((m) => { if (this.closed) m.stop(); else this.mic = m }).catch(() => {})
-    await this.connectLive()
+    try {
+      await (this.o.car ? this.withTimeout(this.connectLive(), 12_000) : this.connectLive())
+    } catch (e) {
+      if (!this.o.car || this.closed || !(e instanceof KaiwaError) || e.kind !== 'network') throw e
+      // v1.63 : départ en zone blanche → le trajet commence sans Sora, elle arrive dès que le réseau revient
+      this.connGen++
+      this.mic = await micP
+      void this.reconnect(false, 'départ sans réseau')
+      return
+    }
     this.mic = await micP
     this.live = true
     this.set({ status: 'thinking', hearing: !this.o.ptt && !this.o.car })
     this.lastServer = Date.now()
+    this.begun = true
     this.sendText(startNote(!!this.o.chat, this.o.start), true)
+  }
+
+  /** v1.63 : Sora a reçu sa consigne d'ouverture (pas encore, si le trajet a démarré sans réseau) */
+  private begun = false
+  /** Sora relit les phrases dites sans réseau : le micro et les relances attendent */
+  private reviewing = false
+  /** v1.63 : sans réseau, le micro va à la révision (KaiwaCar.tsx) */
+  offlineMic: ((pcm: ArrayBuffer) => void) | null = null
+  /** Le petit son « à toi », pendant la révision. */
+  ding() { this.signal('turn') }
+  noteTake() { this.s = { ...this.s, takes: (this.s.takes ?? 0) + 1 } }
+
+  /** v1.63 : le réseau est revenu. D'abord ses phrases dites tout seul, puis la conversation. */
+  private async comeBack() {
+    const ws = this.ws
+    const trip = this.o.trip
+    let done: Take[] = []
+    if (trip && (await trip.waiting().catch(() => 0)) > 0 && !this.closed && this.ws === ws) {
+      this.reviewing = true
+      this.sendText(REVIEWING, true)
+      const t0 = Date.now()
+      done = await Promise.race([trip.correct().catch(() => []), new Promise<Take[]>((ok) => setTimeout(() => ok([]), 15_000))])
+      // on laisse Sora finir sa phrase
+      while (!this.closed && this.ws === ws && Date.now() - t0 < 25_000 && (this.player.playing || this.s.status !== 'listening')) await new Promise((ok) => setTimeout(ok, 200))
+      this.reviewing = false
+    }
+    if (this.closed || this.ws !== ws) return // le réseau est reparti : ce sera pour la prochaine fois
+    const said = tripNote(done)
+    const next = this.begun ? backNote(this.s.lines, !!this.handle) : startNote(!!this.o.chat, this.o.start)
+    this.begun = true
+    this.set({ status: 'thinking', explaining: false })
+    this.sendText(said ? `[Kioku] ${said}\nEnsuite seulement : ${next}` : next, true)
+    if (done.length) void trip!.told(done)
+  }
+
+  /** v1.63 : on n'a pas compris → Sora le dit. Une fois par réplique, pour ne pas insister. */
+  private unheardAt = -1
+  private notHeard() {
+    if (this.unheardAt === this.turnNo || this.s.paused) return
+    this.unheardAt = this.turnNo + 1 // la demande de Sora compte elle-même pour un tour
+    this.set({ unheard: (this.s.unheard ?? 0) + 1, status: 'thinking' })
+    this.sendText(UNHEARD, true)
   }
 
   /** Demande un jeton et ouvre la connexion à Gemini (`handle` : pour reprendre la même conversation). */
@@ -702,7 +760,7 @@ export class KaiwaSession {
     if (this.s.offline) {
       this.set({ offline: false, status: 'thinking' })
       this.signal('back')
-      this.sendText(backNote(this.s.lines, !!this.handle), true)
+      void this.comeBack()
     } else if (!this.handle) this.sendText(backNote(this.s.lines, false), true)
     else if (awaiting) {
       // il venait de finir sa phrase : on la renvoie, Sora n'y avait pas encore répondu
@@ -764,7 +822,7 @@ export class KaiwaSession {
   // ───────── v1.46.1 : voiture, chacun son tour ─────────
   /** Le micro est-il à lui ? Jamais pendant que Sora parle, réfléchit, ou va parler. */
   private carTurn(): boolean {
-    if (this.player.playing || this.gated) return false
+    if (this.player.playing || this.gated || this.reviewing) return false
     return this.s.status === 'listening' && (!!this.s.paused || Date.now() > this.expectUntil)
   }
 
@@ -781,6 +839,7 @@ export class KaiwaSession {
 
   private carMic(pcm: ArrayBuffer) {
     if (this.closed) return
+    if (this.s.offline) { this.offlineMic?.(pcm); return }
     if (this.held) { if (this.held.length < 300) this.held.push(pcm); return }
     // tant que le micro est fermé, on apprend seulement le bruit de la route (jamais la voix de Sora)
     if (!this.player.playing && !this.openAt) this.ear.learn(pcm)
@@ -802,6 +861,7 @@ export class KaiwaSession {
   private hearCar(pcm: ArrayBuffer) {
     const e = this.ear.feed(pcm)
     if (!e) return
+    if (e.type === 'faint') { this.notHeard(); return }
     const now = Date.now()
     const send = (c: ArrayBuffer) => {
       this.turnAudio.push(c)
@@ -1035,7 +1095,10 @@ export class KaiwaSession {
       const c = ja ? checkReply(text, this.s.level, this.o.runs, this.s.newWord ? [this.s.newWord.word] : [], this.o.chat) : null
       this.updateLine(last.id, { done: true, lang: ja ? 'ja' : 'fr', unknown: c?.unknown.length ? c.unknown : undefined })
       // v1.44.1 : l'écran suit la langue de Sora (français = explication en cours, japonais = scène reprise)
-      if (text && Date.now() - this.explainAt > 4000 && !!this.s.explaining === ja) this.set({ explaining: !ja })
+      // v1.63 : en voiture, chaque réplique est suivie de sa traduction. Elle passait pour une explication, et le
+      // correcteur restait éteint pendant tout le trajet.
+      const scene = ja || (!!this.o.car && carTalk(text))
+      if (text && !this.reviewing && Date.now() - this.explainAt > 4000 && !!this.s.explaining === scene) this.set({ explaining: !scene })
       this.countSaid(text)
       const prior = lines[lines.findIndex((l) => l.id === last.id) - 1]
       if (prior?.who === 'sora' && bare(prior.text) && (bare(text).startsWith(bare(prior.text)) || bare(prior.text).startsWith(bare(text)))) this.s = { ...this.s, twice: (this.s.twice ?? 0) + 1 }
@@ -1051,7 +1114,7 @@ export class KaiwaSession {
       const heardMe = lines.some((l) => l.who === 'me' && l.id > (this.lastMeTurn ?? -1))
       if (heardMe) {
         this.lastMeTurn = Math.max(...lines.filter((l) => l.who === 'me').map((l) => l.id))
-        if (this.struggle.turn(errs, !ja)) {
+        if (this.struggle.turn(errs, !scene)) {
           this.sendText(struggleNote(this.s.level), true)
         } else {
           const stay = this.stayDue(text) ?? this.digDue(text, ja)
@@ -1109,7 +1172,7 @@ export class KaiwaSession {
     const wait = (ms: number, then: () => void) => {
       this.clearSilence()
       this.silenceTimer = setTimeout(() => {
-        if (this.player.playing || (this.o.car && this.streaming)) return wait(ms, then)
+        if (this.player.playing || this.reviewing || (this.o.car && this.streaming)) return wait(ms, then)
         if (this.s.status !== 'listening' || this.s.paused) return
         then()
       }, ms)
@@ -1539,6 +1602,13 @@ export class KaiwaSession {
     if (turn !== this.turnNo) this.sendGoal() // Sora a déjà fini de répondre
     // v1.53.1 : s'il n'a rien entendu, il n'a rien jugé : les fautes notées par Sora comptent
     if (c && c.heard?.trim() !== '' && turn === this.turnNo) this.judged = true
+    // v1.63 : en voiture, ni le correcteur ni Google n'ont compris un mot → Sora ne doit pas répondre au hasard
+    if (this.o.car && c && !c.heard?.trim() && !this.meTurnText.trim() && turn === this.turnNo && this.unheardAt !== turn && !this.s.explaining && !this.turnActed) {
+      this.turnActed = true
+      this.dropReply()
+      this.notHeard()
+      return
+    }
     // v1.50.1 : chaque vraie erreur, même petite, est reprise à voix haute
     const wrong = !this.s.explaining && !this.turnActed && needsPause(c)
     if (wrong && this.soraPauses(turn)) {
@@ -1550,16 +1620,20 @@ export class KaiwaSession {
     } else if (wrong) {
       this.set({ pauses: (this.s.pauses ?? 0) + 1 })
       this.turnActed = true
-      clearTimeout(this.gateTimer)
-      this.gated = null
-      if (this.modelStarted) {
-        // la réponse en cours de Sora est jetée jusqu'à ce que Gemini la coupe
-        this.dropOld = true
-        clearTimeout(this.dropTimer)
-        this.dropTimer = setTimeout(() => { this.dropOld = false }, 3000)
-      }
+      this.dropReply()
       this.enterExplain(c, false)
     } else this.releaseGate()
+  }
+
+  private dropReply() {
+    clearTimeout(this.gateTimer)
+    this.gated = null
+    if (this.modelStarted) {
+      // la réponse en cours de Sora est jetée jusqu'à ce que Gemini la coupe
+      this.dropOld = true
+      clearTimeout(this.dropTimer)
+      this.dropTimer = setTimeout(() => { this.dropOld = false }, 3000)
+    }
   }
 
   /** Sa dernière réplique (en cours ou tout juste finie) est-elle déjà une pause en français ? */

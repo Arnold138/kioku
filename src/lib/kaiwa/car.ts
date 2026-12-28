@@ -37,11 +37,25 @@ export function threadNote(lines: Array<{ who: 'sora' | 'me'; text: string }>): 
   return `[Kioku] Vous êtes au milieu de la conversation. En voici la fin :\n${last}\nContinue-la naturellement : ne salue pas, ne recommence pas la scène. Ne réponds pas à cette note, attends ce que dit Arnold.`
 }
 
+/** v1.63 : du français avec du japonais hors guillemets = la réplique suivie de sa traduction, pas une explication. */
+export function carTalk(text: string): boolean {
+  const own = text.replace(/「[^」]*」|«[^»]*»/g, '')
+  return /[\u3040-\u30ff\u4e00-\u9fff]{2}/.test(own) && !/(il faut|il fallait|redis|répète|petite pause|je t'arr[êe]te|presque)/i.test(text)
+}
+
+/** v1.63 : il a parlé, mais trop bas ou couvert par le bruit → Sora le dit, au lieu de se taire ou de deviner. */
+export const UNHEARD = "[Kioku] Arnold vient de parler, mais on n'a rien compris à cause du bruit. Dis seulement, en français : « Je ne t'ai pas bien entendu, redis-le un peu plus fort. » N'invente pas sa réponse et ne mentionne pas cette note."
+
+/** v1.63 : le réseau est revenu et des phrases attendent d'être corrigées : de quoi couvrir l'attente. */
+export const REVIEWING = "[Kioku] Le réseau est revenu. Dis seulement, en français : « Je suis là. Je regarde tes phrases. » N'ajoute rien et ne pose aucune question."
+
 export interface DrillCard { jp: string; kana: string; fr: string }
 export interface DrillIo {
   fr: (t: string) => Promise<void>
   ja: (t: string) => Promise<void>
   wait: (ms: number) => Promise<void>
+  /** v1.63 : écoute et garde sa réponse ; sans micro, un simple silence */
+  answer?: (c: DrillCard) => Promise<void>
   /** false dès que Sora est revenue */
   on: () => boolean
 }
@@ -59,7 +73,7 @@ export async function offlineDrill(cards: DrillCard[], io: DrillIo): Promise<num
   for (const c of cards) {
     const steps = [
       () => io.fr(c.fr),
-      () => io.wait(speakTime(c.kana)),
+      () => (io.answer ? io.answer(c) : io.wait(speakTime(c.kana))),
       () => io.ja(c.jp),
       () => io.wait(1200),
       () => io.ja(c.jp),

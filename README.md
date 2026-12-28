@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.63 — Sora en voiture, même sans réseau
+
+- **Sora t'entend mieux sur la route.** Kioku ne confond plus le grondement de la voiture avec du volume de voix. Ça vaut pour le micro de l'iPhone comme pour le Bluetooth.
+- **« Je ne t'ai pas bien entendu, redis-le »** : quand ta phrase est couverte par le bruit, Sora te le dit au lieu de se taire ou de répondre au hasard.
+- **Tu peux partir sans réseau.** Le bouton voiture marche en zone blanche : Kioku te donne une phrase en français, tu la dis en japonais après le petit son, puis tu entends la bonne réponse. Les phrases courtes viennent d'abord.
+- **Sora te corrige quand le réseau revient** : il te dit combien de phrases étaient justes, reprend deux fautes au plus, puis vous continuez à parler.
+- **« Tes phrases en voiture »**, sur l'écran de Sora : la liste des phrases dites sans réseau, avec les corrections. Si tu fermes Kioku avant le retour du réseau, tes phrases attendent sur le téléphone.
+- **Corrigé** : en voiture, Sora ne corrigeait plus tes fautes, parce que Kioku prenait sa traduction pour une explication. Et une longue zone blanche pouvait finir le trajet en demandant de te connecter.
+
+**À savoir** : Kioku doit rester à l'écran. Sans réseau, Sora ne peut pas discuter ni te répondre. Ta voix reste sur le téléphone, puis elle est effacée dès que la phrase est corrigée.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.63` prise au premier lancement. Les phrases du trajet sont rangées à part de ta progression.
+
 ## Nouveautés de la version 1.62 — Réviser en verre
 
 - **L'écran Réviser est rangé** : en haut, tes cartes du jour et un grand bouton **Commencer**. En dessous, cinq raccourcis : **Apprendre, Construire, Écouter, Caisse, Regarde**. Avant, six lignes se suivaient.

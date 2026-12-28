@@ -15,6 +15,8 @@ export interface LogCtx {
   rep: number
   mode: 'fluide' | 'strict'
   version: string
+  /** v1.63 : trajet en voiture */
+  car?: boolean
 }
 
 export interface LogRow {
@@ -63,6 +65,7 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   if (s.said) out.push(`niveau ${s.jlpt} · vitesse ${s.speed} · répliques trop longues : ${s.said.long} sur ${s.said.n}${s.eased ? ` · « Plus simple » : ${s.eased}` : ''}`)
   if (s.pauses) out.push(`pauses demandées par l'app : ${s.pauses}`)
   if (s.model) out.push(`modèle : ${s.model} · outils appelés : ${s.tools ?? 0} · répliques redites : ${s.twice ?? 0} · tours vides relancés : ${s.empties ?? 0} · échos de Sora écartés : ${s.echoes ?? 0}`)
+  if (c.car) out.push(`mode voiture · pas bien entendu : ${s.unheard ?? 0} · phrases dites sans réseau : ${s.takes ?? 0}`)
   const aid = aidOf(s.lines)
   if (aid.c) out.push(`phrases reprises des idées : ${aid.c} sur ${aid.t}`)
   if (s.digs) out.push(`relances soufflées à Sora : ${s.digs}`)
@@ -98,7 +101,8 @@ function writeQueue(q: LogRow[]) {
 
 /** Range la séance sur le téléphone (remplace le brouillon de la même séance). Rien si Arnold n'a rien dit. */
 export function keepLog(c: LogCtx, s: Snapshot): boolean {
-  if (!s.lines.some((l) => l.who === 'me' && l.text.trim())) return false
+  // v1.63 : en voiture, une séance où il n'a pas été entendu est justement celle qu'il faut pouvoir relire
+  if (!s.lines.some((l) => l.who === 'me' && l.text.trim()) && !(c.car && (s.unheard || s.takes))) return false
   const row: LogRow = { id: c.id, started_at: new Date(c.at).toISOString(), scene: c.scene, sec: s.elapsed, txt: toLogText(c, s) }
   writeQueue([...readQueue().filter((r) => r.id !== c.id), row])
   return true
