@@ -43,6 +43,8 @@ const BLOCKS = <Line><path d="M4 7h7M14 7h6M4 12h4M11 12h9M4 17h9M16 17h4" /></L
 const SPARK = <Line><path d="M12 4v16M4 12h16" /></Line>
 // v1.59 : « Regarde », lire une photo
 const EYE = <Line><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 10h8M8 14h5" /></Line>
+// v1.60 : « À la caisse », une étiquette de prix
+const TAG = <Line><path d="M4 11V5a1 1 0 0 1 1-1h6l9 9-7 7zM9 14l4-4" /><circle cx="8" cy="8" r="0.6" /></Line>
 const PHONES = <Line><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4.5" height="6" rx="2" /><rect x="16.5" y="14" width="4.5" height="6" rx="2" /></Line>
 
 function Row({ icon, title, text, onClick, disabled }: { icon: JSX.Element; title: string; text: string; onClick: () => void; disabled?: boolean }) {
@@ -59,7 +61,7 @@ function Row({ icon, title, text, onClick, disabled }: { icon: JSX.Element; titl
  * v1.44 — Avant la séance : trois lignes, un toucher et ça démarre. Sora a déjà sa boule sur l'accueil.
  * « Construire des phrases » ouvre le choix de la situation.
  */
-export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations, fresh = 0, onLearn, onLook }: {
+export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations, fresh = 0, onLearn, onLook, onTill }: {
   counts: { all: number } & Record<StudyKind, number>
   onPick: (l: Launch) => void
   onClose: () => void
@@ -71,6 +73,8 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations
   onLearn?: () => void
   /** v1.59 : la photo d'un menu ou d'un panneau */
   onLook?: () => void
+  /** v1.60 : prix, heures, dates et quais à l'oreille */
+  onTill?: () => void
 }) {
   const [build, setBuild] = useState(false)
   const pick = (l: Launch) => {
@@ -106,6 +110,7 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations
           {onLearn && <Row icon={SPARK} title="Apprendre" text={fresh ? `${fresh} nouveau${fresh > 1 ? 'x' : ''} mot${fresh > 1 ? 's' : ''}` : 'Fini pour aujourd\'hui'} disabled={!fresh} onClick={() => { unlockSpeech(); onLearn() }} />}
           <Row icon={BLOCKS} title="Construire des phrases" text="Voyage, en boucle" onClick={() => setBuild(true)} />
           <Row icon={PHONES} title="Écouter" text="En voiture, mains libres" onClick={() => pick({ mode: 'listen' })} />
+          {onTill && <Row icon={TAG} title="À la caisse" text="Prix, heures, dates, quais" onClick={onTill} />}
           {onLook && <Row icon={EYE} title="Regarde" text="Un menu ou un panneau en photo" onClick={onLook} />}
         </div>
       </motion.div>

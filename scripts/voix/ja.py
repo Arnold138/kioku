@@ -63,6 +63,10 @@ def items():
     out.pop('', None)
     return out
 
+def till():
+    """v1.60 : « À la caisse » (caisse.py), dit à vitesse normale, comme un employé."""
+    return {x[4]: (x[3], x[4]) for x in json.load(open(os.path.join(ROOT, 'src', 'data', 'caisse.json')))}
+
 def main():
     base = sys.argv[1]
     check = '--check' in sys.argv
@@ -72,7 +76,8 @@ def main():
     with VoiceModelFile.open(os.path.join(base, MODEL)) as m:
         syn.load_voice_model(m)
     os.makedirs(OUT, exist_ok=True)
-    todo = items()
+    fast = till()
+    todo = {**items(), **fast}
     mism = []
     skipped = []
     n = 0
@@ -93,7 +98,7 @@ def main():
                 continue
             if check:
                 continue
-            q.speed_scale = SPEED
+            q.speed_scale = 1.0 if k in fast else SPEED
             q.intonation_scale = INTONATION
             q.pre_phoneme_length = 0.15
             q.post_phoneme_length = 0.2
