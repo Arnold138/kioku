@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.60 — À la caisse
+
+- **Un nouveau jeu d'écoute** : tu entends un **prix**, une **heure**, une **date** ou un **quai**, et tu le tapes avant la fin du temps. C'est dans **Réviser → À la caisse**.
+- **La voix de Kurono, à vitesse normale**, comme un vrai employé : 317 phrases enregistrées. Le temps (10 secondes) ne part que quand il a fini de parler.
+- **Réécouter**, puis **Plus lentement** si tu n'as pas saisi.
+- **Une erreur ?** Tu vois la phrase et sa lecture, tu la réentends, et elle revient à la fin.
+- **Trois niveaux par genre** : à 8 bonnes réponses sur 10, tu passes de 330 円 à 3 860 円 puis à 18 600 円, et des heures pile aux trains à la minute près.
+
+**À savoir** : le jeu marche sans réseau, une fois les voix téléchargées (environ 6 Mo de plus, en arrière-plan). Il n'utilise pas Google.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.60` prise au premier lancement. Les parties sont rangées dans l'historique (`ca:`).
+
 ## Nouveautés de la version 1.59.1 — Fini les réponses bloquées
 
 - **Plus d'attente d'une minute** : Google laissait parfois une demande sans réponse (traduction, sens d'un mot, idées, bilan de fin). Après **8 secondes**, Kioku la coupe et demande à un autre modèle.

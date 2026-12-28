@@ -211,6 +211,12 @@ function loadAt(c: Ctx, url: string): Promise<AudioBuffer | null> {
   return p
 }
 
+/** v1.60 : le son enregistré de ce texte est-il prêt à être joué ? (le charge au passage) */
+export async function clipReady(text: string): Promise<boolean> {
+  const c = getCtx()
+  return c ? !!(await loadBuffer(c, jaUrl(text))) : (await recordedKeys('ja')).has(frKey(text))
+}
+
 /** Prépare le son suivant à l'avance (pas d'attente entre deux cartes). */
 export function prefetchJa(text: string) {
   const c = getCtx()
