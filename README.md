@@ -4,6 +4,14 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.59.1 — Fini les réponses bloquées
+
+- **Plus d'attente d'une minute** : Google laissait parfois une demande sans réponse (traduction, sens d'un mot, idées, bilan de fin). Après **8 secondes**, Kioku la coupe et demande à un autre modèle.
+- **Le bilan de fin et « Regarde »** ont plus de temps, car ils sont plus longs à préparer : 45 secondes avant de changer de modèle.
+- **Ce qui ne change pas** : les corrections, la voix de Sora, et le nombre de demandes quand tout va bien. Une demande de plus part seulement quand la première est bloquée.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.59.1` prise au premier lancement. La fonction `kaiwa` est mise à jour.
+
 ## Nouveautés de la version 1.59 — Regarde
 
 - **Prends en photo un menu, un panneau ou une page** : Kioku lit le japonais et **allume en jaune ce que tu sais déjà lire**. C'est dans **Réviser → Regarde**.
