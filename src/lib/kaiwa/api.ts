@@ -9,11 +9,12 @@ export class KaiwaError extends Error {
 }
 
 export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  const t = Date.now()
   try {
     const r = await send<T>(action, body)
-    count(action, true)
+    count(action, true, Date.now() - t)
     return r
-  } catch (e) { count(action, false); throw e }
+  } catch (e) { count(action, false, Date.now() - t); throw e }
 }
 
 async function send<T>(action: string, body: Record<string, unknown>): Promise<T> {
