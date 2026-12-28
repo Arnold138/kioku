@@ -4,6 +4,22 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.61 — Un niveau oral plus juste
+
+- **Fini le faux « N4 · 100 % »** : avant, 5 bonnes conversations suffisaient. Le pourcentage compte maintenant quatre choses :
+  - **les mots** du niveau que tu connais dans tes cartes (30 %) ;
+  - **les mots différents** du niveau que tu dis dans **tes phrases à toi** : 200 à atteindre, et redire les mêmes n'ajoute rien (20 %) ;
+  - **les tournures** du niveau que tu sors **tout seul**, dans 3 conversations (30 %) ;
+  - **tes bonnes conversations** : **50** à 15/20 ou plus, sur 15 thèmes (20 %). Une conversation où tu redis toujours la même chose **ne compte pas** : il faut au moins 3 mots jamais dits, ou une tournure pas encore acquise.
+- **Touche le pourcentage** sur l'écran de Sora : tu vois chaque partie, et la liste des tournures déjà sorties ou à essayer, en N5, N4 et N3.
+- **Après une conversation**, le bilan te dit quelles tournures tu as sorties tout seul, et laquelle essayer la prochaine fois.
+- **Une phrase lue dans les idées, répétée après Sora ou redite après une correction ne compte pas.**
+- **Niveau acquis à partir de 80 %** : c'est là que Sora propose le suivant. Tu peux toujours choisir ton niveau toi-même.
+
+**À savoir** : c'est une estimation, pas une note au JLPT. Les tournures sont reconnues par des règles simples : dans le doute, elles ne comptent pas. Le pourcentage peut baisser un peu si tu oublies des mots. Tes notes et tes trophées ne changent pas.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.61` prise au premier lancement. Rien n'est ajouté à la progression : le pourcentage est recalculé à partir de tes cartes et de tes conversations. Aucune demande de plus à Google.
+
 ## Nouveautés de la version 1.60 — À la caisse
 
 - **Un nouveau jeu d'écoute** : tu entends un **prix**, une **heure**, une **date** ou un **quai**, et tu le tapes avant la fin du temps. C'est dans **Réviser → À la caisse**.

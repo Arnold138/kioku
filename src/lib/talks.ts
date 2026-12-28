@@ -5,8 +5,15 @@ import type { Item } from './deck'
 import { includesStandalone, stemOf } from './context'
 import { hasKanji } from './aid'
 import { supabaseClient } from './sync'
+import { ownOf } from './kaiwa/forms'
 
-export interface TalkDigest { id: string; at: number; sec: number; turns: number; words: string[] }
+export interface TalkDigest {
+  id: string; at: number; sec: number; turns: number; words: string[]
+  /** v1.61 : tournures sorties tout seul (absent = conversation lue par une version plus ancienne) */
+  f?: string[]
+  /** v1.61 : mots du deck dans ses phrases à lui, sans les idées lues ni les répétitions */
+  own?: string[]
+}
 
 /** Les phrases dites par Arnold (lignes « A: »), sans les espaces que la reconnaissance vocale ajoute. */
 export const mineOf = (txt: string): string[] =>
@@ -40,7 +47,8 @@ export interface TalkRow { id: string; started_at: string; sec: number; txt: str
 
 export const digest = (r: TalkRow, items: Item[]): TalkDigest => {
   const mine = mineOf(r.txt)
-  return { id: r.id, at: Date.parse(r.started_at), sec: r.sec, turns: mine.length, words: saidWords(mine, items) }
+  const own = ownOf(r.txt)
+  return { id: r.id, at: Date.parse(r.started_at), sec: r.sec, turns: mine.length, words: saidWords(mine, items), f: own.forms, own: saidWords(own.lines, items) }
 }
 
 // ───────── Copie sur l'appareil ─────────
@@ -61,7 +69,9 @@ export function kv<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   })
 }
 
-interface Saved { uid: string; talks: TalkDigest[] }
+/** À augmenter quand la liste des tournures change : toutes les conversations sont alors relues. */
+const FORMS_V = 1
+interface Saved { uid: string; talks: TalkDigest[]; fv?: number }
 const empty = (): Saved => ({ uid: '', talks: [] })
 const read = async (): Promise<Saved> => { try { return (await kv<Saved | undefined>('readonly', (s) => s.get('talks'))) ?? empty() } catch { return empty() } }
 
@@ -77,7 +87,7 @@ export async function refreshTalks(items: Item[]): Promise<TalkDigest[] | null> 
     const uid = s.session?.user.id
     if (!uid) return null
     const saved = await read()
-    const cur = saved.uid === uid ? saved.talks : []
+    const cur = saved.uid === uid && saved.fv === FORMS_V ? saved.talks : []
     const map = new Map(cur.map((t) => [t.id, t]))
     // les 2 derniers jours sont relus : une conversation peut être complétée ou arriver en retard d'un autre appareil
     const last = cur.reduce((n, t) => Math.max(n, t.at), 0)
@@ -89,7 +99,7 @@ export async function refreshTalks(items: Item[]): Promise<TalkDigest[] | null> 
       if ((data ?? []).length < PAGE) break
     }
     const talks = [...map.values()].sort((a, b) => a.at - b.at)
-    await kv('readwrite', (st) => st.put({ uid, talks }, 'talks')).catch(() => {})
+    await kv('readwrite', (st) => st.put({ uid, talks, fv: FORMS_V }, 'talks')).catch(() => {})
     return talks
   } catch {
     return null

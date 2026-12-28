@@ -12,14 +12,16 @@ import { buildPrompt, seedOf } from '../lib/kaiwa/prompt'
 import { chatStart, toldFrom } from '../lib/kaiwa/chat'
 import { askFor, carnetLine, catchUp, daysAgo, daysOf, dayName, forget, livesOf, loadCarnet, newsFrom, syncCarnet, type Kind, type Page } from '../lib/kaiwa/carnet'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, LS_PREFS, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
-import { barOf, evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
+import { evalJob, evOf, flushEvals, GOOD, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, isChat, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
 import { GROUPS, placeOf, PLACES, withPlace, type Heard } from '../lib/kaiwa/places'
 import { sujetsOf, TOPIC_GROUPS, topicOf } from '../lib/kaiwa/topics'
 import { hintKana, KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
-import { flushLogs, keepLog, newLogId, type LogCtx } from '../lib/kaiwa/log'
+import { flushLogs, keepLog, newLogId, toLogText, type LogCtx } from '../lib/kaiwa/log'
+import { ACQUIRED, acquired, FORM_TALKS, FULL_GOOD, FULL_SAID, FULL_SCENES, nextForm, oralLevel, type OralLevel } from '../lib/kaiwa/oralLevel'
+import { digest, loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
 import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
 import { Icon, Sheet } from './ui'
 
@@ -80,6 +82,12 @@ export function Kaiwa() {
     setEnded((e) => (e ? { ...e, pending: false } : e))
   }
 
+  // v1.61 : ses conversations relues (tournures sorties tout seul), pour le pourcentage du niveau
+  const [talks, setTalks] = useState<TalkDigest[] | null>(null)
+  const levelOf = useCallback((j: Jlpt) => oralLevel(state, items, mem.sessions, talks, j), [state.cards, items, mem.sessions, talks]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** le pourcentage juste avant la conversation qui vient de finir */
+  const [was, setWas] = useState<OralLevel | null>(null)
+
   const session = useRef<KaiwaSession | null>(null)
   // v1.45.5 : le journal de la séance en cours (rangé sur le téléphone, envoyé à la fin seulement)
   const logCtx = useRef<LogCtx | null>(null)
@@ -107,6 +115,13 @@ export function Kaiwa() {
       await new Promise((ok) => setTimeout(ok, 4000)) // d'abord l'écran, et l'envoi des textes en attente
       if (alive) show(await catchUp(wait))
     })()
+    // v1.61 : ce que l'appareil sait déjà, puis les conversations nouvelles une fois les textes en attente partis
+    void loadTalks().then(async (t) => {
+      if (alive) setTalks((cur) => [...t, ...(cur ?? []).filter((x) => !t.some((y) => y.id === x.id))])
+      await new Promise((ok) => setTimeout(ok, t.length && t.every((x) => x.f) ? 4000 : 0))
+      const more = alive ? await refreshTalks(items) : null
+      if (alive && more) setTalks((cur) => [...more, ...(cur ?? []).filter((x) => x.f && !more.some((y) => y.id === x.id))])
+    })
     getStatus().then((s) => alive && setStatus(s)).catch((e) => alive && setStatusErr(e instanceof KaiwaError ? e : new KaiwaError(String(e))))
     return () => {
       alive = false
@@ -227,7 +242,8 @@ export function Kaiwa() {
     await s.stop()
     releaseMic()
     logSession(s)
-    const logId = logCtx.current?.id
+    const ctx = logCtx.current
+    const logId = ctx?.id
     logCtx.current = null
     void flushLogs()
     const sn = s.snapshot
@@ -238,7 +254,12 @@ export function Kaiwa() {
       setCards(add)
       setFinalAcc(accuracy(sn.lines, sn.errors))
       const m = applyToMemory(mem, sn, scene.id, usedMode, now)
+      setWas(levelOf(sn.jlpt))
       setMem(m)
+      if (ctx) {
+        const d = digest({ id: ctx.id, started_at: new Date(ctx.at).toISOString(), sec: sn.elapsed, txt: toLogText(ctx, sn) }, items)
+        setTalks((cur) => [...(cur ?? []).filter((x) => x.id !== d.id), d])
+      }
       void saveMemory(m)
       // v1.47 : la note se calcule en arrière-plan, le bilan s'affiche tout de suite
       const counted = isCounted(sn)
@@ -287,7 +308,7 @@ export function Kaiwa() {
           reps={mem.reps}
           errs={errs.map((e) => e.point)}
           jlpt={jlpt}
-          sessions={mem.sessions}
+          levelOf={levelOf}
           carnet={carnet}
           erase={(kind, text, page) => void forget(kind, text, page).then(setCarnet)}
           pick={setSceneId}
@@ -304,7 +325,7 @@ export function Kaiwa() {
         <Live snap={snap} scene={scene} played={playing} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
       )}
       {phase === 'bilan' && snap && (
-        <Bilan snap={snap} scene={scene} played={playing} next={played} cards={cards} acc={finalAcc} sessions={mem.sessions} ended={ended} jlpt={jlpt} setJlpt={(j) => setPrefs({ jlpt: j })} left={left} again={replayScene} close={() => setKaiwa(false)} />
+        <Bilan snap={snap} scene={scene} played={playing} next={played} cards={cards} acc={finalAcc} sessions={mem.sessions} level={levelOf(snap.jlpt)} was={was} ended={ended} jlpt={jlpt} setJlpt={(j) => setPrefs({ jlpt: j })} left={left} again={replayScene} close={() => setKaiwa(false)} />
       )}
     </motion.div>
   )
@@ -317,11 +338,11 @@ const scenesOf = (g: string): Scene[] => Object.keys(PLACES).filter((id) => PLAC
 /** v1.48 : tout Sora au même endroit. Discuter d'abord, puis les thèmes, puis les autres possibilités. */
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
-  errs: string[]; jlpt?: Jlpt; sessions?: SessionLog[]; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number
+  errs: string[]; jlpt?: Jlpt; levelOf?: (j: Jlpt) => OralLevel | null; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number
   carnet?: Page[]; erase?: (kind: Kind, text: string, page?: string) => void
   reopen?: boolean; go: (inCar?: boolean) => void; talk: (inCar?: boolean) => void
 }) {
-  const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | null>(p.reopen ? 'mission' : null)
+  const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | 'niveau' | null>(p.reopen ? 'mission' : null)
   const [more, setMore] = useState(false)
   // v1.50 : les thèmes rangés par moment du voyage ; un seul groupe ouvert à la fois
   const [group, setGroup] = useState<string | null>(null)
@@ -333,8 +354,8 @@ export function Setup(p: {
   const canGo = !!p.status?.ready && p.left >= 60
   const noLive = !!p.status?.ready && !p.status.models.live
   const jlpt = p.jlpt ?? 'N5'
-  const bar = barOf(p.sessions ?? [], jlpt)
-  const up = bar.ready ? nextJlpt(jlpt) : null
+  const lvl = p.levelOf?.(jlpt) ?? null
+  const up = acquired(lvl) ? nextJlpt(jlpt) : null
   const empty = !!p.status && p.left < 60
   // v1.49.1 : la discussion libre se lance sans attendre la réponse du serveur (le bouton restait gris sur un réseau lent)
   const canTalk = canGo || (!p.status && !p.statusErr)
@@ -380,9 +401,11 @@ export function Setup(p: {
       <div className="kw-scroll">
         <div className="sp-h">
           <h2>Sora</h2>
-          <span className="tnum">{jlpt} · {bar.pct} %</span>
+          {lvl
+            ? <button className="sp-lv tnum" onClick={() => setSheet('niveau')} aria-label={`Ton niveau à l'oral : ${jlpt}, ${lvl.pct} %. Voir le détail`}>{jlpt} · {lvl.pct} %<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9.500 6 6 6-6 6" /></svg></button>
+            : <span>{jlpt}</span>}
         </div>
-        {up && <button className="kw-link" onClick={() => p.setPrefs({ jlpt: up })}>Tu es prêt : passer en {up}</button>}
+        {up && <button className="kw-link" onClick={() => p.setPrefs({ jlpt: up })}>{jlpt} acquis : passer en {up}</button>}
         {blocked && <SetupHelp err={p.statusErr} status={p.status} />}
         <button className="sp-cta sp-talk" onClick={() => p.talk()} disabled={!canTalk}>
           <span><b>Discussion libre</b><small>{empty ? 'Plus de minutes ce mois-ci' : 'Raconte ta journée, parle de tout et de rien'}</small></span>
@@ -439,6 +462,8 @@ export function Setup(p: {
 
       <Sheet open={sheet === 'carnet'} onClose={() => setSheet(null)}><Carnet pages={p.carnet ?? []} erase={p.erase} /></Sheet>
 
+      <Sheet open={sheet === 'niveau'} onClose={() => setSheet(null)}>{p.levelOf && <LevelSheet key={jlpt} start={jlpt} levelOf={p.levelOf} />}</Sheet>
+
       <Sheet open={sheet === 'options'} onClose={() => setSheet(null)}>
         <div className="sp-sheet">
           <h2>Sora</h2>
@@ -460,6 +485,43 @@ export function Setup(p: {
         </div>
       </Sheet>
     </>
+  )
+}
+
+/** v1.61 : d'où vient le pourcentage, partie par partie, et les tournures du niveau. */
+export function LevelSheet({ start, levelOf }: { start: Jlpt; levelOf: (j: Jlpt) => OralLevel | null }) {
+  const [j, setJ] = useState<Jlpt>(start)
+  const l = levelOf(j)
+  if (!l) return null
+  const said = l.forms.filter((x) => x.n >= FORM_TALKS).length
+  const begun = l.forms.filter((x) => x.n > 0 && x.n < FORM_TALKS).length
+  const row = (title: string, value: string, sub: string, part: number) => (
+    <div className="sp-part">
+      <div><b>{title}</b><span className="tnum">{value}</span></div>
+      <div className="kw-lv-bar"><i style={{ width: `${part * 100}%` }} /></div>
+      <small>{sub}</small>
+    </div>
+  )
+  return (
+    <div className="sp-sheet">
+      <h2 className="tnum">{j} · {l.pct} %</h2>
+      <small>{l.pct >= ACQUIRED ? 'Niveau acquis à l\'oral.' : `Acquis à partir de ${ACQUIRED} %.`} C'est une estimation, pas une note au JLPT.</small>
+      <div className="sp-seg"><Seg value={j} options={JLPTS.map((x) => [x, x] as [Jlpt, string])} onChange={setJ} /></div>
+      {row('Mots connus', `${l.words.known} sur ${l.words.total}`, `Les mots ${j} que tu connais dans tes cartes. 30 % du total.`, l.part.words)}
+      {row('Mots dits', `${Math.min(l.said, FULL_SAID)} sur ${FULL_SAID}`, `Des mots ${j} différents, dans tes phrases à toi. Redire les mêmes n'ajoute rien. 20 % du total.`, l.part.said)}
+      {row('Tournures', `${said} sur ${l.forms.length}`, `Il faut les sortir tout seul dans ${FORM_TALKS} conversations${begun ? ` (${begun} ${begun > 1 ? 'commencées' : 'commencée'})` : ''}. 30 % du total.`, l.part.forms)}
+      {row('Conversations', `${Math.min(l.talks.good, FULL_GOOD)} sur ${FULL_GOOD}`, `Notées 15/20 ou plus, avec du nouveau à chaque fois, sur ${FULL_SCENES} thèmes (${Math.min(l.talks.scenes, FULL_SCENES)} pour l'instant). 20 % du total.`, l.part.talks)}
+      <h3>Les tournures {j}</h3>
+      <ol className="sp-forms">
+        {l.forms.map(({ form, n }) => (
+          <li key={form.id}>
+            <i className={n >= FORM_TALKS ? 'on' : n ? 'half' : ''} aria-hidden="true">{n >= FORM_TALKS ? '✓' : ''}</i>
+            <span><b className="jp">{form.jp}</b><small>{form.fr}{n > 0 && n < FORM_TALKS ? ` · ${n} sur ${FORM_TALKS}` : ''}</small></span>
+          </li>
+        ))}
+      </ol>
+      <p className="sp-tip">Une phrase lue dans les idées, ou répétée après Sora, ne compte pas.</p>
+    </div>
   )
 }
 
@@ -858,20 +920,21 @@ function marked(text: string, unknown: string[], newWord?: string) {
 }
 
 // ═════════ 3 · Le bilan ═════════
-/** v1.47 : la note de la conversation, l'avis franc, et la barre qui avance. */
-export function LevelCard({ snap, sessions, ended, jlpt, setJlpt }: { snap: Snapshot; sessions: SessionLog[]; ended: { d: number; counted: boolean; pending: boolean } | null; jlpt: Jlpt; setJlpt: (j: Jlpt) => void }) {
+/** v1.47 : la note de la conversation, l'avis franc, et la barre qui avance. v1.61 : les tournures sorties tout seul. */
+export function LevelCard({ snap, sessions, level, was, ended, jlpt, setJlpt }: { snap: Snapshot; sessions: SessionLog[]; level?: OralLevel | null; was?: OralLevel | null; ended: { d: number; counted: boolean; pending: boolean } | null; jlpt: Jlpt; setJlpt: (j: Jlpt) => void }) {
   const [later, setLater] = useState(false)
   if (!ended) return null
   const mine = sessions.find((l) => l.d === ended.d)
   const ev = mine ? evOf(mine) : null
   const j = snap.jlpt
-  const bar = barOf(sessions, j)
-  const before = barOf(sessions.filter((l) => l.d !== ended.d), j).pct
-  const up = bar.ready ? nextJlpt(j) : null
+  const up = acquired(level ?? null) ? nextJlpt(j) : null
+  const gained = level && was ? level.forms.filter((x, i) => x.n <= FORM_TALKS && x.n > was.forms[i].n) : []
+  const next = level && nextForm(level)
+  const same = !!ev && ev.n >= GOOD && !!level && !!was && level.talks.good === was.talks.good
   return (
     <div className="kw-card kw-est">
-      <div className="kw-card-h"><b>Niveau oral estimé</b><span>{j} · {bar.pct} %</span></div>
-      <LevelBar pct={bar.pct} from={ev ? before : bar.pct} />
+      <div className="kw-card-h"><b>Niveau oral estimé</b><span>{j}{level ? ` · ${level.pct} %` : ''}</span></div>
+      {level && <LevelBar pct={level.pct} from={was?.pct ?? level.pct} />}
       {ev ? (
         <>
           <p className="kw-est-v"><b>{verdict(ev.n)}</b><span>{ev.n}/20</span></p>
@@ -883,10 +946,13 @@ export function LevelCard({ snap, sessions, ended, jlpt, setJlpt }: { snap: Snap
       ) : (
         <p className="kw-est-w" aria-live="polite">{!ended.counted ? `Pas de note cette fois : il faut au moins ${MIN_TURNS} phrases en japonais, sans coupure.` : ended.pending ? 'Je relis ta conversation…' : 'La note n\'est pas arrivée. Elle sera calculée la prochaine fois.'}</p>
       )}
-      {bar.ready && !up && <p><b>{j} réussi.</b></p>}
+      {same && <p>Bonne note, mais tu as surtout redit ce que tu sais déjà : elle ne fait pas avancer ton niveau. Essaie d'autres mots.</p>}
+      {gained.length > 0 && <p><small>Sorti tout seul</small><span className="jp">{gained.map((x) => x.form.jp).join('、')}</span></p>}
+      {next && !up && <p><small>À essayer la prochaine fois</small><span className="jp">{next.jp}</span> : {next.fr}</p>}
+      {level && acquired(level) && !up && <p><b>{j} acquis.</b></p>}
       {up && jlpt === j && !later && (
         <div className="kw-up">
-          <b>{j} réussi ! On passe en {up} ?</b>
+          <b>{j} acquis ! On passe en {up} ?</b>
           <div><button className="kw-go" onClick={() => setJlpt(up)}>Oui, en {up}</button><button className="kw-quit" onClick={() => setLater(true)}>Pas encore</button></div>
         </div>
       )}
@@ -895,7 +961,7 @@ export function LevelCard({ snap, sessions, ended, jlpt, setJlpt }: { snap: Snap
   )
 }
 
-export function Bilan({ snap, scene, played, next, cards, acc, left, again, close, sessions, ended, jlpt, setJlpt }: { sessions?: SessionLog[]; ended?: { d: number; counted: boolean; pending: boolean } | null; jlpt?: Jlpt; setJlpt?: (j: Jlpt) => void; snap: Snapshot; scene: Scene; played: number; next: number; cards: NewCard[]; acc: number | null; left: number; again: () => void; close: () => void }) {
+export function Bilan({ snap, scene, played, next, cards, acc, left, again, close, sessions, level, was, ended, jlpt, setJlpt }: { sessions?: SessionLog[]; level?: OralLevel | null; was?: OralLevel | null; ended?: { d: number; counted: boolean; pending: boolean } | null; jlpt?: Jlpt; setJlpt?: (j: Jlpt) => void; snap: Snapshot; scene: Scene; played: number; next: number; cards: NewCard[]; acc: number | null; left: number; again: () => void; close: () => void }) {
   const goals = goalsFor(scene, repOf(played), snap.jlpt)
   const naturals = snap.errors.filter((e) => e.type === 'naturel' && e.natural)
   const turns = snap.lines.filter((l) => l.who === 'me').length
@@ -924,7 +990,7 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
           <div><b>{acc == null ? '—' : `${acc} %`}</b><small>phrases justes</small></div>
           <div><b className="v">{snap.jlpt}</b><small>niveau joué</small></div>
         </div>
-        {ended && sessions && <LevelCard snap={snap} sessions={sessions} ended={ended} jlpt={jlpt ?? snap.jlpt} setJlpt={setJlpt ?? (() => {})} />}
+        {ended && sessions && <LevelCard snap={snap} sessions={sessions} level={level} was={was} ended={ended} jlpt={jlpt ?? snap.jlpt} setJlpt={setJlpt ?? (() => {})} />}
         <div className="kw-mission">
           {goals.map((g, i) => {
             const won = done.includes(i + 1)
