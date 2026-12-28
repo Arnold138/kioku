@@ -57,6 +57,9 @@ function against(said: string, idea: string): number {
   return part >= 0.85 ? 1 : part >= 0.6 ? 0.5 : 0
 }
 
+/** v1.61 : sa phrase est-elle, en gros, une de celles-là (entendue ou lue juste avant) ? */
+export const near = (said: string, others: string[]) => others.some((o) => against(said, o) > 0)
+
 /** La part de sa réplique reprise des idées qui étaient à l'écran (0 → 1). */
 export function copied(text: string, ideas: string[] | undefined): number {
   if (!ideas?.length) return 0

@@ -1718,6 +1718,17 @@ a { color: var(--accent); }
 .sp-alt:disabled { opacity: 0.4; }
 .sp-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 62px; border-bottom: 1px solid #ffffff14; }
 .sp-opt small { display: block; font-size: 13px; color: var(--muted); }
+/* v1.61 : le détail du niveau */
+.sp-lv { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-right: -4px; font-family: inherit; font-size: 16px; font-weight: 600; color: var(--muted); }
+.sp-seg { margin: 16px 0 4px; }
+.sp-seg .kw-seg { display: flex; }
+.sp-seg .kw-seg button { flex: 1; min-height: 44px; }
+.sp-part { display: flex; flex-direction: column; gap: 7px; padding: 14px 0; border-bottom: 1px solid #ffffff14; }
+.sp-part > div:first-child { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; }
+.sp-part small { font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.sp-forms small { display: block; font-size: 13.5px; color: var(--muted); }
+.sp-forms i.on { background: #f5f5f7; color: #0b0b14; box-shadow: none; }
+.sp-forms i.half { background: linear-gradient(90deg, #f5f5f7 50%, transparent 50%); }
 .sp-sheet .kw-seg button { min-height: 38px; padding: 0 11px; font-size: 14px; color: #cfd8e0; }
 .sp-sheet .kw-seg button.on { background: #f5f5f7; color: #0b0b14; }
 

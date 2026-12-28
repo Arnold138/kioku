@@ -5,12 +5,13 @@ import { dayKey, dayNumber } from '../lib/scheduler'
 import type { Item } from '../lib/deck'
 import { fmtHours as hours } from '../lib/jtime'
 import { shortDate, buildRecap } from '../lib/recap'
-import { dayBilan, daySum, HORIZON, mergeTalks, sinceStart, speakForecast, usualMinutes, wordForecast, type DaySum, type SpeakForecast, type WordForecast } from '../lib/bilan'
+import { dayBilan, daySum, HORIZON, mergeTalks, sinceStart, speakForecast, usualMinutes, wordForecast, type DaySum, type WordForecast } from '../lib/bilan'
 import { ImmersionSheet } from './Immersion'
 import { loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
 import { loadLocal, loadMemory } from '../lib/kaiwa/memory'
 import { chosenJlpt } from '../lib/kaiwa/level'
 import { lastJlpt } from '../lib/kaiwa/estimate'
+import { acquired, missing, nextForm, oralLevel, type OralLevel } from '../lib/kaiwa/oralLevel'
 
 const SRC = [
   { k: 'sora', label: 'Sora' },
@@ -88,13 +89,13 @@ function Curve({ past, f, today }: { past: Array<{ end: number; known: number }>
   )
 }
 
-function speakText(s: SpeakForecast, today: number) {
-  if (s.bar.ready) return { big: `${s.j} réussi`, sub: s.next ? <>Tu peux passer au <b>{s.next}</b> dans les réglages de Sora.</> : <>Le plus haut niveau de Sora est réussi.</> }
-  const need = s.missGood === 0 && s.missScenes > 0
-    ? <>Il ne te manque qu'une bonne conversation (15/20) dans <b>{s.missScenes > 1 ? `${s.missScenes} autres thèmes` : 'un autre thème'}</b>.</>
-    : <>Encore <b>{plural(Math.max(s.missGood, s.missScenes), 'bonne conversation', 'bonnes conversations')}</b> (15/20){s.missScenes > 1 ? `, dont ${s.missScenes} nouveaux thèmes` : ''}.</>
-  if (s.day === null || s.day > today + HORIZON) return { big: `${s.j} en cours`, sub: need }
-  return { big: s.next ? `${s.next} commencé` : `${s.j} réussi`, sub: <>{s.j} réussi vers le {shortDate(s.day).replace(/\.$/, '')}. {need}</> }
+/** v1.61 : ce qui fera le plus monter le pourcentage. */
+function SpeakSub({ l }: { l: OralLevel }) {
+  const k = missing(l)
+  const form = nextForm(l)
+  if (k === 'forms' && form) return <>Le plus utile : tes tournures ({l.forms.filter((x) => x.n > 0).length} sur {l.forms.length} déjà sorties tout seul). Essaie <b className="jp">{form.jp}</b> ({form.fr}).</>
+  if (k === 'talks') return <>Le plus utile : de bonnes conversations (15/20), sur des thèmes différents.</>
+  return <>Le plus utile : les mots {l.j}. Tu en connais <b>{l.words.known} sur {l.words.total}</b>.</>
 }
 
 /** v1.52 — En haut de Progrès : la journée (et les 6 d'avant), puis où tu en seras dans 3 mois. */
@@ -104,12 +105,13 @@ export default function Bilan() {
   const [dn, setDn] = useState(today)
   const [mem, setMem] = useState(loadLocal)
   const [digests, setDigests] = useState<TalkDigest[]>([])
+  const [read, setRead] = useState(false)
   useEffect(() => {
     let on = true
     void loadMemory().then((m) => on && setMem(m))
     // d'abord ce qui est déjà sur l'appareil, puis les conversations nouvelles
     void loadTalks().then(async (t) => {
-      if (on) setDigests(t)
+      if (on) { setDigests(t); setRead(true) }
       const more = await refreshTalks(items)
       if (on && more) setDigests(more)
     })
@@ -125,7 +127,7 @@ export default function Bilan() {
   const past = useMemo(() => buildRecap(state, known, today).weeks.slice(-6), [state, known, today])
   const jlpt = chosenJlpt() ?? lastJlpt(mem)
   const speak = useMemo(() => speakForecast(mem, talks, today, jlpt), [mem, talks, today, jlpt])
-  const talk = speak && speakText(speak, today)
+  const oral = useMemo(() => oralLevel(state, items, mem.sessions, read ? digests : null, jlpt), [state.cards, items, mem, digests, read, jlpt]) // eslint-disable-line react-hooks/exhaustive-deps
   const since = useMemo(() => sinceStart(state, talks, today), [state.daily, state.ach, talks, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [imm, setImm] = useState(false)
 
@@ -172,7 +174,7 @@ export default function Bilan() {
         )}
       </section>
 
-      {(words || talk) && (
+      {(words || (oral && speak)) && (
         <section className="glass-card bl" aria-label="Dans 3 mois">
           <span className="caps-label">Dans 3 mois, si tu continues comme ça</span>
           {words && (
@@ -191,12 +193,12 @@ export default function Bilan() {
               )}
             </div>
           )}
-          {talk && speak && (
+          {oral && speak && (
             <div className="bl-fc">
               <div className="bl-h"><span>Parler</span></div>
-              <div className="bl-big">{talk.big}</div>
-              <p className="bl-sub">{talk.sub}{speak.hours > 0 && <> À ce rythme, <b>{speak.hours} h</b> de plus avec Sora.</>}</p>
-              <div className="bar thin" role="img" aria-label={`Niveau ${speak.j} à l'oral : ${speak.bar.pct} %`}><i style={{ width: `${speak.bar.pct}%` }} /></div>
+              <div className="bl-big">{oral.j} {acquired(oral) ? 'acquis' : 'en cours'} · {oral.pct} %</div>
+              <p className="bl-sub"><SpeakSub l={oral} />{speak.hours > 0 && <> À ce rythme, <b>{speak.hours} h</b> de plus avec Sora.</>}</p>
+              <div className="bar thin" role="img" aria-label={`Niveau ${oral.j} à l'oral : ${oral.pct} %`}><i style={{ width: `${oral.pct}%` }} /></div>
             </div>
           )}
           <p className="bl-foot">Calculé sur ce que tu as vraiment fait ces 4 dernières semaines, oublis compris. Ce n'est pas une note au JLPT, qui teste aussi la grammaire, les kanji et l'écoute.</p>
