@@ -73,7 +73,9 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   if (s.goals.length) out.push(`objectifs atteints : ${s.goals.join(', ')}${s.mission ? ' · mission réussie' : ''}`)
   if (s.repeats) out.push(`questions déjà répondues reposées par Sora : ${s.repeats}`)
   if (s.summary) out.push(`résumé : ${one(s.summary)}`)
-  if (s.cuts?.length) out.push(`coupures réseau (voiture) : ${s.cuts.map(one).join(' / ')}`)
+  if (s.swaps?.length) out.push(`connexions reprises : ${s.swaps.map(one).join(' / ')}`)
+  if (s.why) out.push(`fin : ${s.why}`)
+  if (s.cuts?.length) out.push(`coupures réseau : ${s.cuts.map(one).join(' / ')}`)
   if (s.error) out.push(`coupure : ${one(s.error)}`)
   return out.join('\n').slice(0, MAX_TXT)
 }

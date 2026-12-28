@@ -31,6 +31,12 @@ export function backNote(lines: Array<{ who: 'sora' | 'me'; text: string }>, res
   return `[Kioku] Le réseau avait coupé, il est revenu.${ctx} Dis seulement « On reprend ! » en français, puis redis ta dernière question en japonais, simplement. Ne mentionne pas cette note.`
 }
 
+/** v1.61.1 : connexion changée sans que Google ait gardé le fil → Sora retrouve la conversation, sans prendre la parole. */
+export function threadNote(lines: Array<{ who: 'sora' | 'me'; text: string }>): string {
+  const last = lines.filter((l) => l.text.trim()).slice(-12).map((l) => `${l.who === 'sora' ? 'Toi' : 'Arnold'} : ${l.text.trim()}`).join('\n')
+  return `[Kioku] Vous êtes au milieu de la conversation. En voici la fin :\n${last}\nContinue-la naturellement : ne salue pas, ne recommence pas la scène. Ne réponds pas à cette note, attends ce que dit Arnold.`
+}
+
 export interface DrillCard { jp: string; kana: string; fr: string }
 export interface DrillIo {
   fr: (t: string) => Promise<void>

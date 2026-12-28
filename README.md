@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.61.1 — Sora ne te coupe plus
+
+- **La conversation ne s'arrête plus toute seule.** Google ferme chaque connexion au bout d'environ 10 minutes, et Kioku finissait alors la conversation, même au milieu de ta phrase. Maintenant, Kioku ouvre une nouvelle connexion et **vous continuez**. Ce que tu disais à ce moment-là est gardé et envoyé à Sora.
+- **Objectifs remplis = un simple message** : « Objectifs remplis. Continue, ou dis au revoir pour partir. » Sora ne conclut plus : elle continue à parler avec toi.
+- **C'est toi qui pars.** Dis « またね », « さようなら » ou « au revoir » : Sora te répond, puis le bilan s'ouvre. Si tu reparles ou si tu touches **Continuer**, la conversation reprend. La croix marche toujours.
+- **Réseau perdu** : Kioku se reconnecte tout seul pendant environ 45 secondes, puis te propose **Reprendre** ou **Voir le bilan**.
+
+**À savoir** : une conversation peut durer 1 heure au plus, dans la limite de tes minutes du mois. Si tu ne dis rien pendant 5 minutes, elle se met en pause.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.61.1` prise au premier lancement. Aucune demande de plus à Google pendant que tu parles.
+
 ## Nouveautés de la version 1.61 — Un niveau oral plus juste
 
 - **Fini le faux « N4 · 100 % »** : avant, 5 bonnes conversations suffisaient. Le pourcentage compte maintenant quatre choses :

@@ -60,5 +60,19 @@ export function askedAgain(before: Pick<Line, 'who' | 'text'>[], reply: string):
   return null
 }
 
+/**
+ * v1.61.1 : il prend congé. Seulement quand sa phrase finit par un vrai au revoir : « また明日行きます » ou
+ * « comment on dit au revoir ? » n'en sont pas. « ありがとう » seul non plus : on le dit tout le temps.
+ */
+export function isBye(text: string): boolean {
+  if (/[？?]\s*$/.test(text.trim()) || /(comment|dit|dire|veut|signifie|って(何|なん|どう|言)|という|と言)/i.test(text)) return false
+  let t = text.toLowerCase().replace(/[\s、。！!？?…・,.~〜ー-]/g, '')
+  // ce qu'on ajoute souvent après : « またね、ソラ、ありがとう »
+  for (let i = 0; i < 3; i++) t = t.replace(/(ありがとう(ございま(す|した))?|そら(さん)?|ソラ(さん)?|空(さん)?|sora|merci(beaucoup)?)$/, '')
+  // « また今度 » seul prend congé, « 映画はまた今度 » non
+  if (/^(はい|うん|ok)?(じゃあ?|では)?また(明日|あした|今度|こんど|後で|あとで|来週)ね?$/.test(t)) return true
+  return /(さようなら|さよなら|バイバイ|ばいばい|またね|(じゃ|では)あ?(ね|また)|また((会|あ)(いましょう|おう)|(話|はな)(しましょう|そう))|おやすみ(なさい)?|お休みなさい|aurevoir|àbient[ôo]t|abient[ôo]t|àplus(tard)?|àdemain|byebye|bye)$/.test(t)
+}
+
 /** Il demande lui-même de répéter : redire la question est normal. */
 export const asksRepeat = (t: string) => /(もう一回|もう一度|もういちど|もういっかい|ゆっくり|わからない|わかりません|分から|え[？?]|何ですか|r[ée]p[èe]te|redis)/i.test(t)

@@ -85,13 +85,14 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('Voiture : le réseau saute', () => {
-  it('sans le mode voiture, rien ne change : une coupure termine la séance', async () => {
-    await open(false)
-    expect(h.tokens[0]).not.toHaveProperty('resume')
+  it('v1.61.1 : hors voiture aussi, une coupure ne termine plus la séance', async () => {
+    const s = await open(false)
+    turn()
     ws().drop()
     await go(50)
-    expect(snap.status).toBe('ended')
-    expect(FakeWs.all).toHaveLength(1)
+    expect(snap.status).toBe('listening')
+    expect(FakeWs.all).toHaveLength(2)
+    await s.stop()
   })
 
   it('tunnel de 40 s : Sora revient toute seule, sur le même fil', async () => {

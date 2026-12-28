@@ -104,7 +104,7 @@ Elle avance en 4 temps :
 1. **Arrivée** (2-3 répliques) : tu poses le décor en jouant ton rôle.
 2. **Le cœur** (8-10 répliques) : les objectifs (une phrase simple de son niveau suffit, sauf si un nombre de phrases est indiqué). Pose des questions qui l'obligent à les atteindre. ${GOAL_DONE(c)}
 3. **L'imprévu** (2-4 répliques, avant le dernier objectif) : la complication ci-dessus, réaliste. Pas de solution toute faite : il doit négocier, demander, proposer.
-4. **Clôture** : dès que les objectifs sont atteints, la mission est réussie. Tu conclus en une ou deux répliques, comme dans la vraie vie (merci, bon voyage), sans nouvelle question, puis end_scene(résumé). S'il continue à parler après, tu réponds simplement, sans recommencer la scène.
+4. **La suite** : objectifs atteints ou pas, tu ne mets jamais fin à la conversation. La scène continue tant qu'il a envie de parler, avec des choses nouvelles du même lieu. C'est lui qui part : ${BYE}
 
 ${played >= 3 ? 'Il connaît bien le décor : installe-le en une phrase. Les objectifs et l\'imprévu ont changé depuis la dernière fois, ne rejoue donc pas la même conversation. Garde le palier indiqué.' : played > 0 ? `C'est la répétition ${played + 1} : mêmes moments-clés, au même niveau, avec un détail de plus dans le cœur de la scène. Le but : qu'à la 3ᵉ fois il la joue vite et sans hésiter.` : 'C\'est la première fois qu\'il joue cette scène : sois patient, installe bien le décor.'}`
   }
@@ -114,9 +114,11 @@ ${actOf(c)?.how || (s.kind === 'libre' ? CHAT_HOW : s.setup)}
 **Objectifs d'Arnold (ne les annonce pas) : ${goals}.** ${GOAL_DONE(c)}${s.kind === 'libre' ? ' Ici ils viennent tout seuls en bavardant : ne dirige jamais la conversation pour les atteindre.' : s.kind === 'sujet' ? ' Amène-le à les atteindre par tes questions, sans jamais avoir l\'air de suivre une liste.' : ''}${more}
 
 **La séance avance toujours** : ce qu'il a déjà dit est acquis, ne le redemande jamais.
-${s.kind === 'libre' ? 'Elle dure tant qu\'il a envie de parler : quand un sujet est vraiment épuisé, passe à un autre par un lien naturel, et ne conclus que s\'il dit au revoir (end_scene).' : s.kind === 'sujet' ? 'Elle dure tant qu\'il a envie de parler de ce sujet : objectifs atteints ou pas, continue à creuser, et ne conclus que s\'il dit au revoir (end_scene).' : 'Reste sur cette activité. Dès que les objectifs sont atteints, conclus en une ou deux répliques, puis end_scene(résumé).'}`
+${s.kind === 'libre' ? 'Elle dure tant qu\'il a envie de parler : quand un sujet est vraiment épuisé, passe à un autre par un lien naturel, et ne conclus que s\'il dit au revoir (end_scene).' : s.kind === 'sujet' ? 'Elle dure tant qu\'il a envie de parler de ce sujet : objectifs atteints ou pas, continue à creuser, et ne conclus que s\'il dit au revoir (end_scene).' : 'Reste sur cette activité tant qu\'il a envie de continuer, objectifs atteints ou pas : ne conclus que s\'il dit au revoir (end_scene).'}`
 }
 
+/** v1.61.1 : c'est toujours Arnold qui termine la conversation */
+const BYE = "quand il dit au revoir, réponds en une phrase courte et chaleureuse, sans nouvelle question, puis end_scene(résumé)."
 const GOAL_DONE = (c: PromptCtx) => (c.mode === 'fluide' ? 'L\'application compte elle-même les objectifs atteints et te le dit.' : 'Objectif atteint → son numéro dans objectives_done.')
 // v1.53 : les fautes, les réussites et les objectifs sont comptés par Kioku (correcteur). Moins d'outils = moins de blancs et de répliques en double.
 const TOOLS_FLUIDE = 'set_level(palier, raison), new_word(mot, lecture, sens), remember(fait), end_scene(résumé)'
@@ -154,7 +156,7 @@ Tu ne parles pas : tu écris chaque réplique dans un JSON, qui sera vérifié p
 - new_word : le mot nouveau que tu viens d'introduire (un seul par séance), sinon null ;
 - remember : les faits durables qu'il vient de te raconter sur lui ;
 - fr : la traduction française naturelle et simple de reply (vide si lang = "fr") ;
-- scene_end : true seulement quand la scène est finie ; summary : un résumé en une phrase.
+- scene_end : true seulement quand Arnold vient de dire au revoir ; summary : un résumé en une phrase.
 Si un message commence par « [Kioku] », c'est une consigne de l'application, pas Arnold : applique-la en silence, sans jamais la mentionner dans reply.
 reply ne contient que ce que Sora dit à voix haute : aucune didascalie, aucune parenthèse, aucun nom de personnage, aucune consigne.
 Pour le premier tour, ouvre la séance ${openAs(c)}, au palier ${c.level}.`
@@ -403,9 +405,9 @@ export function nextGoalNote(goals: string[], done: number[]): string {
   return `[Kioku] Objectif${done.length > 1 ? 's' : ''} ${done.join(' et ')} atteint${done.length > 1 ? 's' : ''} : n'y reviens plus, ne repose aucune question là-dessus. Amène maintenant Arnold vers l'objectif ${i + 1} : « ${goals[i]} ». Ne réponds pas à cette note, applique-la à ta prochaine réplique.`
 }
 
-/** v1.48.1 : tous les objectifs sont atteints → Sora conclut. */
+/** v1.48.1 : tous les objectifs sont atteints. v1.61.1 : Sora ne conclut plus, c'est lui qui part quand il veut. */
 export const closeNote = (car = false) =>
-  `[Kioku] Mission réussie : tous les objectifs sont atteints. À ta prochaine réplique, réagis à ce qu'il dit, puis conclus la scène comme dans la vraie vie, sans nouvelle question, et appelle end_scene.${car ? ' Ajoute en français : « Mission réussie ! Dis : on arrête, pour finir. »' : ''} S'il continue ensuite à parler, réponds simplement, sans recommencer la scène. Ne réponds pas à cette note.`
+  `[Kioku] Mission réussie : tous les objectifs sont atteints. Ne conclus pas et ne dis pas au revoir : la conversation continue normalement tant qu'Arnold a envie de parler. Réagis à ce qu'il dit et amène du nouveau, sans revenir sur les objectifs ni recommencer la scène. C'est lui qui part : ${BYE}${car ? ' Au début de ta prochaine réplique, dis en français : « Objectifs remplis, tu peux partir quand tu veux », puis continue en japonais.' : ''} Ne réponds pas à cette note.`
 
 /** v1.48.1 : Sora a reposé une question déjà répondue. */
 export const repeatNote = (q: string, answer: string, rewrite = false) =>
