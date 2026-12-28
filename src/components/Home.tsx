@@ -80,7 +80,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   }
 
   return (
-    <div className={'bay' + (room === 'on' ? ' room' : '')} data-t={bayLight(state.settings.sky, hour)}>
+    <div className={'bay' + (room === 'on' ? ' room' : '') + (modeOpen ? ' picking' : '')} data-t={bayLight(state.settings.sky, hour)}>
       <BayScene />
 
       <div className="vb-top">

@@ -1065,12 +1065,6 @@ a { color: var(--accent); }
 .loop-setup .seg button { padding: 9px 0; border-radius: 10px; border: 1px solid var(--line); background: #ffffff08; color: var(--muted); font-weight: 600; font-size: 13px; }
 .loop-setup .seg button[aria-pressed='true'] { color: var(--text); border-color: var(--t); box-shadow: 0 0 10px color-mix(in srgb, var(--t) 45%, transparent); }
 /* choix du mode avant la séance */
-.mode-veil { position: fixed; inset: 0; z-index: 70; background: rgba(4, 4, 12, 0.55); display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
-.mode-sheet { width: 100%; max-width: 460px; border-radius: 34px; padding: 10px 16px 20px; display: flex; flex-direction: column; gap: 20px; background: #111118; color: #f5f5f7; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-.mode-grab { width: 36px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); align-self: center; }
-.mode-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
-.mode-head button { min-height: 44px; padding: 0 4px; font-size: 16px; color: #0a84ff; }
-.mode-head h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.4px; }
 .mode-go:disabled { opacity: 0.4; }
 .mode-go { height: 52px; border-radius: 999px; background: #0a84ff; color: #fff; font-family: inherit; font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
 .mode-go:active { transform: scale(0.98); }
@@ -1482,22 +1476,6 @@ a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .sora-pearl, .sora-pearl i { animation: none; } }
 
 /* ───────── v1.44 — lancer une séance : trois lignes, puis la situation ───────── */
-.mode-sheet { gap: 8px; background: #1c1c1e; padding: 10px 20px 14px; }
-.mode-grab { margin-bottom: 6px; }
-.go-list > * + * { border-top: 1px solid #38383a; }
-.go-row { display: flex; align-items: center; gap: 16px; width: 100%; padding: 16px 0; color: #f5f5f7; text-align: left; }
-.go-row svg { flex: none; }
-.go-row span { flex: 1; min-width: 0; }
-.go-row b { display: block; font-size: 18px; font-weight: 600; }
-.go-row small { display: block; font-size: 15px; color: #98989f; }
-.go-row i { font: 400 24px/1 system-ui; color: #636366; }
-.go-row:disabled b, .go-row:disabled svg { opacity: 0.45; }
-.go-row:not(:disabled):active { opacity: 0.6; }
-.go-mini { display: flex; gap: 8px; padding: 0 0 16px 44px; }
-.go-mini button { flex: 1; min-height: 44px; border-radius: 12px; background: #2c2c2e; color: #f5f5f7; font-size: 15px; }
-.go-mini small { margin-left: 5px; font-size: 14px; color: #98989f; }
-.go-mini button:disabled { opacity: 0.4; }
-.go-mini button:not(:disabled):active { background: #48484a; }
 
 .situ { position: fixed; inset: 0; z-index: 71; display: flex; flex-direction: column; background: #0a0a0c; color: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 .situ-body { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 500px; margin: 0 auto; padding: calc(var(--safe-t) + 14px) 20px 20px; }
@@ -1999,3 +1977,46 @@ a { color: var(--accent); }
 .till-missed span { font-size: 15px; color: #ffffffd0; }
 @media (max-height: 700px) { .till:not(.end) > .till-art { height: 52px; } .till-keys button { height: 48px; } }
 @media (max-height: 590px) { .till > .till-art { display: none; } .till-keys button { height: 44px; } .till-keys { gap: 7px; margin-top: 12px; } }
+
+/* ───────── v1.62 — Réviser en verre sur la baie. Deux surfaces floutées au plus, et le décor ne bouge plus dessous ───────── */
+.mode-veil { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + var(--safe-b)); background: linear-gradient(transparent 35%, #04101c66); }
+.mode-stack { width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; scrollbar-width: none; border-radius: 32px; display: flex; flex-direction: column; gap: 10px; }
+.mode-stack, .situ { color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.mode-glass { background: linear-gradient(#0d283b8f, #0a1f3094); -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%); }
+.mode-main, .mode-short { flex: none; border-radius: 32px; box-shadow: inset 0 0 0 0.5px #ffffff38, inset 0 1px 0 #ffffff59; }
+.mode-main { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.mode-head { display: flex; align-items: center; justify-content: space-between; }
+.mode-head h2 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.5px; }
+.mode-head p { margin: 2px 0 0; font-size: 15px; color: #ffffffd1; }
+.mode-x { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #ffffff1f; }
+.mode-x svg { width: 20px; height: 20px; }
+.mode-seg { display: flex; padding: 3px; border-radius: 25px; background: #04101c4d; }
+.mode-seg button { flex: 1; height: 44px; border-radius: 22px; font-size: 15px; font-weight: 500; }
+.mode-seg small { margin-left: 5px; font-size: 14px; opacity: 0.8; }
+.mode-seg .on { background: #ffffff38; box-shadow: inset 0 0.5px 0 #ffffff66; font-weight: 600; }
+.mode-cta { display: flex; gap: 10px; }
+.mode-cta button { height: 54px; border-radius: 27px; font-size: 17px; font-weight: 700; }
+.mode-start { flex: 1; background: #fff; color: #0a1c2a; }
+.mode-cta .mode-quick { padding: 0 20px; background: #ffffff24; font-weight: 600; }
+.mode-short { display: flex; padding: 14px 6px 12px; }
+.mode-short button { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 7px; font-size: 12px; font-weight: 500; }
+.mode-short i { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #ffffff24; box-shadow: inset 0 0.5px 0 #ffffff66; }
+.mode-short svg { width: 24px; height: 24px; }
+.mode-seg button:disabled, .mode-short button:disabled { opacity: 0.45; }
+.mode-x:active, .mode-cta button:active, .mode-short button:not(:disabled):active i { transform: scale(0.96); }
+/* « Quelle situation ? » : le même verre, sur tout l'écran */
+.situ { background: #0b2233b8; }
+.situ-back, .situ-grid button { background: #ffffff1f; color: #fff; }
+.situ-grid small { color: #ffffffd1; }
+.situ-grid .on { background: #fff; color: #0a1c2a; }
+.situ-grid .on small { color: #3f5363; }
+.situ-seg { background: #04101c4d; }
+.situ-seg button { color: #ffffffd1; }
+.situ-seg .on { background: #ffffff38; color: #fff; }
+.situ .mode-go { background: #fff; color: #0a1c2a; }
+/* l'accueil derrière : ses boutons s'effacent, le décor s'arrête (le flou n'est calculé qu'une fois) */
+.bay.picking .bay-go, .bay.picking .bay-rev, .app:has(.bay.picking) .tabbar { visibility: hidden; }
+.bay.picking .bay-art * { animation-play-state: paused; }
+/* sans flou possible, ou « Réduire la transparence » : fond plein */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .mode-glass { background: #0d283b; } }
+@media (prefers-reduced-transparency: reduce) { .mode-glass { background: #0d283b; -webkit-backdrop-filter: none; backdrop-filter: none; } }

@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.62 — Réviser en verre
+
+- **L'écran Réviser est rangé** : en haut, tes cartes du jour et un grand bouton **Commencer**. En dessous, cinq raccourcis : **Apprendre, Construire, Écouter, Caisse, Regarde**. Avant, six lignes se suivaient.
+- **Du verre transparent**, posé sur la baie : le torii et Sora restent visibles.
+- **Tout, Mots ou Phrases** : choisis, puis touche **Commencer**. Le nombre de cartes et le temps suivent ton choix.
+- **2 min** lance toujours une séance courte. Quand tout est fait, **+10 révisions** prend la place de Commencer.
+- **« Quelle situation ? »** a le même verre.
+
+**À savoir** : réviser seulement les mots ou les phrases demande maintenant deux touchers au lieu d'un. L'accueil ne change pas.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.62` prise au premier lancement.
+
 ## Nouveautés de la version 1.61.1 — Sora ne te coupe plus
 
 - **La conversation ne s'arrête plus toute seule.** Google ferme chaque connexion au bout d'environ 10 minutes, et Kioku finissait alors la conversation, même au milieu de ta phrase. Maintenant, Kioku ouvre une nouvelle connexion et **vous continuez**. Ce que tu disais à ce moment-là est gardé et envoyé à Sora.

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import { unlockSpeech } from '../lib/tts'
@@ -37,7 +37,6 @@ export const estMins = (n: number) => Math.max(1, Math.round((n * 25) / 60))
 const Line = ({ children }: { children: ReactNode }) => (
   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 )
-const CARDS = <Line><rect x="4" y="7" width="13" height="13" rx="3" /><path d="M8 4h9a3 3 0 0 1 3 3v9" /></Line>
 const BLOCKS = <Line><path d="M4 7h7M14 7h6M4 12h4M11 12h9M4 17h9M16 17h4" /></Line>
 // v1.45 : apprendre de nouveaux mots
 const SPARK = <Line><path d="M12 4v16M4 12h16" /></Line>
@@ -47,19 +46,21 @@ const EYE = <Line><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2
 const TAG = <Line><path d="M4 11V5a1 1 0 0 1 1-1h6l9 9-7 7zM9 14l4-4" /><circle cx="8" cy="8" r="0.6" /></Line>
 const PHONES = <Line><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4.5" height="6" rx="2" /><rect x="16.5" y="14" width="4.5" height="6" rx="2" /></Line>
 
-function Row({ icon, title, text, onClick, disabled }: { icon: JSX.Element; title: string; text: string; onClick: () => void; disabled?: boolean }) {
+const CROSS = <Line><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Line>
+
+/** Un raccourci : une icône ronde et un mot. VoiceOver lit le nom entier et l'explication. */
+function Shortcut({ icon, title, label = title, text, onClick, disabled }: { icon: JSX.Element; title: string; label?: string; text: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button className="go-row" onClick={onClick} disabled={disabled}>
-      {icon}
-      <span><b>{title}</b><small className="tnum">{text}</small></span>
-      {!disabled && <i aria-hidden="true">›</i>}
+    <button onClick={onClick} disabled={disabled} aria-label={`${title}, ${text}`}>
+      <i>{icon}</i>{label}
     </button>
   )
 }
 
 /**
- * v1.44 — Avant la séance : trois lignes, un toucher et ça démarre. Sora a déjà sa boule sur l'accueil.
- * « Construire des phrases » ouvre le choix de la situation.
+ * v1.62 — Avant la séance, en verre sur la baie (maquette choisie par Arnold) : les cartes du jour et « Commencer »,
+ * puis cinq raccourcis. Avant, six lignes se suivaient dans un panneau opaque.
+ * « Construire » ouvre le choix de la situation.
  */
 export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations, fresh = 0, onLearn, onLook, onTill }: {
   counts: { all: number } & Record<StudyKind, number>
@@ -77,41 +78,55 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations
   onTill?: () => void
 }) {
   const [build, setBuild] = useState(false)
+  const [kind, setKind] = useState<StudyKind>()
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (build) setBuild(false); else onClose() } }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [build, onClose])
   const pick = (l: Launch) => {
     unlockSpeech()
     onPick(l)
   }
   if (build) return <SituationPicker situations={situations} onBack={() => setBuild(false)} onGo={(exo, sit) => pick({ mode: 'exo', exo, sit })} />
-  const n = counts.all
+  const n = kind ? counts[kind] : counts.all
   const kinds: Array<{ label: string; n: number; kind?: StudyKind }> = [
-    { label: 'Tout', n },
+    { label: 'Tout', n: counts.all },
     { label: 'Mots', n: counts.words, kind: 'words' },
     { label: 'Phrases', n: counts.sentences, kind: 'sentences' },
   ]
   return createPortal(
     <div className="mode-veil" onClick={onClose}>
-      <motion.div className="mode-sheet" role="dialog" aria-label="Réviser" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 30 }} onClick={(e) => e.stopPropagation()}>
-        <div className="mode-grab" aria-hidden="true" />
-        <div className="mode-head">
-          <h2>Réviser</h2>
-          {n > 0 ? <button onClick={onQuick}>2 minutes</button> : onMore && <button onClick={onMore}>+10 révisions</button>}
-        </div>
-        <div className="go-list">
-          <div>
-            <Row icon={CARDS} title="Mes révisions" text={n ? `${n} carte${n > 1 ? 's' : ''}, environ ${estMins(n)} min` : 'Tout est fait pour aujourd\'hui'} disabled={!n} onClick={() => pick({ mode: 'review' })} />
-            {n > 0 && (
-              <div className="go-mini">
+      <motion.div className="mode-stack" role="dialog" aria-modal="true" aria-label="Réviser" initial={{ y: 40 }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 30 }} onClick={(e) => e.stopPropagation()}>
+        <div className="mode-glass mode-main">
+          <div className="mode-head">
+            <div>
+              <h2 className="tnum">{n ? `${n} carte${n > 1 ? 's' : ''}` : 'Tout est fait'}</h2>
+              <p className="tnum">{n ? `environ ${estMins(n)} min` : 'Tes révisions du jour sont finies'}</p>
+            </div>
+            <button className="mode-x" onClick={onClose} aria-label="Fermer">{CROSS}</button>
+          </div>
+          {counts.all > 0 ? (
+            <>
+              <div className="mode-seg" role="radiogroup" aria-label="Cartes à réviser">
                 {kinds.map((k) => (
-                  <button key={k.label} disabled={!k.n} onClick={() => pick({ mode: 'review', kind: k.kind })}>{k.label}<small className="tnum">{k.n}</small></button>
+                  <button key={k.label} role="radio" aria-checked={kind === k.kind} className={kind === k.kind ? 'on' : ''} disabled={!k.n} onClick={() => setKind(k.kind)}>{k.label}<small className="tnum">{k.n}</small></button>
                 ))}
               </div>
-            )}
-          </div>
-          {onLearn && <Row icon={SPARK} title="Apprendre" text={fresh ? `${fresh} nouveau${fresh > 1 ? 'x' : ''} mot${fresh > 1 ? 's' : ''}` : 'Fini pour aujourd\'hui'} disabled={!fresh} onClick={() => { unlockSpeech(); onLearn() }} />}
-          <Row icon={BLOCKS} title="Construire des phrases" text="Voyage, en boucle" onClick={() => setBuild(true)} />
-          <Row icon={PHONES} title="Écouter" text="En voiture, mains libres" onClick={() => pick({ mode: 'listen' })} />
-          {onTill && <Row icon={TAG} title="À la caisse" text="Prix, heures, dates, quais" onClick={onTill} />}
-          {onLook && <Row icon={EYE} title="Regarde" text="Un menu ou un panneau en photo" onClick={onLook} />}
+              <div className="mode-cta">
+                <button className="mode-start" onClick={() => pick({ mode: 'review', kind })}>Commencer</button>
+                {/* la séance courte prend dans toutes les cartes */}
+                {!kind && <button className="mode-quick" onClick={() => { unlockSpeech(); onQuick() }} aria-label="Séance de 2 minutes">2 min</button>}
+              </div>
+            </>
+          ) : onMore && <div className="mode-cta"><button className="mode-start" onClick={() => { unlockSpeech(); onMore() }}>+10 révisions</button></div>}
+        </div>
+        <div className="mode-glass mode-short">
+          {onLearn && <Shortcut icon={SPARK} title="Apprendre" text={fresh ? `${fresh} nouveau${fresh > 1 ? 'x' : ''} mot${fresh > 1 ? 's' : ''}` : 'fini pour aujourd\'hui'} disabled={!fresh} onClick={() => { unlockSpeech(); onLearn() }} />}
+          <Shortcut icon={BLOCKS} title="Construire des phrases" label="Construire" text="voyage, en boucle" onClick={() => setBuild(true)} />
+          <Shortcut icon={PHONES} title="Écouter" text="en voiture, mains libres" onClick={() => pick({ mode: 'listen' })} />
+          {onTill && <Shortcut icon={TAG} title="À la caisse" label="Caisse" text="prix, heures, dates, quais" onClick={onTill} />}
+          {onLook && <Shortcut icon={EYE} title="Regarde" text="un menu ou un panneau en photo" onClick={onLook} />}
         </div>
       </motion.div>
     </div>,
@@ -128,7 +143,7 @@ function SituationPicker({ situations, onBack, onGo }: { situations: Record<Situ
     onGo(exo, sit)
   }
   return createPortal(
-    <motion.div className="situ" role="dialog" aria-label="Quelle situation ?" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
+    <motion.div className="situ mode-glass" role="dialog" aria-label="Quelle situation ?" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
       <div className="situ-body">
         <button className="situ-back" onClick={onBack} aria-label="Retour">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
