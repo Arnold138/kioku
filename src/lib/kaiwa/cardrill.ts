@@ -53,5 +53,7 @@ export function drillCards(sceneId: string, random: () => number = Math.random):
     const j = Math.floor(random() * (i + 1))
     ;[list[i], list[j]] = [list[j], list[i]]
   }
-  return list.map(({ jp, kana, fr }) => ({ jp, kana, fr }))
+  // v1.63 : au volant, les phrases courtes d'abord (elles se retiennent en une écoute)
+  const short = (s: DrillCard) => s.kana.replace(/\s/g, '').length <= 14
+  return [...list.filter(short), ...list.filter((s) => !short(s))].map(({ jp, kana, fr }) => ({ jp, kana, fr }))
 }

@@ -1,7 +1,10 @@
 // v1.46 — 会話 en voiture : rien à lire, rien à toucher. Une sphère, un mot, et tout le reste à la voix.
 import { useEffect, useRef } from 'react'
-import { offlineDrill } from '../lib/kaiwa/car'
+import { offlineDrill, speakTime } from '../lib/kaiwa/car'
+import { CarEar } from '../lib/kaiwa/carear'
+import { hearAnswer, keepTake } from '../lib/kaiwa/trip'
 import { drillCards } from '../lib/kaiwa/cardrill'
+import type { DrillCard } from '../lib/kaiwa/car'
 import type { KaiwaSession, Snapshot } from '../lib/kaiwa/session'
 import { speak, speakFr, stopSpeaking } from '../lib/tts'
 import { Icon } from './ui'
@@ -10,7 +13,7 @@ import { Icon } from './ui'
 export const DRILL_AFTER = 5000
 
 export function carState(s: Pick<Snapshot, 'status' | 'offline' | 'paused' | 'explaining'> & { hearing?: boolean }): { title: string; sub?: string } {
-  if (s.offline) return { title: 'Pas de réseau', sub: 'On révise en attendant Sora' }
+  if (s.offline) return { title: 'Pas de réseau', sub: 'Parle, Sora corrigera après' }
   if (s.paused) return { title: 'En pause', sub: 'Dis « on reprend »' }
   if (s.status === 'connecting') return { title: 'Connexion' }
   if (s.status === 'thinking') return { title: 'Un instant' }
@@ -24,18 +27,34 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 export function CarLive({ snap, sceneId, session, end, retry }: { snap: Snapshot; sceneId: string; session: KaiwaSession | null; end: () => void; retry: () => void }) {
   const orb = useRef<HTMLDivElement>(null)
 
+  const atStart = !snap.lines.length
+
+  // v1.63 : sans réseau, il dit les phrases et Kioku garde sa voix ; avant, il parlait dans le vide
   // sans réseau : on révise avec les voix du téléphone, jusqu'au retour de Sora
   useEffect(() => {
     if (!snap.offline) return
     let on = true
     void (async () => {
-      await sleep(DRILL_AFTER)
+      const ear = new CarEar()
+      const mic = (cb: ((pcm: ArrayBuffer) => void) | null) => { if (session) session.offlineMic = cb }
+      // le bruit de la route s'apprend pendant l'attente, sans aucune voix
+      mic((pcm) => { ear.learn(pcm) })
+      await sleep(atStart ? 1500 : DRILL_AFTER)
       if (!on) return
-      await speakFr('Plus de réseau. On révise en attendant.')
-      while (on) await offlineDrill(drillCards(sceneId), { fr: (t) => speakFr(t), ja: (t) => speak(t), wait: sleep, on: () => on })
+      mic(null)
+      await speakFr(atStart ? 'Pas de réseau. On commence sans Sora. Dis chaque phrase en japonais, après le petit son.' : 'Plus de réseau. Dis chaque phrase en japonais, après le petit son. Sora te corrigera.')
+      const answer = async (c: DrillCard) => {
+        await sleep(400) // l'écho de la voix, et le retard du Bluetooth
+        if (!on || !session) return
+        session.ding()
+        await sleep(300)
+        const said = await hearAnswer(ear, { mic, on: () => on }, speakTime(c.kana) + 2000)
+        if (said && (await keepTake(c, said))) session.noteTake()
+      }
+      while (on) await offlineDrill(drillCards(sceneId), { fr: (t) => speakFr(t), ja: (t) => speak(t), wait: sleep, answer, on: () => on })
     })()
-    return () => { on = false; stopSpeaking() }
-  }, [snap.offline, sceneId])
+    return () => { on = false; if (session) session.offlineMic = null; stopSpeaking() }
+  }, [snap.offline, sceneId, session]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // le téléphone sait parfois avant nous que le réseau est parti ou revenu
   useEffect(() => {

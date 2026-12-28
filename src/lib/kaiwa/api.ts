@@ -20,7 +20,12 @@ export async function call<T>(action: string, body: Record<string, unknown> = {}
 async function send<T>(action: string, body: Record<string, unknown>): Promise<T> {
   const sb = supabaseClient()
   if (!sb) throw new KaiwaError('La synchronisation n\'est pas configurée (Réglages → Synchronisation).', 'login')
-  const { data: s } = await sb.auth.getSession()
+  // v1.63 : sans réseau, un accès de plus d'une heure ne peut pas être renouvelé. Ce n'est pas une déconnexion :
+  // avant, un long tunnel finissait le trajet avec « Connecte-toi ».
+  const offline = () => new KaiwaError('Pas de réseau.', 'network')
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw offline()
+  const { data: s, error: authError } = await sb.auth.getSession()
+  if (!s.session && authError?.name === 'AuthRetryableFetchError') throw offline()
   if (!s.session) throw new KaiwaError('Connecte-toi à ton compte Kioku (Réglages → Synchronisation) pour parler avec Sora.', 'login')
   let res: { data: unknown; error: unknown }
   try {

@@ -64,8 +64,8 @@ async function open(car: boolean) {
   await go(20)
   return s
 }
-/** 100 ms de son au volume donné (0 → 1) */
-const pcm = (v: number) => new Int16Array(1600).fill(Math.round(v * 32767)).buffer
+/** 100 ms de son au volume donné (0 → 1). v1.63 : une note à 1 kHz (dans la voix) ; une valeur fixe n'est pas un son. */
+const pcm = (v: number) => Int16Array.from({ length: 1600 }, (_, i) => Math.round(Math.max(-1, Math.min(1, v * Math.SQRT2 * Math.sin((i * Math.PI) / 8))) * 32767)).buffer
 /** `s` secondes de micro, avec un volume qui bouge un peu comme un vrai bruit */
 async function mic(s: number, v: number) {
   for (let i = 0; i < Math.round(s * 10); i++) { h.mic!(pcm(v * (0.85 + (i % 4) * 0.1)), v); await go(100) }
