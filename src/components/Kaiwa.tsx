@@ -280,7 +280,7 @@ export function Kaiwa() {
     finishing.current = false
   }
 
-  // fin automatique (scène terminée, temps écoulé, coupure) → bilan
+  // fin automatique (il a dit au revoir, ou temps écoulé) → bilan
   useEffect(() => {
     if (phase === 'live' && snap?.status === 'ended') void finish()
   }, [phase, snap?.status]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -616,7 +616,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
   useEffect(() => {
     if (snap.stuck && !snap.hints && !snap.hintsState) void session?.hints(known)
   }, [snap.stuck]) // eslint-disable-line react-hooks/exhaustive-deps
-  const label = snap.explaining && snap.status !== 'connecting' ? (snap.status === 'speaking' ? 'Sora t\'explique en français…' : 'En français · dis « c\'est bon » pour reprendre') : snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
+  const label = snap.explaining && snap.status !== 'connecting' ? (snap.status === 'speaking' ? 'Sora t\'explique en français…' : 'En français · dis « c\'est bon » pour reprendre') : snap.offline ? 'Connexion perdue, je reviens…' : snap.status === 'connecting' ? 'Connexion…' : snap.status === 'speaking' ? 'Sora parle…' : snap.status === 'thinking' ? 'Sora réfléchit…' : snap.status === 'listening' ? (snap.hearing ? 'Je t\'écoute…' : prefs.ptt ? 'Appuie pour parler' : 'À toi') : ''
   const orbScale = snap.status === 'listening' && snap.hearing ? 1 + Math.min(0.25, snap.peak * 1.6) : 1
   // v1.40.1 : la sphère respire avec la voix de Sora (lu à chaque image, sans re-rendu React)
   const orbRef = useRef<HTMLDivElement>(null)
@@ -639,7 +639,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
         <b>{snap.dropped ? 'La conversation est en pause' : "La conversation s'est arrêtée"}</b>
         <p>{snap.error}</p>
         {retry && <button className="kw-go" onClick={retry}>{snap.dropped ? 'Reprendre' : 'Réessayer'}</button>}
-        <button className={retry ? 'kw-retour' : 'kw-go'} onClick={end}>Retour</button>
+        <button className={retry ? 'kw-retour' : 'kw-go'} onClick={end}>{snap.elapsed >= 20 && snap.lines.some((l) => l.who === 'me') ? 'Voir le bilan' : 'Retour'}</button>
       </div>
     )
   }
@@ -684,8 +684,10 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
         </div>
       )}
 
-      {/* v1.48.1 : objectifs atteints → il peut partir quand il veut, ou continuer à parler */}
-      {snap.mission && !snap.explaining && <button className="kw-done" onClick={end}><b>Mission réussie</b><span>Voir le bilan</span></button>}
+      {/* v1.61.1 : un simple message (avant : un grand bouton, facile à toucher sans le vouloir). La conversation continue. */}
+      {snap.bye
+        ? <div className="kw-done" role="status"><span><b>À bientôt !</b>La conversation se termine.</span><button onClick={() => session?.keepTalking()}>Continuer</button></div>
+        : snap.mission && !snap.explaining && <div className="kw-done" role="status"><span><b>Objectifs remplis</b>Continue, ou dis au revoir pour partir.</span><button onClick={end}>Voir le bilan</button></div>}
 
       {snap.status === 'listening' && (snap.stuck || snap.hints || snap.hintsState) ? (
         <Hints hints={snap.hints} state={snap.hintsState} retry={() => session?.hints(known)} display={prefs.display} fr={prefs.fr !== 'off'} folded={hintsFolded} setFolded={setHintsFolded} />
@@ -990,6 +992,7 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
           <div><b>{acc == null ? '—' : `${acc} %`}</b><small>phrases justes</small></div>
           <div><b className="v">{snap.jlpt}</b><small>niveau joué</small></div>
         </div>
+        {snap.why === 'temps' && <p className="kw-est-w">La conversation s'est arrêtée parce que le temps est écoulé : 1 heure d'affilée, ou tes minutes du mois.</p>}
         {ended && sessions && <LevelCard snap={snap} sessions={sessions} level={level} was={was} ended={ended} jlpt={jlpt ?? snap.jlpt} setJlpt={setJlpt ?? (() => {})} />}
         <div className="kw-mission">
           {goals.map((g, i) => {

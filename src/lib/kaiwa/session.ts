@@ -5,14 +5,14 @@ import { resetTally } from './tally'
 import { openMic, newAudioContext, Player, toBase64, fromBase64, toWav, rateOf, cleanVoice, type Mic } from './audio'
 import { checkReply, jpLength, maxLen } from './vocab'
 import { clampLevel, nextLevel, RATE_OF, slowerThan, type Jlpt, type Level, type LevelState, type Speed } from './level'
-import { askedAgain, asksRepeat, GoalTracker } from './mission'
+import { askedAgain, asksRepeat, GoalTracker, isBye } from './mission'
 import { needFor } from './scenes'
 import { EchoGuard, isEcho } from './echo'
 import { STAY_EVERY, stayNote, watchOf, type Game, type Lies, type Watch } from './activities'
 import { ideaTexts, isCopy, oral } from './oral'
 import { startNote, emptyNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, resumeNote, harderNote } from './prompt'
 import { asksDeeper, deeperNote, DepthCoach, lastTold, RESUME_CHAT } from './chat'
-import { backNote, carCommand, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
+import { backNote, threadNote, carCommand, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
 import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
 
@@ -34,6 +34,10 @@ function joinPcm(chunks: ArrayBuffer[]): ArrayBuffer {
 }
 
 export const DROPPED_MSG = "La conversation s'est coupée pendant que tu étais sorti de l'app. Touche « Reprendre » pour continuer."
+/** v1.61.1 : Kioku a réessayé, la connexion ne revient pas */
+export const LOST_MSG = 'La connexion avec Sora est perdue, et elle ne revient pas toute seule. Touche « Reprendre » pour reparler avec Sora.'
+/** v1.61.1 : téléphone oublié → on ne laisse pas filer ses minutes du mois */
+export const IDLE_MSG = "Tu n'as rien dit depuis 5 minutes, alors j'ai mis la conversation en pause."
 export const QUOTA_MSG = "Tu as atteint la limite gratuite de Google pour l'instant. Elle se recharge toute seule : réessaie un peu plus tard."
 
 export type KaiwaMode = 'fluide' | 'strict'
@@ -135,6 +139,11 @@ export interface Snapshot {
   eased?: number
   /** v1.46.1 (voiture) : chaque coupure et sa cause, pour le journal */
   cuts?: string[]
+  /** v1.61.1 : connexions remplacées sans que ça s'entende, et ce qui a mis fin à la conversation, pour le journal */
+  swaps?: string[]
+  why?: 'au revoir' | 'temps' | 'bouton'
+  /** v1.61.1 : il a dit au revoir ; la conversation se ferme dans quelques secondes, sauf s'il reparle */
+  bye?: boolean
   /** v1.51 : relances soufflées à Sora en discussion libre, pour le journal */
   digs?: number
   /** v1.47.1 : pauses demandées par l'app, pour le journal */
@@ -157,7 +166,7 @@ export interface SessionOpts {
   runs: Set<string>
   /** v1.45.6 : ses points faibles, pour que le correcteur dise lesquels il vient de réussir */
   weak?: string[]
-  /** v1.48.1 : les objectifs de la séance ; closing = Sora conclut quand ils sont tous atteints */
+  /** v1.48.1 : les objectifs de la séance ; closing = scène avec une fin (v1.61.1 : Sora est prévenue quand ils sont tous atteints, mais ne conclut plus) */
   goals?: string[]
   closing?: boolean
   /** v1.49.1 : discussion libre → aucun rôle à jouer, et aucun objectif soufflé à Sora pendant l'appel */
@@ -183,8 +192,13 @@ export interface SessionOpts {
 const closeLine = (l: Line): Line => ({ ...l, done: true, ...(l.who === 'me' ? { text: oral(l.text) } : {}) })
 
 const DEFAULT_MAX = 14 * 60
-/** Voiture : en voiture, la conversation continue d'une connexion à l'autre (1 h au plus) */
-const CAR_MAX = 60 * 60
+/** La conversation continue d'une connexion à l'autre, 1 h au plus (v1.46 en voiture, v1.61.1 partout) */
+const LONG_MAX = 60 * 60
+/** v1.61.1 : après l'au revoir, le temps laissé pour changer d'avis */
+const BYE_WAIT = 3500
+const IDLE_MAX = 5 * 60_000
+/** v1.61.1 : essais de reconnexion hors voiture (environ 45 s), puis « Reprendre » */
+const MAX_TRIES = 8
 /** v1.46.1 : après la voix de Sora, on laisse mourir l'écho (et le retard du Bluetooth) avant de rouvrir le micro */
 const ECHO_TAIL = 500
 /** le petit son « à toi » ne doit pas être pris pour sa voix */
@@ -297,7 +311,7 @@ export class KaiwaSession {
     if (o.game) this.game = watchOf(o.game)
     if (o.goals?.length) this.tracker = new GoalTracker(o.goals)
     this.player.speed = RATE_OF[o.speed ?? 'lent']
-    this.s = { status: 'connecting', lines: [], level: o.level, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 0, maxSec: DEFAULT_MAX, hearing: false, peak: 0, sceneEnded: false, jlpt: o.jlpt ?? 'N5', speed: o.speed ?? 'lent', ...(this.tracker ? { goalsSure: true } : {}) }
+    this.s = { status: 'connecting', lines: [], level: o.level, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 0, maxSec: LONG_MAX, hearing: false, peak: 0, sceneEnded: false, jlpt: o.jlpt ?? 'N5', speed: o.speed ?? 'lent', ...(this.tracker ? { goalsSure: true } : {}) }
   }
 
   get snapshot() { return this.s }
@@ -324,7 +338,7 @@ export class KaiwaSession {
       // les deux réveils partent tout de suite, pendant le tap (règle de Safari)
       const wake = Promise.all([this.player.unlock(), this.micCtx.state === 'suspended' ? this.micCtx.resume().catch(() => {}) : Promise.resolve()])
       await wake
-      this.t0 = Date.now()
+      this.t0 = this.heardAt = Date.now()
       this.tick = setInterval(() => this.onTick(), 1000)
       if (this.o.mode === 'fluide') await this.startLive()
       else await this.startStrict()
@@ -343,7 +357,11 @@ export class KaiwaSession {
       this.reported = elapsed
       void reportUsage(sec).catch(() => { this.reported -= sec })
     }
-    if (elapsed >= this.s.maxSec && this.s.status !== 'ended') void this.stop()
+    if (this.closed || this.s.status === 'error') return
+    // v1.61.1 : la limite de temps attend la fin de la phrase en cours (45 s au plus)
+    const busy = this.s.status !== 'listening' || this.player.playing || this.spoke || this.streaming || (this.recOn && this.speechSeen >= 2)
+    if (elapsed >= this.s.maxSec && (!busy || elapsed >= this.s.maxSec + 45)) void this.stop(undefined, 'temps')
+    else if (!this.o.car && Date.now() - this.heardAt > IDLE_MAX) void this.stop(IDLE_MSG)
   }
 
   // ───────── Lignes de la conversation ─────────
@@ -354,6 +372,8 @@ export class KaiwaSession {
     if (who === (this.o.mode === 'fluide' ? 'me' : 'sora')) { this.helped = false; this.nudgedThisTurn = false }
     if (who === 'me') {
       this.repeatOk = false
+      this.heardAt = Date.now()
+      if (this.s.bye) this.set({ bye: undefined }) // il reparle : on reste
       // v1.53 : les idées qu'il a sous les yeux ; un petit mot avant de se lancer (« あ ») ne les fait pas oublier
       const prev = [...this.s.lines].reverse().find((l) => l.who === 'me')
       const ideas = this.s.hints && this.ideasSeen ? ideaTexts(this.s.hints) : prev && bare(prev.text).length < 4 ? prev.ideas : undefined
@@ -426,7 +446,7 @@ export class KaiwaSession {
     this.goalDue = !!all
   }
 
-  /** Ce que Sora doit savoir : l'objectif suivant, ou « la mission est réussie, conclus ». */
+  /** Ce que Sora doit savoir : l'objectif suivant, ou « tout est rempli, il part quand il veut ». */
   private goalNote(): string | null {
     if (!this.goalDue || this.s.explaining) return null
     this.goalDue = false
@@ -437,7 +457,7 @@ export class KaiwaSession {
 
   /** v1.50.2 : toutes les quelques répliques, on redit à Sora ce que vous êtes en train de faire. */
   private stayDue(reply: string): string | null {
-    if (!this.o.stay || this.s.explaining || (this.s.mission && this.o.closing !== false)) return null
+    if (!this.o.stay || this.s.explaining) return null
     if (this.game) return this.game.after(reply)
     return ++this.sinceStay % STAY_EVERY === 0 ? stayNote(this.o.stay) : null
   }
@@ -509,6 +529,13 @@ export class KaiwaSession {
         return
       }
       this.set({ peak })
+      if (this.held) {
+        // v1.61.1 : on change de connexion → ce qu'il dit est gardé et partira juste après
+        if (this.o.ptt ? !this.streaming : this.player.playing) return
+        if (this.held.length < 300) this.held.push(pcm)
+        if (peak > 0.06) { this.lastVoice = Date.now(); if (!this.spoke) { this.spoke = true; this.speechAt = this.lastVoice } }
+        return
+      }
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
       if (this.o.ptt && !this.streaming) return
       // v1.57.1 : tant que la voix de Sora joue, on n'envoie pas ce que le micro en reprend (sinon elle se répond)
@@ -546,10 +573,10 @@ export class KaiwaSession {
   /** Demande un jeton et ouvre la connexion à Gemini (`handle` : pour reprendre la même conversation). */
   private async connectLive(handle?: string) {
     const gen = ++this.connGen
-    const t = await call<{ wsUrl: string; setup: unknown; maxSec: number; model?: string }>('token', { lean: true, system: this.o.system, voice: this.o.voice ?? 'Puck', ptt: this.o.ptt || !!this.o.car, ...(this.o.car ? { resume: true, handle } : {}) })
+    const t = await call<{ wsUrl: string; setup: unknown; maxSec: number; model?: string }>('token', { lean: true, system: this.o.system, voice: this.o.voice ?? 'Puck', ptt: this.o.ptt || !!this.o.car, resume: true, handle })
     if (gen !== this.connGen || this.closed) throw new KaiwaError('Connexion remplacée.', 'network')
     this.toolsDue = []
-    this.set({ model: t.model, maxSec: this.o.car ? CAR_MAX : Math.max(60, t.maxSec || DEFAULT_MAX) })
+    this.set({ model: t.model, maxSec: this.o.car || (t.maxSec || DEFAULT_MAX) >= DEFAULT_MAX ? LONG_MAX : this.s.elapsed + Math.max(60, t.maxSec) })
     await new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(t.wsUrl)
       this.ws = ws
@@ -567,7 +594,8 @@ export class KaiwaSession {
           else if (this.o.car) void this.reconnect(false, `fermée (${ev.code ?? '?'}${ev.reason ? ` ${ev.reason}` : ''})`)
           // v1.45.3 : coupée pendant qu'il était sorti de l'app → « Reprendre » au lieu du bilan
           else if (this.wasAway()) void this.stop(DROPPED_MSG)
-          else void this.stop()
+          // v1.61.1 : avant, toute coupure de Google finissait la conversation, même au milieu de sa phrase
+          else this.dropped(`fermée (${ev.code ?? '?'}${ev.reason ? ` ${ev.reason}` : ''})`)
         }
       }
       ws.onmessage = async (ev) => {
@@ -585,6 +613,15 @@ export class KaiwaSession {
     })
   }
 
+  /** v1.61.1 (hors voiture) : coupure imprévue. On rouvre tout de suite ; si Google raccroche en boucle, on le dit. */
+  private drops: number[] = []
+  private dropped(why: string) {
+    const now = Date.now()
+    this.drops = [...this.drops.filter((t) => now - t < 60_000), now]
+    if (this.drops.length > 3) void this.stop(LOST_MSG)
+    else void this.reconnect(true, why)
+  }
+
   /**
    * Voiture : la connexion est tombée (tunnel, zone blanche) ou Google va la fermer (au bout d'environ 10 min).
    * On en ouvre une autre et on reprend le même fil, sans que personne touche l'écran.
@@ -597,7 +634,10 @@ export class KaiwaSession {
     this.leaving = undefined
     clearTimeout(this.orderTimer)
     // changement prévu pendant qu'il parle : sa phrase repart du début sur la nouvelle connexion
-    const midTalk = !!this.o.car && this.streaming
+    // hors voiture, c'est Google qui repère la fin de sa phrase : tant que Sora n'a pas commencé à répondre, elle repart aussi
+    const midTalk = this.o.car ? this.streaming : this.spoke && !this.modelStarted
+    // Sora parlait, ou allait parler : elle devra reprendre
+    const owed = !this.o.car && (this.modelStarted || (this.s.status === 'thinking' && !this.spoke))
     const awaiting = planned && this.s.status === 'thinking' && this.spoke
     this.held = planned ? (midTalk ? this.turnAudio.slice() : []) : null
     clearTimeout(this.offTimer)
@@ -605,6 +645,15 @@ export class KaiwaSession {
     this.expectUntil = 0
     this.stuckSince = 0
     if (!planned) this.set({ cuts: [...(this.s.cuts ?? []), `${Math.round((Date.now() - this.t0) / 1000)} s : ${why}`] })
+    if (!this.o.car) {
+      this.set({ swaps: [...(this.s.swaps ?? []), `${Math.round((Date.now() - this.t0) / 1000)} s : ${why}`] })
+      // sa phrase sera réécoutée en entier : sa transcription à moitié faite ne doit pas rester en double
+      const last = this.s.lines[this.s.lines.length - 1]
+      if (midTalk && last?.who === 'me' && !last.done) this.set({ lines: this.s.lines.slice(0, -1) })
+      this.meTurnText = ''
+      this.turnActed = false
+      this.helpPending = false
+    }
     const old = this.ws
     this.ws = null
     try { old?.close() } catch { /* déjà fermée */ }
@@ -637,7 +686,11 @@ export class KaiwaSession {
         // le fil n'est plus valable (ou refusé) : on repart avec un résumé des dernières répliques
         if (e instanceof KaiwaError && e.kind === 'other' && /a refusé la séance/.test(e.message)) this.handle = undefined
         this.held = null
-        if (!this.s.offline) { this.set({ offline: true, status: 'connecting' }); this.signal('lost') }
+        if (!this.o.car && i + 1 >= MAX_TRIES) { this.reconnecting = false; void this.stop(LOST_MSG); return }
+        if (!this.s.offline) {
+          this.set({ offline: true, status: 'connecting', ...(this.o.car ? {} : { cuts: [...(this.s.cuts ?? []), `${Math.round((Date.now() - this.t0) / 1000)} s : ${why}`] }) })
+          this.signal('lost')
+        }
       }
     }
     this.retryNow = undefined
@@ -645,6 +698,7 @@ export class KaiwaSession {
     if (this.closed) return
     this.live = true
     this.lastServer = Date.now()
+    if (!this.o.car) { this.backLive(owed); return }
     if (this.s.offline) {
       this.set({ offline: false, status: 'thinking' })
       this.signal('back')
@@ -666,12 +720,33 @@ export class KaiwaSession {
     this.held = null
   }
 
+  /** v1.61.1 (hors voiture) : la nouvelle connexion est prête. Sans vraie coupure, il ne doit rien remarquer. */
+  private backLive(owed: boolean) {
+    const held = this.held ?? []
+    this.held = null
+    if (this.s.offline || owed) {
+      this.spoke = false
+      this.turnAudio = []
+      this.set({ offline: false, status: 'thinking', hearing: !this.o.ptt || this.streaming })
+      this.sendText(backNote(this.s.lines, !!this.handle), true)
+      return
+    }
+    if (!this.handle) this.sendText(threadNote(this.s.lines), false)
+    this.set({ status: 'listening', hearing: !this.o.ptt || this.streaming })
+    if (!this.spoke && !this.streaming) { this.armIdle(); return }
+    this.resent = false
+    this.turnAudio = held.slice(-150)
+    if (this.o.ptt) this.sendRt({ activityStart: {} })
+    for (const c of held) this.sendRt({ audio: { data: toBase64(c), mimeType: 'audio/pcm;rate=16000' } })
+    if (this.o.ptt && !this.streaming) { this.sendRt({ activityEnd: {} }); this.set({ status: 'thinking' }) }
+  }
+
   /** Google prévient avant de fermer : on change de connexion à la fin de la réplique, ou juste avant l'échéance. */
   private leaveSoon(timeLeft: unknown) {
     if (this.leaving || this.reconnecting) return
     const sec = parseFloat(String(timeLeft ?? '')) || 10
     const ms = this.s.status === 'listening' && !this.spoke ? 0 : Math.max(0, Math.min(sec - 3, 45)) * 1000
-    this.leaving = setTimeout(() => { this.leaving = undefined; void this.reconnect(true) }, ms)
+    this.leaving = setTimeout(() => { this.leaving = undefined; void this.reconnect(true, 'prévue') }, ms)
   }
 
   private withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -682,6 +757,7 @@ export class KaiwaSession {
   }
 
   private signal(kind: 'lost' | 'back' | 'turn') {
+    if (!this.o.car) return
     try { chime(this.micCtx, kind) } catch { /* pas de son : tant pis */ }
   }
 
@@ -826,7 +902,7 @@ export class KaiwaSession {
     this.resent = true
     const chunks = this.turnAudio.slice()
     if (chunks.length < 5 || !this.ws || this.ws.readyState !== WebSocket.OPEN) return
-    if (!this.o.car) this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }))
+    if (!this.o.car && !this.o.ptt) this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }))
     this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/pcm;rate=16000', data: toBase64(joinPcm(chunks)) } }] }], turnComplete: true } }))
   }
 
@@ -944,7 +1020,8 @@ export class KaiwaSession {
     }
     const ru = msg.sessionResumptionUpdate as { resumable?: boolean; newHandle?: string } | undefined
     if (ru?.resumable && ru.newHandle) this.handle = ru.newHandle
-    if (msg.goAway) void (this.o.car ? this.leaveSoon((msg.goAway as { timeLeft?: string }).timeLeft) : this.stop())
+    // v1.61.1 : Google ferme chaque connexion au bout d'environ 10 min. On en change, la conversation continue.
+    if (msg.goAway) this.leaveSoon((msg.goAway as { timeLeft?: string }).timeLeft)
   }
 
   private nudgedEmpty = false
@@ -985,7 +1062,7 @@ export class KaiwaSession {
     this.turnNo++
     this.judged = false
     this.set({ status: 'listening' })
-    if (this.leaving) { clearTimeout(this.leaving); this.leaving = undefined; void this.reconnect(true); return }
+    const bye = !this.s.explaining && isBye(this.meTurnText)
     // v1.44.1 : nouvelle réplique d'Arnold à venir
     if (!(this.o.car && this.streaming)) { this.turnAudio = []; this.spoke = false }
     if (!this.echo.open) this.echo.over = false
@@ -996,8 +1073,37 @@ export class KaiwaSession {
     this.waited = false
     this.resent = false
     this.modelStarted = false
-    this.sendGoal()
     if (this.dropOld) { this.dropOld = false; clearTimeout(this.dropTimer) }
+    if (bye) { this.sayBye(); return }
+    if (this.leaving) { clearTimeout(this.leaving); this.leaving = undefined; void this.reconnect(true, 'prévue'); return }
+    this.sendGoal()
+    this.armIdle()
+  }
+
+  /** v1.61.1 : il a dit au revoir et Sora a répondu → on raccroche après sa voix, sauf s'il reparle ou touche « Continuer ». */
+  private heardAt = 0
+  private byeTimer?: ReturnType<typeof setInterval>
+  private sayBye() {
+    this.clearSilence()
+    this.set({ bye: true })
+    let since = Date.now()
+    clearInterval(this.byeTimer)
+    this.byeTimer = setInterval(() => {
+      if (this.closed || !this.s.bye) { clearInterval(this.byeTimer); return }
+      const now = Date.now()
+      const talking = this.streaming || now - this.lastVoice < 2500 || (this.recOn && this.speechSeen >= 2) || (this.o.ptt && this.s.hearing)
+      if (this.player.playing || talking || this.s.status !== 'listening') since = now
+      else if (now - since >= BYE_WAIT) void this.stop(undefined, 'au revoir')
+    }, 250)
+  }
+  keepTalking() {
+    if (this.closed || !this.s.bye) return
+    this.set({ bye: undefined })
+    if (this.o.mode === 'fluide') this.armIdle()
+  }
+
+  /** Il ne dit rien : les idées, puis une relance. */
+  private armIdle() {
     // v1.37 : Sora attend qu'il ait fini de chercher ses mots. Après 7 s sans rien dire, les idées de début
     // de phrase apparaissent ; Sora ne relance (plus simplement) qu'après 40 s, et seulement en mode Libre.
     const wait = (ms: number, then: () => void) => {
@@ -1195,8 +1301,10 @@ export class KaiwaSession {
       await this.say(r.reply, r.lang === 'fr' ? 'fr' : 'ja')
       // v1.38 : aide à voix haute → la traduction juste après
       if (this.o.voiceHelp && r.lang !== 'fr' && r.fr && !this.closed) await this.say(r.fr, 'fr', false)
-      if (this.s.sceneEnded) return void this.stop()
-      if (!this.closed) this.listen()
+      // v1.61.1 : la scène finie ne coupe plus la conversation ; seul son au revoir la termine
+      if (this.closed) return
+      this.listen()
+      if (!this.s.explaining && isBye(heard)) this.sayBye()
     } catch (e) {
       this.busy = false
       this.fail(e)
@@ -1239,7 +1347,7 @@ export class KaiwaSession {
     this.player.stop()
     if (this.o.mode === 'fluide') {
       this.streaming = true
-      this.ws?.send(JSON.stringify({ realtimeInput: { activityStart: {} } }))
+      this.sendRt({ activityStart: {} })
       this.set({ hearing: true, status: 'listening' })
     } else if (!this.busy) {
       this.rec = []
@@ -1253,7 +1361,7 @@ export class KaiwaSession {
     if (this.o.mode === 'fluide') {
       if (!this.streaming) return
       this.streaming = false
-      this.ws?.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }))
+      this.sendRt({ activityEnd: {} })
       this.set({ hearing: false, status: 'thinking' })
     } else void this.finishListening(false)
   }
@@ -1592,7 +1700,7 @@ export class KaiwaSession {
   /** Le français (explications) reste à vitesse normale. */
   private applyRate() { this.player.speed = this.s.explaining ? 1 : RATE_OF[this.s.speed] }
 
-  /** Fin de la séance (bouton, fin de scène, temps écoulé). */
+  /** Fin de la séance (bouton, au revoir, temps écoulé). */
   /** v1.45.3 : l'app est revenue au premier plan → on relance le son (iPhone le met en pause, « interrupted ») et on vérifie le micro. */
   async wake(): Promise<void> {
     if (this.closed) return
@@ -1609,10 +1717,11 @@ export class KaiwaSession {
     return (typeof document !== 'undefined' && document.hidden) || Date.now() - this.hiddenAt < 4000
   }
 
-  async stop(dropped?: string): Promise<void> {
+  async stop(dropped?: string, why: NonNullable<Snapshot['why']> = 'bouton'): Promise<void> {
     if (this.closed) return
     this.closed = true
     clearInterval(this.tick)
+    clearInterval(this.byeTimer)
     this.retryNow?.()
     clearTimeout(this.leaving)
     clearTimeout(this.orderTimer)
@@ -1634,7 +1743,7 @@ export class KaiwaSession {
     const lines = this.s.lines.map((l) => (l.done ? l : closeLine(l)))
     this.s = dropped
       ? { ...this.s, lines, elapsed, status: 'error', error: dropped, errorKind: 'network', dropped: true, hearing: false, peak: 0 }
-      : { ...this.s, lines, elapsed, status: 'ended', hearing: false, peak: 0 }
+      : { ...this.s, lines, elapsed, status: 'ended', why, bye: undefined, hearing: false, peak: 0 }
     this.o.onUpdate(this.s)
   }
 }

@@ -1296,9 +1296,11 @@ a { color: var(--accent); }
 .kw-err { display: flex; flex-direction: column; gap: 5px; padding: 11px 14px; border-radius: 16px; background: #ff9f4314; box-shadow: inset 0 0 0 1px #ff9f4366; font-size: 14px; line-height: 1.4; flex: none; }
 .kw-err b { color: #ffcf9e; font-size: 14px; }
 .kw-fix { font-size: 16px; color: var(--green); }
-/* v1.48.1 : objectifs atteints */
-.kw-done { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 16px; border-radius: 16px; font: inherit; font-size: 15px; color: #0b0b0e; background: #f4f4f6; }
-.kw-done span { font-size: 14px; color: #4a4a55; }
+/* v1.48.1 : objectifs atteints ; v1.61.1 : un message, avec un petit bouton à part */
+.kw-done { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 16px; background: #f4f4f6; }
+.kw-done span { font-size: 13.5px; line-height: 1.35; color: #4a4a55; }
+.kw-done b { display: block; font-size: 15px; color: #0b0b0e; }
+.kw-done button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; color: #0b0b0e; background: #0000000f; }
 .kw-link { align-self: flex-start; font: inherit; font-size: 13px; font-weight: 600; color: #ffcf9e; text-decoration: underline; text-underline-offset: 3px; min-height: 30px; }
 .kw-controls { display: flex; align-items: center; gap: 12px; flex: none; }
 .kw-round { width: 54px; height: 54px; border-radius: 50%; background: #ffffff12; color: #c9c6ea; display: grid; place-items: center; flex: none; font-family: inherit; }
