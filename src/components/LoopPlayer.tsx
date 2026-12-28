@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { dayNumber } from '../lib/scheduler'
@@ -7,6 +7,9 @@ import { SPEED_MAX, SPEED_MIN, clampSpeed, speedLabel } from '../lib/stretch'
 import { toRomaji } from '../lib/romaji'
 import { keepAwake, prefetchJa, setTempo, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
 import { Icon } from './ui'
+
+// v1.64 : chargé seulement quand on l'ouvre
+const Spoken = lazy(() => import('./Spoken').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
@@ -240,6 +243,7 @@ export function LoopPlayer() {
     setPlaying(true)
   }
   const total = prefs.dur * 60
+  const [spoken, setSpoken] = useState(false)
 
   return (
     <motion.div className="study neon loop" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
@@ -326,6 +330,12 @@ export function LoopPlayer() {
           )}
         </div>
       )}
+      {!playing && !setup && (
+        <button className="loop-spoken" onClick={() => { unlockSpeech(); stopSpeaking(); setTempo(1); setSpoken(true) }}>
+          <b>Le vrai parlé</b><small>Comprendre les Japonais dans la rue</small>
+        </button>
+      )}
+      {spoken && <Suspense fallback={null}><Spoken onClose={() => { setSpoken(false); setTempo(prefs.speed) }} /></Suspense>}
       <div className="lis-bar"><i style={{ width: `${(again ? Math.min(1, idx / Math.max(1, again.length)) : 1 - left / total) * 100}%` }} /></div>
       <div className="ctrls2">
         <button className="c2" onClick={() => go(-1)} aria-label="Précédent" disabled={!cur || ask}>

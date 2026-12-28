@@ -22,7 +22,7 @@ import { KEPT_PREFIX, NEW_PREFIX } from './firsts'
 import { isNaturalId } from './natural'
 import { type CustomCard, type Item, buildCatalog, parseCardId } from './deck'
 import { knownSnap, type KnownSnap } from './roundmem'
-import { TILL_XP, tillEntries, type TillAnswer } from './till'
+import { TILL_XP, tillEntries, type TillAnswer } from './tillscore'
 import { addImmersion, removeJapaneseTime, withJapaneseBase } from './jtime'
 import { ALL, type Filter, buildPractice, buildQueue, interleave, pickWarmup, withUnlimitedReviews, withMoreNew, exerciseRound, NEW_ROUND } from './queue'
 import { ACHIEVEMENTS, TIERS, buildStats, newlyUnlocked, type Achievement } from './achievements'
@@ -43,7 +43,7 @@ const LS_VER = 'kioku:appver'
 const LS_BACKUP = 'kioku:backup:avant-v1.1'
 const LS_BACKUP2 = 'kioku:backup:avant-v1.2'
 const LS_BACKUP3 = 'kioku:backup:avant-v1.3'
-export const APP_VERSION = '1.63.0'
+export const APP_VERSION = '1.64.0'
 /** v1.19 : l'échauffement en début de séance est retiré (séances plus courtes : mots + phrases à trous). */
 const WARMUP = false as boolean
 const LS_BACKUP4 = 'kioku:backup:avant-v1.4'
@@ -130,6 +130,7 @@ const LS_BACKUP61 = 'kioku:backup:avant-v1.61'
 const LS_BACKUP611 = 'kioku:backup:avant-v1.61.1'
 const LS_BACKUP62 = 'kioku:backup:avant-v1.62'
 const LS_BACKUP63 = 'kioku:backup:avant-v1.63'
+const LS_BACKUP64 = 'kioku:backup:avant-v1.64'
 
 export const XP_BY_RATING: Record<Rating, number> = { 1: 2, 2: 5, 3: 8, 4: 10, 5: 12 }
 export const XP_NEW = 5
@@ -331,9 +332,11 @@ function snapshotBeforeUpdate() {
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP62)) safeSet(LS_BACKUP62, raw)
   // v1.63
   if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP63)) safeSet(LS_BACKUP63, raw)
+  // v1.64 : copie de sécurité avant « Le vrai parlé »
+  if (raw && safeGet(LS_VER) && !safeGet(LS_BACKUP64)) safeSet(LS_BACKUP64, raw)
   safeSet(LS_VER, APP_VERSION)
 }
-export const getBackup = (): string | null => safeGet(LS_BACKUP63) ?? safeGet(LS_BACKUP62) ?? safeGet(LS_BACKUP611) ?? safeGet(LS_BACKUP61) ?? safeGet(LS_BACKUP60) ?? safeGet(LS_BACKUP591) ?? safeGet(LS_BACKUP59) ?? safeGet(LS_BACKUP58) ?? safeGet(LS_BACKUP571) ?? safeGet(LS_BACKUP57) ?? safeGet(LS_BACKUP56) ?? safeGet(LS_BACKUP55) ?? safeGet(LS_BACKUP54) ?? safeGet(LS_BACKUP531) ?? safeGet(LS_BACKUP53) ?? safeGet(LS_BACKUP522) ?? safeGet(LS_BACKUP521) ?? safeGet(LS_BACKUP52) ?? safeGet(LS_BACKUP51) ?? safeGet(LS_BACKUP502) ?? safeGet(LS_BACKUP501) ?? safeGet(LS_BACKUP50) ?? safeGet(LS_BACKUP491) ?? safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481) ?? safeGet(LS_BACKUP48) ?? safeGet(LS_BACKUP472) ?? safeGet(LS_BACKUP471) ?? safeGet(LS_BACKUP47) ?? safeGet(LS_BACKUP461) ?? safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456) ?? safeGet(LS_BACKUP455) ?? safeGet(LS_BACKUP454) ?? safeGet(LS_BACKUP453) ?? safeGet(LS_BACKUP452) ?? safeGet(LS_BACKUP451) ?? safeGet(LS_BACKUP45) ?? safeGet(LS_BACKUP441) ?? safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
+export const getBackup = (): string | null => safeGet(LS_BACKUP64) ?? safeGet(LS_BACKUP63) ?? safeGet(LS_BACKUP62) ?? safeGet(LS_BACKUP611) ?? safeGet(LS_BACKUP61) ?? safeGet(LS_BACKUP60) ?? safeGet(LS_BACKUP591) ?? safeGet(LS_BACKUP59) ?? safeGet(LS_BACKUP58) ?? safeGet(LS_BACKUP571) ?? safeGet(LS_BACKUP57) ?? safeGet(LS_BACKUP56) ?? safeGet(LS_BACKUP55) ?? safeGet(LS_BACKUP54) ?? safeGet(LS_BACKUP531) ?? safeGet(LS_BACKUP53) ?? safeGet(LS_BACKUP522) ?? safeGet(LS_BACKUP521) ?? safeGet(LS_BACKUP52) ?? safeGet(LS_BACKUP51) ?? safeGet(LS_BACKUP502) ?? safeGet(LS_BACKUP501) ?? safeGet(LS_BACKUP50) ?? safeGet(LS_BACKUP491) ?? safeGet(LS_BACKUP49) ?? safeGet(LS_BACKUP481) ?? safeGet(LS_BACKUP48) ?? safeGet(LS_BACKUP472) ?? safeGet(LS_BACKUP471) ?? safeGet(LS_BACKUP47) ?? safeGet(LS_BACKUP461) ?? safeGet(LS_BACKUP46) ?? safeGet(LS_BACKUP457) ?? safeGet(LS_BACKUP456) ?? safeGet(LS_BACKUP455) ?? safeGet(LS_BACKUP454) ?? safeGet(LS_BACKUP453) ?? safeGet(LS_BACKUP452) ?? safeGet(LS_BACKUP451) ?? safeGet(LS_BACKUP45) ?? safeGet(LS_BACKUP441) ?? safeGet(LS_BACKUP44) ?? safeGet(LS_BACKUP43) ?? safeGet(LS_BACKUP42) ?? safeGet(LS_BACKUP411) ?? safeGet(LS_BACKUP41) ?? safeGet(LS_BACKUP401) ?? safeGet(LS_BACKUP40) ?? safeGet(LS_BACKUP38) ?? safeGet(LS_BACKUP37) ?? safeGet(LS_BACKUP361) ?? safeGet(LS_BACKUP36) ?? safeGet(LS_BACKUP35) ?? safeGet(LS_BACKUP341) ?? safeGet(LS_BACKUP34) ?? safeGet(LS_BACKUP33) ?? safeGet(LS_BACKUP32) ?? safeGet(LS_BACKUP31) ?? safeGet(LS_BACKUP30) ?? safeGet(LS_BACKUP29) ?? safeGet(LS_BACKUP28) ?? safeGet(LS_BACKUP27) ?? safeGet(LS_BACKUP26) ?? safeGet(LS_BACKUP25) ?? safeGet(LS_BACKUP24) ?? safeGet(LS_BACKUP23) ?? safeGet(LS_BACKUP22) ?? safeGet(LS_BACKUP21) ?? safeGet(LS_BACKUP20) ?? safeGet(LS_BACKUP19) ?? safeGet(LS_BACKUP18) ?? safeGet(LS_BACKUP17) ?? safeGet(LS_BACKUP16) ?? safeGet(LS_BACKUP15) ?? safeGet(LS_BACKUP14) ?? safeGet(LS_BACKUP13) ?? safeGet(LS_BACKUP12) ?? safeGet(LS_BACKUP11) ?? safeGet(LS_BACKUP10) ?? safeGet(LS_BACKUP91) ?? safeGet(LS_BACKUP9) ?? safeGet(LS_BACKUP7) ?? safeGet(LS_BACKUP6) ?? safeGet(LS_BACKUP5) ?? safeGet(LS_BACKUP4) ?? safeGet(LS_BACKUP3) ?? safeGet(LS_BACKUP2) ?? safeGet(LS_BACKUP)
 
 export function loadState(): AppState {
   const raw = safeGet(LS_KEY)
@@ -451,6 +454,8 @@ interface Store {
   addListenTime: (sec: number) => void
   /** v1.60 : une partie « À la caisse » finie */
   recordTill: (answers: TillAnswer[], sec: number) => void
+  /** v1.64 : une partie d'un jeu d'écoute, avec ses lignes d'historique déjà prêtes (« Le vrai parlé ») */
+  recordGame: (entries: Record<string, number>, xp: number, sec: number) => void
   /** v1.26 : relevé du nombre de mots retenus, une fois par jour (courbe du résumé de fin de séance). */
   noteKnown: (known: number) => void
   toasts: Toast[]
@@ -1185,12 +1190,14 @@ export const useStore = create<Store>((set, get) => {
       afterAction()
     },
 
-    recordTill: (answers, sec0) => {
-      if (!answers.length) return
+    recordTill: (answers, sec0) => get().recordGame(tillEntries(answers, Date.now()), TILL_XP * answers.filter((a) => a.ok).length, sec0),
+
+    recordGame: (entries, xp, sec0) => {
+      if (!Object.keys(entries).length) return
       const { state, device } = get()
-      const ach = { ...state.ach, ...tillEntries(answers, Date.now()) }
+      const ach = { ...state.ach, ...entries }
       const sec = Math.max(0, Math.min(900, Math.round(sec0)))
-      commit({ ach, daily: addToDay({ ...state, ach }, device, today(), { xp: TILL_XP * answers.filter((a) => a.ok).length, sec }) })
+      commit({ ach, daily: addToDay({ ...state, ach }, device, today(), { xp, sec }) })
       afterAction()
     },
 

@@ -1,10 +1,10 @@
 // v1.60 — « À la caisse » : reconnaître à l'oreille un prix, une heure, une date ou un quai, et le taper à temps.
 // Les phrases (src/data/caisse.json) et leurs sons viennent de scripts/voix/caisse.py. Aucune demande à Google.
 import raw from '../data/caisse.json'
+import type { TillKind, TillLevel } from './tillscore'
 
-export type TillKind = 'prix' | 'heure' | 'date' | 'quai'
+export { TILL_XP, tillEntries, tillKey, tillValue, type TillAnswer, type TillKind, type TillLevel } from './tillscore'
 export type TillPick = TillKind | 'tout'
-export type TillLevel = 1 | 2 | 3
 export interface TillQ { k: TillKind; lvl: TillLevel; /** ce qu'il faut taper, voir caisse.py */ a: string; jp: string; kana: string }
 
 export const TILL: TillQ[] = (raw as Array<[string, number, string, string, string]>).map(([k, lvl, a, jp, kana]) => ({ k: k as TillKind, lvl: lvl as TillLevel, a, jp, kana }))
@@ -14,7 +14,6 @@ export const TILL_KINDS: Array<{ id: TillPick; label: string }> = [
 export const TILL_N = 10
 /** temps pour taper, en ms, une fois la phrase finie */
 export const TILL_MS = 10_000
-export const TILL_XP = 2
 /** ce qui arrive en montant de niveau */
 export const TILL_NEXT: Record<TillKind, [string, string]> = {
   prix: ['les prix à 4 chiffres', 'les prix à 5 chiffres'],
@@ -40,11 +39,9 @@ export function cells(q: Pick<TillQ, 'k' | 'a'>, typed: string): Cell[] {
 export const answerText = (q: Pick<TillQ, 'k' | 'a'>) => cells(q, digitsOf(q)).map((c) => c.c).join('')
 
 // ───────── Niveau par genre, rangé dans `ach` (synchronisé, fusion par union) ─────────
-// `ca:<genre>:<ms>` = niveau × 10000 + bonnes réponses × 100 + questions
+// `ca:<genre>:<ms>`, voir tillscore.ts
 const PASS_N = 10
 const PASS = 0.8
-export const tillKey = (k: TillKind, t: number) => `ca:${k}:${t}`
-export const tillValue = (lvl: number, ok: number, n: number) => lvl * 10_000 + ok * 100 + n
 
 /** On monte quand au moins 8 réponses sur 10 sont justes sur les dernières au niveau en cours. On ne redescend pas. */
 export function tillLevels(ach: Record<string, number>): Record<TillKind, TillLevel> {
@@ -78,15 +75,4 @@ export function draw(pick: TillPick, levels: Record<TillKind, TillLevel>, n: num
   const out: TillQ[] = []
   for (let i = 0; out.length < n && piles.some((p) => p.length); i++) { const q = piles[i % 4].pop(); if (q) out.push(q) }
   return mix(out)
-}
-
-export interface TillAnswer { k: TillKind; lvl: TillLevel; ok: boolean }
-/** Une partie finie, une ligne par genre joué. */
-export function tillEntries(answers: TillAnswer[], now: number): Record<string, number> {
-  const out: Record<string, number> = {}
-  for (const k of ['prix', 'heure', 'date', 'quai'] as TillKind[]) {
-    const mine = answers.filter((a) => a.k === k)
-    if (mine.length) out[tillKey(k, now)] = tillValue(mine[0].lvl, mine.filter((a) => a.ok).length, mine.length)
-  }
-  return out
 }

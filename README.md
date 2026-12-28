@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.64 — Le vrai parlé
+
+- **Comprendre les Japonais dans la rue** : à l'oral, 買っておくね devient **買っとくね**. Un petit jeu te fait entendre ces formes raccourcies, et tu choisis le bon sens. C'est dans **Réviser → Écouter → Le vrai parlé**.
+- **8 formes, 48 phrases**, avec la voix de Kurono, un peu plus vite que d'habitude : てる, とく, ちゃう, なきゃ, てく, ちゃだめ, ん et って.
+- **Après chaque réponse**, tu vois la version des livres et celle de la rue, et tu peux toucher chacune pour l'entendre.
+- **Une forme est « bien entendue »** à 3 bonnes réponses sur 4. Les formes que tu rates reviennent d'abord.
+- **L'app ne démarre pas plus lentement** : le jeu ne se charge que quand tu l'ouvres. Les phrases de « À la caisse », qui partaient avec l'accueil, attendent maintenant aussi que tu ouvres le jeu.
+
+**À savoir** : les réponses sont en kana, sans kanji. Le jeu marche sans réseau, une fois les voix téléchargées (environ 1,5 Mo de plus, en arrière-plan). Il n'utilise pas Google.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.64` prise au premier lancement. Les parties sont rangées dans l'historique (`vp:`).
+
 ## Nouveautés de la version 1.63 — Sora en voiture, même sans réseau
 
 - **Sora t'entend mieux sur la route.** Kioku ne confond plus le grondement de la voiture avec du volume de voix. Ça vaut pour le micro de l'iPhone comme pour le Bluetooth.

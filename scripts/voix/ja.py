@@ -67,6 +67,12 @@ def till():
     """v1.60 : « À la caisse » (caisse.py), dit à vitesse normale, comme un employé."""
     return {x[4]: (x[3], x[4]) for x in json.load(open(os.path.join(ROOT, 'src', 'data', 'caisse.json')))}
 
+def street():
+    """v1.64 : « Le vrai parlé » (parle.json) : la version de la rue, puis celle des livres. Les crochets ne servent qu'à l'écran."""
+    plain = lambda k: re.sub(r'[\[\]]', '', k)
+    d = json.load(open(os.path.join(ROOT, 'src', 'data', 'parle.json')))
+    return {plain(x[i + 1]): (x[i], plain(x[i + 1])) for x in d for i in (1, 3)}
+
 def main():
     base = sys.argv[1]
     check = '--check' in sys.argv
@@ -76,8 +82,8 @@ def main():
     with VoiceModelFile.open(os.path.join(base, MODEL)) as m:
         syn.load_voice_model(m)
     os.makedirs(OUT, exist_ok=True)
-    fast = till()
-    todo = {**items(), **fast}
+    fast = {**{k: 1.0 for k in till()}, **{k: 1.1 for k in street()}}  # vitesse de ce qui n'est pas lu posément
+    todo = {**items(), **till(), **street()}
     mism = []
     skipped = []
     n = 0
@@ -98,7 +104,7 @@ def main():
                 continue
             if check:
                 continue
-            q.speed_scale = 1.0 if k in fast else SPEED
+            q.speed_scale = fast.get(k, SPEED)
             q.intonation_scale = INTONATION
             q.pre_phoneme_length = 0.15
             q.post_phoneme_length = 0.2
