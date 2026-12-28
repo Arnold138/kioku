@@ -5,12 +5,14 @@ import type { Item } from './deck'
 import { includesStandalone, stemOf } from './context'
 import { hasKanji } from './aid'
 import { supabaseClient } from './sync'
-import { formsIn } from './kaiwa/forms'
+import { ownOf } from './kaiwa/forms'
 
 export interface TalkDigest {
   id: string; at: number; sec: number; turns: number; words: string[]
   /** v1.61 : tournures sorties tout seul (absent = conversation lue par une version plus ancienne) */
   f?: string[]
+  /** v1.61 : mots du deck dans ses phrases à lui, sans les idées lues ni les répétitions */
+  own?: string[]
 }
 
 /** Les phrases dites par Arnold (lignes « A: »), sans les espaces que la reconnaissance vocale ajoute. */
@@ -45,7 +47,8 @@ export interface TalkRow { id: string; started_at: string; sec: number; txt: str
 
 export const digest = (r: TalkRow, items: Item[]): TalkDigest => {
   const mine = mineOf(r.txt)
-  return { id: r.id, at: Date.parse(r.started_at), sec: r.sec, turns: mine.length, words: saidWords(mine, items), f: formsIn(r.txt) }
+  const own = ownOf(r.txt)
+  return { id: r.id, at: Date.parse(r.started_at), sec: r.sec, turns: mine.length, words: saidWords(mine, items), f: own.forms, own: saidWords(own.lines, items) }
 }
 
 // ───────── Copie sur l'appareil ─────────

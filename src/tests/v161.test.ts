@@ -17,39 +17,54 @@ import { LevelCard, LevelSheet } from '../components/Kaiwa'
 import type { Snapshot } from '../lib/kaiwa/session'
 
 const seance = (d: number, n: number, scene = 'libre', j: Jlpt = 'N4'): SessionLog => ({ d, scene, sec: 200, turns: 8, errors: 0, goals: 1, level: 3, mode: 'fluide', j, ev: { j, s: [], n, good: 'g', work: 'w' } })
-const talk = (id: string, ...f: string[]): TalkDigest => ({ id, at: 1, sec: 200, turns: 8, words: [], f })
+const DAY = 86_400_000
+const seen = (id: string, at: number, own: string[], ...f: string[]): TalkDigest => ({ id, at, sec: 200, turns: 8, words: own, own, f })
+const talk = (id: string, ...f: string[]) => seen(id, 1, [], ...f)
+/** une conversation par jour, notée, avec ses propres mots */
+const days = (n: number, own: (i: number) => string[], f: string[] = [], scenes = 15) => ({
+  s: Array.from({ length: n }, (_, i) => seance(i * DAY + 200_000, 16, `s${i % scenes}`)),
+  t: Array.from({ length: n }, (_, i) => seen(`t${i}`, i * DAY, own(i), ...f)),
+})
 const wordsOf = (j: Jlpt) => baseItems.filter((it) => it.kind === 'word' && it.lvl === j)
 const know = (n: number, j: Jlpt = 'N4'): AppState => {
   const card = (): CardState => ({ ...newCard(), s: 'review', i: 14 })
   return { ...emptyState(), cards: Object.fromEntries(wordsOf(j).slice(0, n).map((it) => [`${it.id}:r`, card()])) }
 }
 /** la situation qui affichait « N4 · 100 % » : 5 bonnes notes dans 3 thèmes */
-const five = ['libre', 'debat', 'libre', 'libre', 'ma-ville'].map((s, i) => seance(i + 1, 16, s))
+const five = ['libre', 'debat', 'libre', 'libre', 'ma-ville'].map((s, i) => seance(i * DAY + 200_000, 16, s))
+const n4 = wordsOf('N4').map((it) => it.id)
+const five5 = five.map((_, i) => seen(`t${i}`, i * DAY, n4.slice(i * 4, i * 4 + 4)))
 
 describe('v1.61 — un pourcentage juste', () => {
-  it('5 bonnes conversations ne font plus 100 % : il faut aussi les mots et les tournures', () => {
+  it('5 bonnes conversations ne font plus 100 %', () => {
     expect(barOf(five, 'N4').pct).toBe(100) // l'ancienne règle, gardée pour les trophées
-    const l = oralLevel(know(90), baseItems, five, [talk('a', 'N4:omou')], 'N4')!
+    const l = oralLevel(know(90), baseItems, five, five5, 'N4')!
     expect(l.words.known).toBe(90)
-    expect(l.formsDone).toBe(0.5)
+    expect(l.said).toBe(20)
     expect(l.talks).toEqual({ good: 5, scenes: 3 })
-    expect(l.pct).toBeGreaterThan(10)
-    expect(l.pct).toBeLessThan(25)
+    expect(l.pct).toBeLessThan(15)
     expect(acquired(l)).toBe(false)
   })
-  it('100 % seulement quand tout y est', () => {
+  it('100 % seulement quand tout y est : mots connus, 200 mots dits, tournures, 50 conversations sur 15 thèmes', () => {
     const all = FORMS.filter((x) => x.j === 'N4').map((x) => x.id)
-    const ten = Array.from({ length: 10 }, (_, i) => seance(i + 1, 15, `s${i % 5}`))
-    const total = wordsOf('N4').length
-    expect(oralLevel(know(total), baseItems, ten, [talk('a', ...all), talk('b', ...all)], 'N4')!.pct).toBe(100)
-    expect(oralLevel(know(total - 1), baseItems, ten, [talk('a', ...all), talk('b', ...all)], 'N4')!.pct).toBe(99)
+    const { s, t } = days(50, (i) => n4.slice(i * 4, i * 4 + 4), all)
+    expect(oralLevel(know(n4.length), baseItems, s, t, 'N4')!.pct).toBe(100)
+    expect(oralLevel(know(n4.length - 1), baseItems, s, t, 'N4')!.pct).toBe(99)
+    expect(oralLevel(know(n4.length), baseItems, s.slice(0, 49), t, 'N4')!.pct).toBe(99)
+  })
+  it('50 bonnes conversations où il dit toujours la même chose ne comptent presque pas', () => {
+    const { s, t } = days(50, () => n4.slice(0, 10), ['N4:omou'])
+    const l = oralLevel(know(90), baseItems, s, t, 'N4')!
+    expect(l.said).toBe(10)
+    expect(l.talks.good).toBe(3) // la première, puis tant que la tournure n'est pas acquise
+    expect(l.pct).toBeLessThan(10)
   })
   it('une bonne conversation en N4 compte aussi pour le N5, pas l\'inverse', () => {
-    expect(oralLevel(emptyState(), baseItems, five, [talk('a')], 'N5')!.talks.good).toBe(5)
-    expect(oralLevel(emptyState(), baseItems, five, [talk('a')], 'N3')!.talks.good).toBe(0)
+    expect(oralLevel(emptyState(), baseItems, five, five5, 'N5')!.talks.good).toBe(5)
+    expect(oralLevel(emptyState(), baseItems, five, five5, 'N3')!.talks.good).toBe(0)
   })
   it('conversations pas encore lues, ou lues par une ancienne version : aucun chiffre', () => {
-    const { f: _f, ...old } = talk('a')
+    const { f: _f, own: _o, ...old } = talk('a')
     expect(oralLevel(know(90), baseItems, five, null, 'N4')).toBeNull()
     expect(oralLevel(know(90), baseItems, five, [], 'N4')).toBeNull()
     expect(oralLevel(know(90), baseItems, five, [old, talk('b')], 'N4')).toBeNull()
@@ -60,6 +75,7 @@ describe('v1.61 — un pourcentage juste', () => {
     expect(missing(l)).toBe('forms')
     expect(nextForm(l)!.id).toBe('N4:nagara')
     expect(missing(oralLevel(emptyState(), baseItems, five, [talk('a', 'N4:nagara')], 'N4')!)).toBe('words')
+    expect(nextForm(oralLevel(emptyState(), baseItems, [], [talk('a', 'N4:omou'), talk('b', 'N4:omou'), talk('c', 'N4:omou')], 'N4')!)!.id).toBe('N4:tara')
   })
   it('les trophées déjà gagnés ne changent pas', () => { expect(soraTrophies(five)).toContain('soN4') })
 })
@@ -91,12 +107,17 @@ describe('v1.61 — les tournures sorties tout seul', () => {
   it('chaque tournure a un nom unique et la conversation résumée les garde', () => {
     expect(new Set(FORMS.map((x) => x.id)).size).toBe(FORMS.length)
     expect(digest({ id: 'x', started_at: '2026-12-28T10:00:00Z', sec: 60, txt: 'A: 猫はかわいいと思います。' }, baseItems).f).toEqual(['N4:omou'])
+    const d = digest({ id: 'x', started_at: '2026-12-28T10:00:00Z', sec: 60, txt: 'S: お茶を飲みますか？\nA: 昨日は図書館で勉強しました。\nA: お茶を飲みます。' }, baseItems)
+    const jp = (ids: string[]) => ids.map((id) => baseItems.find((it) => it.id === id)!.jp)
+    expect(jp(d.own!)).toContain('図書館')
+    expect(jp(d.words)).toContain('飲む')
+    expect(jp(d.own!)).not.toContain('飲む') // redit après Sora
   })
 })
 
 describe('v1.61 — à l\'écran', () => {
   const card = (level: ReturnType<typeof oralLevel>, was: ReturnType<typeof oralLevel>) =>
-    renderToStaticMarkup(h(LevelCard, { snap: { jlpt: 'N4' } as Snapshot, sessions: five, level, was, ended: { d: 5, counted: true, pending: false }, jlpt: 'N4', setJlpt: () => {} }))
+    renderToStaticMarkup(h(LevelCard, { snap: { jlpt: 'N4' } as Snapshot, sessions: five, level, was, ended: { d: five[4].d, counted: true, pending: false }, jlpt: 'N4', setJlpt: () => {} }))
   const st = know(90)
   it('après une conversation : le nouveau pourcentage, la tournure gagnée, la prochaine, et pas de passage au N3', () => {
     const was = oralLevel(st, baseItems, five.slice(0, 4), [talk('a')], 'N4')
@@ -106,12 +127,15 @@ describe('v1.61 — à l\'écran', () => {
     expect(html).toContain('Sorti tout seul')
     expect(html).toContain('〜ながら')
     expect(html).not.toContain('N3')
+    const stale = (n: number) => oralLevel(st, baseItems, five.slice(0, n), five.slice(0, n).map((_, i) => seen(`t${i}`, i * DAY, n4.slice(0, 5))), 'N4')
+    expect(card(stale(5), stale(4))).toContain('surtout redit') // les mêmes 5 mots que les fois d'avant
+    expect(card(oralLevel(st, baseItems, five, five5, 'N4'), oralLevel(st, baseItems, five.slice(0, 4), five5.slice(0, 4), 'N4'))).not.toContain('surtout redit')
   })
   it('conversations pas encore lues : la note seule, sans pourcentage', () => { expect(card(null, null)).not.toContain(' %') })
   it('la feuille du niveau : les trois parties et les 20 tournures', () => {
     const html = renderToStaticMarkup(h(LevelSheet, { start: 'N4', levelOf: (j) => oralLevel(st, baseItems, five, [talk('a', 'N4:omou')], j) }))
     expect(html).toContain('90 sur 643')
-    expect(html).toContain('5 sur 10')
+    expect(html).toContain('1 sur 50')
     expect(html.match(/<li>/g)).toHaveLength(20)
   })
 })

@@ -12,7 +12,7 @@ import { buildPrompt, seedOf } from '../lib/kaiwa/prompt'
 import { chatStart, toldFrom } from '../lib/kaiwa/chat'
 import { askFor, carnetLine, catchUp, daysAgo, daysOf, dayName, forget, livesOf, loadCarnet, newsFrom, syncCarnet, type Kind, type Page } from '../lib/kaiwa/carnet'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, LS_PREFS, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
-import { evalJob, evOf, flushEvals, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
+import { evalJob, evOf, flushEvals, GOOD, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, isChat, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
 import { GROUPS, placeOf, PLACES, withPlace, type Heard } from '../lib/kaiwa/places'
@@ -20,7 +20,7 @@ import { sujetsOf, TOPIC_GROUPS, topicOf } from '../lib/kaiwa/topics'
 import { hintKana, KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
 import { accuracy, applyToMemory, errorsToCards, hintToCard, type NewCard } from '../lib/kaiwa/result'
 import { flushLogs, keepLog, newLogId, toLogText, type LogCtx } from '../lib/kaiwa/log'
-import { ACQUIRED, acquired, FORM_TALKS, FULL_GOOD, FULL_SCENES, nextForm, oralLevel, type OralLevel } from '../lib/kaiwa/oralLevel'
+import { ACQUIRED, acquired, FORM_TALKS, FULL_GOOD, FULL_SAID, FULL_SCENES, nextForm, oralLevel, type OralLevel } from '../lib/kaiwa/oralLevel'
 import { digest, loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
 import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
 import { Icon, Sheet } from './ui'
@@ -494,7 +494,7 @@ export function LevelSheet({ start, levelOf }: { start: Jlpt; levelOf: (j: Jlpt)
   const l = levelOf(j)
   if (!l) return null
   const said = l.forms.filter((x) => x.n >= FORM_TALKS).length
-  const once = l.forms.filter((x) => x.n === 1).length
+  const begun = l.forms.filter((x) => x.n > 0 && x.n < FORM_TALKS).length
   const row = (title: string, value: string, sub: string, part: number) => (
     <div className="sp-part">
       <div><b>{title}</b><span className="tnum">{value}</span></div>
@@ -507,15 +507,16 @@ export function LevelSheet({ start, levelOf }: { start: Jlpt; levelOf: (j: Jlpt)
       <h2 className="tnum">{j} · {l.pct} %</h2>
       <small>{l.pct >= ACQUIRED ? 'Niveau acquis à l\'oral.' : `Acquis à partir de ${ACQUIRED} %.`} C'est une estimation, pas une note au JLPT.</small>
       <div className="sp-seg"><Seg value={j} options={JLPTS.map((x) => [x, x] as [Jlpt, string])} onChange={setJ} /></div>
-      {row('Mots', `${l.words.known} sur ${l.words.total}`, `Les mots ${j} que tu connais dans tes cartes. 40 % du total.`, l.part.words)}
-      {row('Tournures', `${said} sur ${l.forms.length}`, `Il faut les sortir tout seul dans ${FORM_TALKS} conversations${once ? ` (${once} déjà ${once > 1 ? 'sorties' : 'sortie'} une fois)` : ''}. 40 % du total.`, l.part.forms)}
-      {row('Conversations', `${Math.min(l.talks.good, FULL_GOOD)} sur ${FULL_GOOD}`, `Notées 15/20 ou plus, sur ${FULL_SCENES} thèmes différents (${Math.min(l.talks.scenes, FULL_SCENES)} pour l'instant). 20 % du total.`, l.part.talks)}
+      {row('Mots connus', `${l.words.known} sur ${l.words.total}`, `Les mots ${j} que tu connais dans tes cartes. 30 % du total.`, l.part.words)}
+      {row('Mots dits', `${Math.min(l.said, FULL_SAID)} sur ${FULL_SAID}`, `Des mots ${j} différents, dans tes phrases à toi. Redire les mêmes n'ajoute rien. 20 % du total.`, l.part.said)}
+      {row('Tournures', `${said} sur ${l.forms.length}`, `Il faut les sortir tout seul dans ${FORM_TALKS} conversations${begun ? ` (${begun} ${begun > 1 ? 'commencées' : 'commencée'})` : ''}. 30 % du total.`, l.part.forms)}
+      {row('Conversations', `${Math.min(l.talks.good, FULL_GOOD)} sur ${FULL_GOOD}`, `Notées 15/20 ou plus, avec du nouveau à chaque fois, sur ${FULL_SCENES} thèmes (${Math.min(l.talks.scenes, FULL_SCENES)} pour l'instant). 20 % du total.`, l.part.talks)}
       <h3>Les tournures {j}</h3>
       <ol className="sp-forms">
         {l.forms.map(({ form, n }) => (
           <li key={form.id}>
             <i className={n >= FORM_TALKS ? 'on' : n ? 'half' : ''} aria-hidden="true">{n >= FORM_TALKS ? '✓' : ''}</i>
-            <span><b className="jp">{form.jp}</b><small>{form.fr}{n === 1 ? ' · encore une fois' : ''}</small></span>
+            <span><b className="jp">{form.jp}</b><small>{form.fr}{n > 0 && n < FORM_TALKS ? ` · ${n} sur ${FORM_TALKS}` : ''}</small></span>
           </li>
         ))}
       </ol>
@@ -929,6 +930,7 @@ export function LevelCard({ snap, sessions, level, was, ended, jlpt, setJlpt }: 
   const up = acquired(level ?? null) ? nextJlpt(j) : null
   const gained = level && was ? level.forms.filter((x, i) => x.n <= FORM_TALKS && x.n > was.forms[i].n) : []
   const next = level && nextForm(level)
+  const same = !!ev && ev.n >= GOOD && !!level && !!was && level.talks.good === was.talks.good
   return (
     <div className="kw-card kw-est">
       <div className="kw-card-h"><b>Niveau oral estimé</b><span>{j}{level ? ` · ${level.pct} %` : ''}</span></div>
@@ -944,6 +946,7 @@ export function LevelCard({ snap, sessions, level, was, ended, jlpt, setJlpt }: 
       ) : (
         <p className="kw-est-w" aria-live="polite">{!ended.counted ? `Pas de note cette fois : il faut au moins ${MIN_TURNS} phrases en japonais, sans coupure.` : ended.pending ? 'Je relis ta conversation…' : 'La note n\'est pas arrivée. Elle sera calculée la prochaine fois.'}</p>
       )}
+      {same && <p>Bonne note, mais tu as surtout redit ce que tu sais déjà : elle ne fait pas avancer ton niveau. Essaie d'autres mots.</p>}
       {gained.length > 0 && <p><small>Sorti tout seul</small><span className="jp">{gained.map((x) => x.form.jp).join('、')}</span></p>}
       {next && !up && <p><small>À essayer la prochaine fois</small><span className="jp">{next.jp}</span> : {next.fr}</p>}
       {level && acquired(level) && !up && <p><b>{j} acquis.</b></p>}

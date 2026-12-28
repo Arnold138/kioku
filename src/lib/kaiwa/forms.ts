@@ -77,8 +77,8 @@ const REDO = /redi[st]|répète|répéter|refai|redire|reprendre bloc|essa(ie|ye
 /** La même phrase, aux espaces et à la ponctuation près */
 const same = (a: string, b: string) => bare(a) === bare(b)
 
-/** Les tournures qu'il a sorties tout seul, et bien, dans une conversation, d'après son journal (« kaiwa_logs »). */
-export function formsIn(txt: string): string[] {
+/** Dans une conversation, d'après son journal (« kaiwa_logs ») : les tournures sorties tout seul, et bien, et les phrases qui viennent de lui. */
+export function ownOf(txt: string): { forms: string[]; lines: string[] } {
   const lines = txt.split('\n')
   const ideas = lines.filter((l) => l.startsWith('idées montrées : ')).flatMap((l) => l.slice(17).split(' / ')).flatMap(sentences)
   const fixes = lines.flatMap((l) => {
@@ -86,6 +86,7 @@ export function formsIn(txt: string): string[] {
     return m ? [{ said: m[1], correct: m[2] }] : []
   })
   const found = new Set<string>()
+  const own: string[] = []
   let sora: string[] = []
   let redo = false
   for (const l of lines) {
@@ -101,17 +102,21 @@ export function formsIn(txt: string): string[] {
     if (!redo) {
       const heard = [...ideas, ...sora.flatMap((x) => sentences(x.replace(/[「」『』"“”]/g, '。')))]
       for (const s of mine) {
-        // la tournure est à lui si aucune phrase proche, entendue ou lue, ne la contenait déjà
-        const own = (x: Form) => {
-          if (!x.re.test(s) || near(s, heard.filter((h) => x.re.test(h)))) return false
-          const fix = fixes.find((e) => same(e.said, s))
-          // sa phrase corrigée : la tournure compte si la correction l'a gardée ; redire une correction ne compte pas
-          return fix ? x.re.test(fix.correct) : !near(s, fixes.map((e) => e.correct))
+        const fix = fixes.find((e) => same(e.said, s))
+        // redire une correction ne compte pas
+        if (!fix && near(s, fixes.map((e) => e.correct))) continue
+        if (!near(s, heard)) own.push(s)
+        for (const x of FORMS) {
+          // la tournure est à lui si aucune phrase proche, entendue ou lue, ne la contenait déjà ;
+          // dans une phrase corrigée, elle compte si la correction l'a gardée
+          if (found.has(x.id) || !x.re.test(s) || (fix && !x.re.test(fix.correct))) continue
+          if (!near(s, heard.filter((h) => x.re.test(h)))) found.add(x.id)
         }
-        for (const x of FORMS) if (!found.has(x.id) && own(x)) found.add(x.id)
       }
     }
     redo = false
   }
-  return [...found]
+  return { forms: [...found], lines: own }
 }
+
+export const formsIn = (txt: string) => ownOf(txt).forms

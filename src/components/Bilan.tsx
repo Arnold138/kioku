@@ -95,6 +95,7 @@ function SpeakSub({ l }: { l: OralLevel }) {
   const form = nextForm(l)
   if (k === 'forms' && form) return <>Le plus utile : tes tournures ({l.forms.filter((x) => x.n > 0).length} sur {l.forms.length} déjà sorties tout seul). Essaie <b className="jp">{form.jp}</b> ({form.fr}).</>
   if (k === 'talks') return <>Le plus utile : de bonnes conversations (15/20), sur des thèmes différents.</>
+  if (k === 'said') return <>Le plus utile : dire des mots {l.j} différents avec Sora ({l.said} pour l'instant).</>
   return <>Le plus utile : les mots {l.j}. Tu en connais <b>{l.words.known} sur {l.words.total}</b>.</>
 }
 

@@ -6,10 +6,11 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 
 ## Nouveautés de la version 1.61 — Un niveau oral plus juste
 
-- **Fini le faux « N4 · 100 % »** : avant, 5 bonnes conversations suffisaient. Le pourcentage compte maintenant trois choses :
-  - **les mots** du niveau que tu connais dans tes cartes (40 %) ;
-  - **les tournures** du niveau que tu sors **tout seul**, dans 2 conversations (40 %) ;
-  - **tes bonnes conversations** : 10 à 15/20 ou plus, sur 5 thèmes (20 %).
+- **Fini le faux « N4 · 100 % »** : avant, 5 bonnes conversations suffisaient. Le pourcentage compte maintenant quatre choses :
+  - **les mots** du niveau que tu connais dans tes cartes (30 %) ;
+  - **les mots différents** du niveau que tu dis dans **tes phrases à toi** : 200 à atteindre, et redire les mêmes n'ajoute rien (20 %) ;
+  - **les tournures** du niveau que tu sors **tout seul**, dans 3 conversations (30 %) ;
+  - **tes bonnes conversations** : **50** à 15/20 ou plus, sur 15 thèmes (20 %). Une conversation où tu redis toujours la même chose **ne compte pas** : il faut au moins 3 mots jamais dits, ou une tournure pas encore acquise.
 - **Touche le pourcentage** sur l'écran de Sora : tu vois chaque partie, et la liste des tournures déjà sorties ou à essayer, en N5, N4 et N3.
 - **Après une conversation**, le bilan te dit quelles tournures tu as sorties tout seul, et laquelle essayer la prochaine fois.
 - **Une phrase lue dans les idées, répétée après Sora ou redite après une correction ne compte pas.**
