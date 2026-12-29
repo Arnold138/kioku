@@ -2056,3 +2056,32 @@ a { color: var(--accent); }
 .sp-tip b { display: block; font-size: 17px; }
 @media (max-height: 700px) { .sp-list li { min-height: 42px; } .sp-ask button { min-height: 62px; padding: 8px 18px; margin-top: 8px; } .sp-told { gap: 4px; } }
 .sp .till-go.soft { background: #0b2233d9; }
+/* v1.65 — « La commande » */
+.co .sp-list li { min-height: 68px; }
+.co .sp-list li span { display: block; }
+.co .sp-list li i { display: block; font-size: 15px; }
+.co .sp-list li b { font-size: 18px; }
+.co-top { flex: none; padding: 4px 16px 0; }
+.co-tray { display: block; width: 100%; max-height: 38vh; }
+.co-ask { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; padding: 12px 16px calc(var(--safe-b) + 16px); text-align: center; }
+.co-ask p { margin: auto 0; max-width: 300px; font-size: 18px; line-height: 1.4; font-weight: 600; }
+.co-mic { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #0b2233; flex: none; touch-action: manipulation; }
+.co-mic.on { background: #ffb27a; box-shadow: 0 0 0 10px #ffb27a40; }
+.co-mic i { width: 26px; height: 26px; border-radius: 7px; background: #0b2233; }
+.co-skip { min-height: 44px; padding: 0 18px; font-size: 16px; color: #fff; }
+.co-told { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 0; }
+.co-told p { margin: 0 0 12px; text-align: center; font-size: 17px; font-weight: 600; }
+.co-told > div { border-radius: 24px; background: #0b2233d9; padding: 0 18px; }
+.co-told button { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; padding: 13px 0; color: #fff; text-align: left; }
+.co-told button + button { border-top: 1px solid #ffffff26; }
+.co-told b { font-size: 22px; line-height: 1.35; }
+.co-told em { font-style: normal; color: #ffb27a; }
+.co-told svg { color: #8fe0ae; }
+.co-told small { grid-column: 1 / -1; font-size: 15px; line-height: 1.4; color: #ffffffd1; word-break: keep-all; }
+.co-told small span { display: block; }
+.co-told small i { font-style: normal; }
+.co-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.till-order { display: flex; align-items: center; justify-content: space-between; min-height: 68px; padding: 12px 18px; border-radius: 20px; background: #0b2233b8; color: #fff; text-align: left; }
+.till-order b { display: block; font-size: 18px; }
+.till-order small { font-size: 14px; opacity: 0.75; }
+@media (max-height: 700px) { .co-top:has(+ .co-told) .co-tray { max-height: 24vh; } .co-told { padding-top: 10px; } .co-told p { margin-bottom: 8px; } .co-told button { padding: 8px 0; } .co .sp-foot { padding-top: 8px; } }

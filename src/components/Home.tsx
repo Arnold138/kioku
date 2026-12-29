@@ -15,7 +15,8 @@ import { ModeSheet, type Launch } from './ModeSheet'
 import { roomBase, roomBooks, roomPoints } from '../lib/room'
 
 // v1.59 : chargé seulement quand on l'ouvre
-const Till = lazy(() => import('./Till').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
+const Till = lazy(() => import('./Till').catch((): { default: (p: { onClose: () => void; onOrder: () => void }) => JSX.Element } => ({ default: () => <></> })))
+const OrderGame = lazy(() => import('./OrderGame').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
 const Look = lazy(() => import('./Look').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
 
 const REVIEW: Filter = { ...ALL, scope: 'review' }
@@ -35,6 +36,7 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
   const { state, items, startSession, setLoop, setKaiwa } = useStore()
   const [modeOpen, setModeOpen] = useState(false)
   const [tillOpen, setTillOpen] = useState(false)
+  const [orderOpen, setOrderOpen] = useState(false)
   const [lookOpen, setLookOpen] = useState(false)
   const [villageOpen, setVillageOpen] = useState(false)
   // la chambre : fermée, ouverte, ou en train de se refermer (démontée ensuite : plus rien ne tourne)
@@ -133,7 +135,8 @@ export function Home({ onOpenProgress }: { onOpenProgress?: () => void }) {
           }}
         />
       )}
-      {tillOpen && <Suspense fallback={null}><Till onClose={() => setTillOpen(false)} /></Suspense>}
+      {tillOpen && <Suspense fallback={null}><Till onClose={() => setTillOpen(false)} onOrder={() => { setTillOpen(false); setOrderOpen(true) }} /></Suspense>}
+      {orderOpen && <Suspense fallback={null}><OrderGame onClose={() => setOrderOpen(false)} /></Suspense>}
       {lookOpen && <Suspense fallback={null}><Look onClose={() => setLookOpen(false)} /></Suspense>}
       <VillageSheet open={villageOpen} onClose={() => setVillageOpen(false)} />
     </div>
