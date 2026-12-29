@@ -14,6 +14,18 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 
 **Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.68` prise au premier lancement. Les parties sont rangées dans l'historique (`pn:`).
 
+## Nouveautés de la version 1.67 — Sora au comptoir
+
+- **Sora devient un personnage** dans cinq thèmes de voyage : Restaurant à Kyoto, Comptoir de ramen, Soirée en izakaya, Au konbini et Check-in au ryokan. Il est derrière son comptoir, avec un petit ragdoll à côté de lui.
+- **Il vit avec la conversation** : sa bouche suit sa voix, il hoche la tête quand il t'écoute, lève les yeux quand il réfléchit, et sourit quand la mission est réussie.
+- **Il se retourne** quand il va chercher quelque chose ou quand il encaisse, puis il pose sur le comptoir un thé, un sac, une clé ou la monnaie. Si tu lui parles, il revient tout de suite.
+- **Quand tu as besoin de place** (idées, correction), il devient un petit portrait.
+- **La bulle reste** dans les autres thèmes, en discussion libre et en voiture.
+
+**À savoir** : les dessins pèsent environ 10 Ko et ne se chargent que dans ces thèmes, donc l'app ne démarre pas plus lentement. Sora se retourne d'après ce qu'il dit (« 少々お待ちください », un prix) : il peut parfois oublier de le faire. Si « Réduire les animations » est activé sur ton iPhone, il bouge beaucoup moins.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.67` prise au premier lancement.
+
 ## Nouveautés de la version 1.66.1 — Sora explique en français
 
 - **Une question en français, une réponse en français** : « Comment on dit… ? », même mal dit ou mêlé à du japonais. Sora répondait parfois en japonais, car la transcription de ta question arrivait trop tard. Kioku la rattrape maintenant, et Sora reprend en français.
