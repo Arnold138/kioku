@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.65 — La commande
+
+- **À toi de commander** : tu vois un plateau, par exemple 2 bières et 3 brochettes, et tu le demandes **à voix haute**. Le serveur répète avec la voix de Kurono. C'est dans **Réviser → Caisse → La commande**.
+- **Les sons qui changent quand on compte** : いっぱい, にはい, さんばい pour les verres, いっぽん, にほん, さんぼん pour ce qui est long, まい pour ce qui est plat, et ひとつ, ふたつ pour le reste.
+- **8 commandes par partie** : un seul plat au début, puis deux à la fois. Une commande ratée revient à la fin. Un compteur est acquis à 4 bonnes réponses sur 5.
+- **Si tu te trompes**, tu vois ce que tu as dit, la bonne forme, et pourquoi. Touche une ligne pour la réentendre plus lentement.
+
+**À savoir** : c'est le téléphone qui comprend ta voix, sans demande à Gemini. Il vérifie **le nombre et le compteur, pas ta prononciation** : si tu dis « さんほん », il peut écrire 3本 et l'accepter. Compare donc avec le serveur. Sans micro ou sans réseau, tu commandes à voix haute et tu te corriges toi-même. Le jeu ne se charge que quand tu l'ouvres, et ajoute environ 1 Mo de voix, téléchargées en arrière-plan.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.65` prise au premier lancement. Les parties sont rangées dans l'historique (`co:`).
+
 ## Nouveautés de la version 1.64.1 — Sora ne pense plus tout haut
 
 - **Corrigé** : il est arrivé que Google envoie la **réflexion de Sora en anglais** au milieu de sa réplique. Kioku la reconnaît : elle disparaît de l'écran, et la suite du son est coupée. Le japonais du début reste.

@@ -73,6 +73,16 @@ def street():
     d = json.load(open(os.path.join(ROOT, 'src', 'data', 'parle.json')))
     return {plain(x[i + 1]): (x[i], plain(x[i + 1])) for x in d for i in (1, 3)}
 
+def order():
+    """v1.65 : « La commande » (commande.json) : le serveur répète chaque plat avec son compteur, de 1 à 6. Même texte que clipOf() dans src/lib/order.ts."""
+    d = json.load(open(os.path.join(ROOT, 'src', 'data', 'commande.json')))
+    unit = {'hai': '杯', 'hon': '本', 'mai': '枚', 'tsu': 'つ'}
+    out = {k: (jp, k) for jp, k in d['serveur']}
+    for _, c, jp, kana, _ in d['plats']:
+        for n in range(6):
+            out[f"{kana}、{d['lectures'][c][n]}。"] = (f"{jp}、{'一二三四五六'[n]}{unit[c]}。", f"{kana}、{d['lectures'][c][n]}。")
+    return out
+
 def main():
     base = sys.argv[1]
     check = '--check' in sys.argv
@@ -82,8 +92,8 @@ def main():
     with VoiceModelFile.open(os.path.join(base, MODEL)) as m:
         syn.load_voice_model(m)
     os.makedirs(OUT, exist_ok=True)
-    fast = {**{k: 1.0 for k in till()}, **{k: 1.1 for k in street()}}  # vitesse de ce qui n'est pas lu posément
-    todo = {**items(), **till(), **street()}
+    fast = {**{k: 1.0 for k in {**till(), **order()}}, **{k: 1.1 for k in street()}}  # vitesse de ce qui n'est pas lu posément
+    todo = {**items(), **till(), **street(), **order()}
     mism = []
     skipped = []
     n = 0
