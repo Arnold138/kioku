@@ -16,7 +16,7 @@ import { backNote, threadNote, carCommand, carTalk, REVIEWING, UNHEARD, type Car
 import { CarEar } from './carear'
 import { tripNote, type Take } from './trip'
 import { cutAloud, aloudNote } from './aloud'
-import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
+import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, doubtful, speaksFrench, type CheckResult } from './struggle'
 
 
 /** v1.45.2 : la limite gratuite de Google (quota, 429) */
@@ -129,6 +129,10 @@ export interface Snapshot {
   checks?: number[]
   /** v1.53.1 : contrôles où le correcteur n'a rien entendu, et ceux rattrapés par la réécoute */
   deaf?: number
+  /** v1.66.1 : ses questions en français, celles où Sora partait en japonais, et les corrections écartées (mal entendues ou trop tard) */
+  asked?: number
+  askedJa?: number
+  doubts?: number
   reheard?: number
   /** Voiture : réseau perdu, Kioku se reconnecte tout seul */
   offline?: boolean
@@ -1051,7 +1055,7 @@ export class KaiwaSession {
         }
       }
       const out = (sc.outputTranscription as { text?: string } | undefined)?.text
-      if (out) this.spokeNow = true
+      if (out) { this.spokeNow = true; this.replyNow += out }
       if (out && !this.s.paused && !this.selfTalk && !this.aloud) { this.appendTo('sora', out); this.hushAloud() }
       const inp = (sc.inputTranscription as { text?: string } | undefined)?.text
       if (inp) {
@@ -1059,6 +1063,7 @@ export class KaiwaSession {
         this.appendTo('me', inp)
         this.clearSilence()
         this.meTurnText += inp
+        this.heardIn[this.turnNo] = (this.heardIn[this.turnNo] ?? '') + inp
         this.onHeard(this.meTurnText)
       }
       if (sc.interrupted) {
@@ -1151,6 +1156,9 @@ export class KaiwaSession {
     this.judged = false
     this.set({ status: 'listening' })
     const bye = !this.s.explaining && isBye(this.meTurnText)
+    // v1.66.1 : Sora a déjà fini de répondre à sa question, mais en japonais → elle la reprend en français
+    const question = this.helpPending && !this.turnActed && !this.s.explaining && !speaksFrench(this.replyNow) ? this.meTurnText.trim() : ''
+    this.replyNow = ''
     // v1.44.1 : nouvelle réplique d'Arnold à venir
     if (!(this.o.car && this.streaming)) { this.turnAudio = []; this.spoke = false }
     if (!this.echo.open) this.echo.over = false
@@ -1163,6 +1171,7 @@ export class KaiwaSession {
     this.modelStarted = false
     if (this.dropOld) { this.dropOld = false; clearTimeout(this.dropTimer) }
     if (bye) { this.sayBye(); return }
+    if (question) { this.answerHelp(question, true); return }
     if (this.leaving) { clearTimeout(this.leaving); this.leaving = undefined; void this.reconnect(true, 'prévue'); return }
     this.sendGoal()
     this.armIdle()
@@ -1555,17 +1564,34 @@ export class KaiwaSession {
       // v1.45.3 : on attend la fin de sa question (1 s de silence) pour que Sora l'entende en entier
       this.helpPending = true
       // v1.46.1 : en voiture la transcription arrive après la fin de sa phrase, donc on y répond d'ici
-      if (this.o.car) {
+      // v1.66.1 : hors voiture aussi, elle arrive souvent après le départ du correcteur. Sa question restait alors
+      // sans suite, et Sora répondait en japonais.
+      if (this.o.car || this.pending || this.modelStarted) {
         clearTimeout(this.orderTimer)
-        this.orderTimer = setTimeout(() => { if (this.helpPending && !this.turnActed && !this.s.explaining && !this.closed) this.answerHelp() }, 600)
+        this.orderTimer = setTimeout(() => {
+          if (!this.helpPending || this.turnActed || this.s.explaining || this.closed) return
+          if (!this.o.car && !this.pending && !this.modelStarted) return // il a repris la parole : on attend la fin
+          this.answerHelp()
+        }, 600)
       }
     }
   }
 
   /** v1.45.3 : sa question en français est finie → Sora répond en français, sur ce qu'il demande. */
-  private answerHelp() {
+  private answerHelp(question = this.meTurnText.trim(), late = false) {
     this.helpPending = false
     this.turnActed = true
+    this.s = { ...this.s, asked: (this.s.asked ?? 0) + 1 }
+    if (speaksFrench(this.replyNow)) {
+      // v1.66.1 : elle répond déjà en français : on la laisse finir
+      this.explainAt = Date.now()
+      this.clearSilence()
+      this.set({ explaining: true, stuck: false, hints: undefined, hintsState: undefined })
+      this.releaseGate()
+      return
+    }
+    late ||= !!this.replyNow.trim()
+    if (late) this.s = { ...this.s, askedJa: (this.s.askedJa ?? 0) + 1 }
     clearTimeout(this.gateTimer)
     this.gated = null
     if (this.modelStarted) {
@@ -1575,8 +1601,12 @@ export class KaiwaSession {
     }
     const c = this.lastCheck
     this.lastCheck = null
-    this.enterExplain(c, true, this.helpContext(this.meTurnText.trim()))
+    this.enterExplain(c, true, this.helpContext(question))
   }
+  /** v1.66.1 : ce que Sora a dit depuis le début de sa réponse (sa bulle est coupée en deux quand la transcription tarde) */
+  private replyNow = ''
+  /** v1.66.1 : ce que Google a transcrit pendant ce tour (meTurnText est vidé dès que Sora a fini) */
+  private heardIn: Record<number, string> = {}
 
   private helpContext(question: string) {
     const done = this.s.lines.filter((l) => l.done && l.text.trim())
@@ -1614,8 +1644,33 @@ export class KaiwaSession {
   }
 
   /** Verdict : phrase fausse → Sora s'arrête tout de suite et explique en français ; sinon sa réponse part. */
-  private onCheck(c: CheckResult | null, turn = this.turnNo) {
+  private onCheck(c: CheckResult | null, turn = this.turnNo, waited = false) {
     if (this.closed) return
+    const heard = this.heardIn[turn] ?? ''
+    if (needsPause(c) && !this.s.explaining && !this.turnActed) {
+      // v1.66.1 : la transcription peut arriver un peu après le verdict
+      if (!heard.trim() && !waited) {
+        const p = this.pending
+        setTimeout(() => { if (this.pending === p) this.onCheck(c, turn, true) }, 1000)
+        return
+      }
+      if (doubtful(c, heard)) {
+        this.s = { ...this.s, doubts: (this.s.doubts ?? 0) + 1 }
+        this.lastCheck = null
+        this.countGoals(c, turn)
+        if (turn === this.turnNo) { this.judged = true; this.releaseGate() } else this.sendGoal()
+        return
+      }
+      // il parle déjà d'autre chose : la correction va au bilan, sans l'interrompre
+      if (turn !== this.turnNo && (this.meTurnText.trim() || (this.spoke && Date.now() - this.lastVoice < 1500))) {
+        this.s = { ...this.s, doubts: (this.s.doubts ?? 0) + 1 }
+        this.noteCheck(c, turn)
+        this.countGoals(c, turn)
+        return
+      }
+    }
+    // v1.66.1 : sa question en français a été transcrite de travers, mais le correcteur l'a comprise
+    if (c?.lang === 'fr' && turn === this.turnNo && !this.s.explaining && !this.turnActed && !this.s.paused && wantsHelp(c.heard ?? '')) { this.answerHelp(c.heard!.trim()); return }
     // v1.52.2 : le correcteur donne aussi le sens de sa phrase, plus besoin d'une traduction à part
     if (c?.lang === 'ja' && c.fr && turn === this.turnNo) {
       const me = [...this.s.lines].reverse().find((l) => l.who === 'me')
@@ -1684,6 +1739,7 @@ export class KaiwaSession {
 
   /** Fin (ou coupure) d'une réponse de Sora. */
   private endModelTurn() {
+    this.replyNow = ''
     this.modelStarted = false
     this.gated = null
     clearTimeout(this.gateTimer)

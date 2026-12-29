@@ -109,6 +109,7 @@ describe('v1.47.1 — quand Sora s’arrête', () => {
     h.wait = 4000
     h.check = { lang: 'ja', heard: '山は仕事しました', ...de }
     for (let i = 0; i < 10; i++) { h.mic!(new ArrayBuffer(3200), 0.3); await go(100) }
+    content({ inputTranscription: { text: '山は仕事しました' } }) // v1.66.1 : sans transcription, la faute serait jugée mal entendue
     for (let i = 0; i < 12; i++) { h.mic!(new ArrayBuffer(3200), 0); await go(100) }
     content({ ...audio, outputTranscription: { text: 'はい。' } })
     content({ turnComplete: true })

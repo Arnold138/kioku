@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.66.1 — Sora explique en français
+
+- **Une question en français, une réponse en français** : « Comment on dit… ? », même mal dit ou mêlé à du japonais. Sora répondait parfois en japonais, car la transcription de ta question arrivait trop tard. Kioku la rattrape maintenant, et Sora reprend en français.
+- **Les corrections aussi en français** : seuls le mot ou la phrase à apprendre sont en japonais, et plus de mots anglais.
+- **Moins de corrections à côté** : Kioku compare ce que le correcteur a entendu avec ce que Google a transcrit. Si les deux ne collent pas (une phrase que tu n'as pas dite, 10 heures au lieu de 11), Sora ne t'arrête pas.
+- **Ta question passe d'abord** : une correction en retard ne coupe plus la réponse de Sora. Si tu parles déjà d'autre chose, elle va dans le bilan.
+- **Phrase longue** : demande-la par morceaux, Sora la donne morceau par morceau, puis en entier.
+
+**À savoir** : quand Sora commence en japonais avant que Kioku ait compris ta question, tu peux entendre un ou deux mots avant qu'elle reprenne en français. En échange de moins de fausses corrections, une vraie faute peut parfois passer.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.66.1` prise au premier lancement.
+
 ## Nouveautés de la version 1.66 — Les annonces, et les jeux bien rangés
 
 - **« Les annonces »** : tu entends une annonce comme à la gare, avec le carillon, le haut-parleur et le bruit du quai. Tu choisis **quoi faire** : monter, attendre, changer de quai. **24 annonces**, sur le quai, dans le train, pour trouver le bon train, et quand ça bloque.
