@@ -15,6 +15,7 @@ import { asksDeeper, deeperNote, DepthCoach, lastTold, RESUME_CHAT } from './cha
 import { backNote, threadNote, carCommand, carTalk, REVIEWING, UNHEARD, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
 import { tripNote, type Take } from './trip'
+import { cutAloud, aloudNote } from './aloud'
 import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
 
 
@@ -159,6 +160,8 @@ export interface Snapshot {
   empties?: number
   /** v1.57.1 : fois où le micro avait repris la voix de Sora */
   echoes?: number
+  /** v1.64.1 : réflexions de Sora en anglais, coupées */
+  aloud?: number
 }
 
 export interface SessionOpts {
@@ -634,6 +637,7 @@ export class KaiwaSession {
     const t = await call<{ wsUrl: string; setup: unknown; maxSec: number; model?: string }>('token', { lean: true, system: this.o.system, voice: this.o.voice ?? 'Puck', ptt: this.o.ptt || !!this.o.car, resume: true, handle })
     if (gen !== this.connGen || this.closed) throw new KaiwaError('Connexion remplacée.', 'network')
     this.toolsDue = []
+    this.aloud = false
     this.set({ model: t.model, maxSec: this.o.car || (t.maxSec || DEFAULT_MAX) >= DEFAULT_MAX ? LONG_MAX : this.s.elapsed + Math.max(60, t.maxSec) })
     await new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(t.wsUrl)
@@ -996,6 +1000,23 @@ export class KaiwaSession {
   /** le tour en cours est une réponse de Sora à elle-même : ni son, ni texte */
   private selfTalk = false
 
+  /**
+   * v1.64.1 : Google envoie parfois la réflexion de Sora à la place de sa réplique. On garde le japonais du début,
+   * et le reste du tour n'est ni affiché ni entendu. « tout » : rien n'était pour Arnold.
+   */
+  private aloud: false | 'fin' | 'tout' = false
+  private hushAloud() {
+    const last = this.s.lines[this.s.lines.length - 1]
+    const kept = last?.who === 'sora' && !last.done ? cutAloud(last.text) : null
+    if (kept === null) return
+    this.aloud = kept ? 'fin' : 'tout'
+    const lines = this.s.lines.slice(0, -1)
+    this.set({ lines: kept ? [...lines, { ...last, text: kept }] : lines, aloud: (this.s.aloud ?? 0) + 1 })
+    if (kept) return
+    this.player.stop()
+    if (this.gated) this.gated = []
+  }
+
   private onLive(msg: Record<string, unknown>) {
     const sc = msg.serverContent as Record<string, unknown> | undefined
     if (sc) {
@@ -1006,7 +1027,7 @@ export class KaiwaSession {
         if (p.inlineData?.data) {
           this.spokeNow = true
           // v1.44.2 : la fin d'une réponse coupée pour une correction ne doit pas s'entendre
-          if (this.dropOld || this.s.paused || this.selfTalk) continue
+          if (this.dropOld || this.s.paused || this.selfTalk || this.aloud) continue
           // v1.46.1 : en voiture, Sora ne parle jamais par-dessus sa phrase
           if (this.o.car && this.streaming) continue
           if (!this.modelStarted) {
@@ -1031,7 +1052,7 @@ export class KaiwaSession {
       }
       const out = (sc.outputTranscription as { text?: string } | undefined)?.text
       if (out) this.spokeNow = true
-      if (out && !this.s.paused && !this.selfTalk) this.appendTo('sora', out)
+      if (out && !this.s.paused && !this.selfTalk && !this.aloud) { this.appendTo('sora', out); this.hushAloud() }
       const inp = (sc.inputTranscription as { text?: string } | undefined)?.text
       if (inp) {
         this.selfTalk = false
@@ -1041,6 +1062,7 @@ export class KaiwaSession {
         this.onHeard(this.meTurnText)
       }
       if (sc.interrupted) {
+        this.aloud = false
         // v1.40 : il a coupé la parole à Sora, comme dans un vrai appel → elle se tait tout de suite et l'écoute
         this.player.stop()
         const last = this.s.lines[this.s.lines.length - 1]
@@ -1058,16 +1080,19 @@ export class KaiwaSession {
       }
       if (sc.turnComplete) {
         this.selfTalk = false
+        const lost = this.aloud === 'tout'
+        this.aloud = false
+        if (lost) this.spokeNow = false
         if (!this.gated) this.player.flush()
         // v1.53 : Google finit parfois son tour sans rien dire alors qu'il a bien entendu Arnold → on redemande, une fois
-        const empty = !this.spokeNow && !this.cutNow && Date.now() - this.lastVoice > 800 && !this.toolsDue.length && !this.nudgedEmpty && !!this.meTurnText.trim() && !this.turnActed && !this.helpPending && !this.s.paused && !(this.o.car && this.streaming)
+        const empty = !this.spokeNow && !this.cutNow && Date.now() - this.lastVoice > 800 && !this.toolsDue.length && !this.nudgedEmpty && (lost || !!this.meTurnText.trim()) && !this.turnActed && !this.helpPending && !this.s.paused && !(this.o.car && this.streaming)
         this.answerTools()
         this.spokeNow = false
         this.cutNow = false
         if (empty) {
           this.nudgedEmpty = true
           this.set({ status: 'thinking', empties: (this.s.empties ?? 0) + 1 })
-          this.sendText(emptyNote(oral(this.meTurnText.trim())), true)
+          this.sendText((lost ? aloudNote : emptyNote)(oral(this.meTurnText.trim())), true)
         } else { this.nudgedEmpty = false; this.onLiveTurnDone() }
       }
     }

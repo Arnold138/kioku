@@ -4,6 +4,15 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.64.1 — Sora ne pense plus tout haut
+
+- **Corrigé** : il est arrivé que Google envoie la **réflexion de Sora en anglais** au milieu de sa réplique. Kioku la reconnaît : elle disparaît de l'écran, et la suite du son est coupée. Le japonais du début reste.
+- **Si toute la réplique était de la réflexion**, Sora redit tout de suite sa vraie réponse, sans que tu aies à répéter.
+
+**À savoir** : c'est rare (une conversation sur toutes celles du journal). Les explications en français ne sont pas touchées. Un ou deux mots d'anglais peuvent encore passer avant la coupure.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.64.1` prise au premier lancement.
+
 ## Nouveautés de la version 1.64 — Le vrai parlé
 
 - **Comprendre les Japonais dans la rue** : à l'oral, 買っておくね devient **買っとくね**. Un petit jeu te fait entendre ces formes raccourcies, et tu choisis le bon sens. C'est dans **Réviser → Écouter → Le vrai parlé**.
