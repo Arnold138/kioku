@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { useStore, APP_VERSION } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
@@ -15,6 +15,7 @@ import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, LS_PREFS, nextJlpt, RATE_OF, SPEED
 import { evalJob, evOf, flushEvals, GOOD, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, isChat, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
+import { personaOf } from '../lib/kaiwa/persona'
 import { GROUPS, placeOf, PLACES, withPlace, type Heard } from '../lib/kaiwa/places'
 import { sujetsOf, TOPIC_GROUPS, topicOf } from '../lib/kaiwa/topics'
 import { hintKana, KaiwaSession, type Hint, type KaiwaMode, type Line, type Snapshot } from '../lib/kaiwa/session'
@@ -669,6 +670,10 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 // ═════════ 2 · La conversation ═════════
+// v1.67 : le personnage n'est téléchargé que dans un thème qui en a un. S'il manque (réseau), la bulle reste.
+const NoPersona = () => null
+const Persona = lazy(() => import('./Persona').then((m) => ({ default: m.Persona })).catch(() => ({ default: NoPersona as unknown as typeof import('./Persona').Persona })))
+
 export function Live({ snap, scene, played, prefs, setPrefs, session, end, known, notice, retry }: { snap: Snapshot; scene: Scene; played: number; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; session: KaiwaSession | null; end: () => void; known?: string; notice?: string | null; retry?: () => void }) {
   const goals = goalsFor(scene, repOf(played), snap.jlpt)
   // v1.45.3 : les idées se rabattent (glisser vers le bas ou toucher la poignée) pour voir ce que Sora a dit
@@ -690,7 +695,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
   // v1.40.1 : la sphère respire avec la voix de Sora (lu à chaque image, sans re-rendu React)
   const orbRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (snap.status !== 'speaking' || !session) return
+    if (snap.status !== 'speaking' || !session || !orbRef.current) return
     let raf = 0
     let smooth = 0
     const loop = () => {
@@ -701,6 +706,11 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
     raf = requestAnimationFrame(loop)
     return () => { cancelAnimationFrame(raf); if (orbRef.current) orbRef.current.style.transform = '' }
   }, [snap.status, session])
+
+  // v1.67 : dans quelques thèmes, Sora est un personnage derrière son comptoir. Il rapetisse comme la bulle quand il faut de la place.
+  const who = personaOf(scene.id)
+  const voice = useCallback(() => session?.voiceLevel() ?? 0, [session])
+  const tight = snap.status === 'listening' && !hintsFolded && !!(snap.stuck || snap.hints || snap.hintsState)
 
   if (snap.status === 'error') {
     return (
@@ -730,9 +740,10 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
         <button className={'kw-mini-chip' + (snap.explaining ? ' on' : '')} onClick={() => (snap.explaining ? session?.done() : session?.explain())} aria-pressed={!!snap.explaining}>Explique</button>
         <button className={'kw-mini-chip' + (snap.speed !== 'normal' ? ' on' : '')} onClick={() => { const v = cycleSpeed(snap.speed); session?.setSpeed(v); setPrefs({ speed: v }) }} aria-label={`Vitesse de Sora : ${speedName(snap.speed)}. Toucher pour changer`}>{speedName(snap.speed)}</button>
       </div>
+      {who && <Suspense fallback={null}><Persona place={who.place} tag={who.tag} status={snap.status} line={soraLine} hearing={snap.hearing} glad={!!(snap.mission || snap.bye)} small={tight || !!lastErr} voice={voice} /></Suspense>}
       {notice && <p className="kw-notice" role="status">{notice}</p>}
 
-      <div className={'kw-stage top' + (snap.status === 'listening' && !hintsFolded && (snap.stuck || snap.hints || snap.hintsState) ? ' small' : '')}>
+      <div className={'kw-stage top' + (tight ? ' small' : '') + (who ? ' with-ps' : '')}>
         <div ref={orbRef} className={'kw-orb ' + (snap.muted ? 'muted' : snap.status)} style={snap.status === 'speaking' ? undefined : { transform: `scale(${orbScale})` }} aria-hidden="true"><span /></div>
         <span className="kw-state" aria-live="polite">{snap.muted ? 'Micro coupé' : label}</span>
         {prefs.show && soraLine && <SoraText line={soraLine} display={prefs.display} newWord={snap.newWord?.word} />}
