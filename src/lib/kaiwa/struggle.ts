@@ -34,7 +34,7 @@ export const realErrors = (errs: Array<{ type?: string }>) => errs.filter((e) =>
  * il dit « c'est bon » → Sora repasse en japonais et reprend la scène là où elle était.
  */
 export const asksExplain = (t: string) =>
-  /(en fran[cç]ais|explique|expliquer|pourquoi|r[ée]{1,2}cri[st]|r[ée]p[èe]te|redis|je (ne )?comprends? pas|j'?ai pas (bien )?compris|je n'ai pas (bien )?compris|pas compris|c'est quoi|prononc|c'est (bien |bon )?(correct|juste)|c'est bien dit|je (le )?dis bien|[çc]a veut dire|veut dire quoi|comment on (le )?dit|comment (je |on )?(le )?dis|comment [çc]a se dit|trop vite|フランス語)/i.test(t)
+  /(en fran[cç]ais|explique|expliquer|pourquoi|r[ée]{1,2}cri[st]|r[ée]p[èe]te|redis|je (ne )?comprends? pas|j'?ai pas (bien )?compris|je n'ai pas (bien )?compris|pas compris|c'est quoi|prononc|c'est (bien |bon )?(correct|juste)|c'est bien dit|je (le )?dis bien|[çc]a veut dire|veut dire quoi|comment on (le )?dit|comment (je |on )?(le )?dis|comment [çc]a se dit|trop vite|フランス語)/i.test(t) || /c'est [çc]a\s*\?/i.test(t)
 
 /** v1.45.3 : une phrase en français (≥ 3 mots, presque pas de japonais) = il pose une question à Sora. */
 export const isFrench = (t: string) => {
@@ -68,6 +68,33 @@ export interface CheckResult {
   again?: boolean
   /** v1.48.1 : objectifs servis par cette phrase (n = numéro, k = nombre de phrases) */
   goals?: Array<{ n: number; k?: number }>
+}
+
+const JP = /[\u3040-\u30ff\u4e00-\u9fff]/
+/** v1.66.1 : Sora parle-t-elle français ? Les exemples entre guillemets ne comptent pas. */
+export const speaksFrench = (t: string) => {
+  const own = t.replace(/「[^」]*」?|«[^»]*»?/g, '')
+  return !JP.test(own) && /[a-zà-ÿ]{2}/i.test(own)
+}
+
+const digits = (t: string) => (t.normalize('NFKC').match(/\d+/g) ?? []).join(',')
+const letters = (t: string) => [...t].sort().join('')
+/**
+ * v1.66.1 : le correcteur a-t-il mal entendu ? Vu le 29/12 : il « corrigeait » des phrases jamais dites, et Sora
+ * l'arrêtait pour rien. On compare avec la transcription de Google, qui vient d'une autre écoute.
+ */
+export function doubtful(c: CheckResult, transcript: string): boolean {
+  const t = bare(transcript)
+  // aucune parole transcrite, ou il parlait français : cette phrase japonaise n'existe pas
+  if (!t || wantsHelp(transcript)) return true
+  // Google transcrit souvent le bon mot malgré une mauvaise prononciation : là, le correcteur garde la main
+  if (c.type === 'prononciation' && digits(transcript) === digits(c.correct ?? '')) return false
+  const parts = (c.correct ?? '').split(/[。！？!?]/).map(bare).filter(Boolean)
+  if (parts.length && parts.every((p) => t.includes(p))) return true
+  if (c.type !== 'ordre' && letters(t) === letters(bare(c.correct))) return true
+  // il a dit 11 heures, la « correction » dit 10 heures
+  const a = digits(transcript), b = digits(c.correct ?? '')
+  return !!a && !!b && a !== b
 }
 
 /** Une vraie erreur, petite ou grosse, à expliquer tout de suite (v1.50.1 : Arnold veut être repris à chaque erreur) : phrase en japonais, jugée incorrecte, avec une correction. */

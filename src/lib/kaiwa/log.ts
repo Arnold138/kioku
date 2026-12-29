@@ -64,6 +64,7 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   }
   if (s.said) out.push(`niveau ${s.jlpt} · vitesse ${s.speed} · répliques trop longues : ${s.said.long} sur ${s.said.n}${s.eased ? ` · « Plus simple » : ${s.eased}` : ''}`)
   if (s.pauses) out.push(`pauses demandées par l'app : ${s.pauses}`)
+  if (s.asked || s.doubts) out.push(`questions en français : ${s.asked ?? 0} · reprises car Sora répondait en japonais : ${s.askedJa ?? 0} · corrections écartées (mal entendues ou trop tard) : ${s.doubts ?? 0}`)
   if (s.model) out.push(`modèle : ${s.model} · outils appelés : ${s.tools ?? 0} · répliques redites : ${s.twice ?? 0} · tours vides relancés : ${s.empties ?? 0} · échos de Sora écartés : ${s.echoes ?? 0} · réflexions à voix haute coupées : ${s.aloud ?? 0}`)
   if (c.car) out.push(`mode voiture · pas bien entendu : ${s.unheard ?? 0} · phrases dites sans réseau : ${s.takes ?? 0}`)
   const aid = aidOf(s.lines)
