@@ -6,7 +6,7 @@ import { RATING_LABELS, accuracyPct, dayNumber, misses, newCard, previewLabels, 
 import { dayTotal, streaks, levelFromXp, totalXp, computeProgress } from '../lib/state'
 import { estimateLevel } from '../lib/level'
 import { countDue } from '../lib/queue'
-import { aidLevel, romajiHidden, type Aid } from '../lib/aid'
+import { aidLevel, autoWordAid, romajiHidden, type Aid } from '../lib/aid'
 import { SayBack, SayFront, isSayCard } from './SayCard'
 import { Recap } from './Recap'
 import { RoundMemory } from './RoundMemory'
@@ -15,8 +15,8 @@ import { blocksFor, useBlocksReady } from '../lib/blocks'
 import { GapCard, type GapResult as BlockResult } from './GapCard'
 import { ExoScreen } from './ExoScreen'
 import { TapSentence } from './TapSentence'
-import { AidChips, useReadAid } from './AidChips'
-import { tokensFr } from '../lib/readaid'
+import { AidChips, WordChips, useReadAid } from './AidChips'
+import { parseWordAid, tokensFr, type ReadAid } from '../lib/readaid'
 import { useGlossReady } from '../lib/gloss'
 import { toRomaji } from '../lib/romaji'
 import { ALL } from '../lib/queue'
@@ -60,6 +60,7 @@ function ClozeFront({ it, cz }: { it: Item; cz: Cloze }) {
 }
 
 function ClozeBack({ it, cz, typed, extras }: { it: Item; cz: Cloze; typed: TypedResult | null; extras: JSX.Element }) {
+  const aid = useReadAid()
   return (
     <div className="face back">
       <Speak text={cz.sentence.kana} />
@@ -76,7 +77,7 @@ function ClozeBack({ it, cz, typed, extras }: { it: Item; cz: Cloze; typed: Type
       <div className="hint" style={{ maxWidth: 300 }}>{cz.sentence.fr}</div>
       <div className="divider" />
       <div className="jp" style={{ fontSize: 28, fontWeight: 700 }}>{it.jp}</div>
-      <Reading it={it} long={false} />
+      <Reading it={it} long={false} romaji={aid.ro} />
       <div className="meaning">{it.fr}</div>
       {extras}
     </div>
@@ -191,7 +192,7 @@ function Hint({ memo }: { memo?: string }) {
   )
 }
 
-function Front({ it, dir, reading, typing, aid, memo, noRo }: { it: Item; dir: 'r' | 'p'; reading: 'always' | 'tap' | 'never'; typing: boolean; aid: Aid; memo?: string; noRo?: boolean }) {
+function Front({ it, dir, reading, typing, aid, memo, noRo, wordAid }: { it: Item; dir: 'r' | 'p'; reading: 'always' | 'tap' | 'never'; typing: boolean; aid: Aid; memo?: string; noRo?: boolean; wordAid: ReadAid }) {
   const [shown, setShown] = useState(false)
   const long = it.kind === 'sentence' || it.jp.length > 9
   if (dir === 'p') {
@@ -203,6 +204,18 @@ function Front({ it, dir, reading, typing, aid, memo, noRo }: { it: Item; dir: '
       </div>
     )
   }
+  // v1.69 : sur un mot, ce sont les cases qui décident (かな, rōmaji)
+  if (it.kind !== 'sentence')
+    return (
+      <div className="face front">
+        <Speak text={it.kana || it.jp} />
+        <WordChips it={it} aid={wordAid} />
+        <div className={'word-jp jp ' + sizeClass(it.jp, false)}>{it.jp}</div>
+        <Reading it={it} long={long} kana={wordAid.kana} romaji={wordAid.ro} />
+        <div className="tap-flip">touche la carte pour la retourner</div>
+        <Hint memo={memo} />
+      </div>
+    )
   // Aide à la lecture : tout / sans rōmaji / sans rien (selon la solidité de la carte), un tap affiche tout.
   // v1.21 : réussie 2 fois de suite → seulement le japonais (pas de rōmaji, pas de bouton pour le revoir)
   const mode0: Aid = shown ? 'full' : reading === 'always' ? aid : reading === 'tap' ? 'none' : 'none'
@@ -211,8 +224,7 @@ function Front({ it, dir, reading, typing, aid, memo, noRo }: { it: Item; dir: '
   return (
     <div className="face front">
       <Speak text={it.kana || it.jp} />
-      {it.kind === 'sentence' ? <TapSentence id={it.id} jp={it.jp} className={'word-jp jp ' + sizeClass(it.jp, true)} />
-        : <div className={'word-jp jp ' + sizeClass(it.jp, false)}>{it.jp}</div>}
+      <TapSentence id={it.id} jp={it.jp} className={'word-jp jp ' + sizeClass(it.jp, true)} />
       {mode === 'full' ? (
         <Reading it={it} long={long} />
       ) : mode === 'kana' ? (
@@ -223,7 +235,7 @@ function Front({ it, dir, reading, typing, aid, memo, noRo }: { it: Item; dir: '
       ) : reading === 'tap' || fadedHelp ? (
         <button className="reading-hidden" onClick={(e) => { e.stopPropagation(); setShown(true) }}>Voir la lecture</button>
       ) : null}
-      {it.kind === 'sentence' ? <div className="hint">Que veut dire cette phrase ?</div> : <div className="tap-flip">touche la carte pour la retourner</div>}
+      <div className="hint">Que veut dire cette phrase ?</div>
       <Hint memo={memo} />
     </div>
   )
@@ -253,7 +265,7 @@ function GramNote({ text }: { text: string }) {
   )
 }
 
-function Back({ it, dir, typed, tr, extras, banner, noRo }: { it: Item; dir: 'r' | 'p'; typed: TypedResult | null; tr: TranslationResult | null; extras: JSX.Element; banner?: BlockResult | null; noRo?: boolean }) {
+function Back({ it, dir, typed, tr, extras, banner, noRo, chips }: { it: Item; dir: 'r' | 'p'; typed: TypedResult | null; tr: TranslationResult | null; extras: JSX.Element; banner?: BlockResult | null; noRo?: boolean; chips?: JSX.Element | null }) {
   if (dir === 'p') {
     return (
       <div className="face back">
@@ -265,6 +277,7 @@ function Back({ it, dir, typed, tr, extras, banner, noRo }: { it: Item; dir: 'r'
           </div>
         )}
         <NeonWord it={it} noRo={noRo} />
+        {chips}
         <div className="divider" />
         <div className="hint">{it.fr}</div>
         {it.gram && <GramNote text={it.gram} />}
@@ -368,8 +381,17 @@ export function Study() {
   const sayRef = useRef(false)
   sayRef.current = sayOn
   // v1.49 : pour les phrases, c'est la case « rōmaji » qui décide ; pour les mots, il disparaît après 2 réussites (v1.21)
+  // v1.69 : les mots ont leurs propres cases ; tant qu'aucune n'est touchée, rien ne change
   const readAid = useReadAid()
-  const noRo = item?.kind === 'sentence' ? !readAid.ro : romajiHidden(cardKey ? state.cards[cardKey] : undefined)
+  const autoNoRo = romajiHidden(cardKey ? state.cards[cardKey] : undefined)
+  const touched = state.settings.wordAid
+  const dirNow = parsed?.dir
+  const auto: ReadAid = !item ? { kana: true, ro: true, fr: false }
+    : dirNow === 'r' ? autoWordAid(item, aid, state.settings.reading, autoNoRo)
+    : dirNow === 'f' ? { kana: true, ro: false, fr: false }
+    : { kana: true, ro: !autoNoRo, fr: false }
+  const wordAid = parseWordAid(touched, auto)
+  const noRo = item?.kind === 'sentence' ? !readAid.ro : touched === undefined ? autoNoRo : !wordAid.ro
 
   // Gestes (iPhone) : une fois la carte retournée, glisser à droite = Bien, à gauche = Oublié.
   const [dx, setDx] = useState(0)
@@ -682,8 +704,8 @@ export function Study() {
               </>
             ) : formC ? (
               <>
-                <FormFront it={item} c={formC} />
-                <FormBack it={item} c={formC} typed={typed} extras={<Extras it={item} cardKey={`${item.id}:r`} ctx={[]} lapses={lapses} />} />
+                <FormFront it={item} c={formC} aid={wordAid} />
+                <FormBack it={item} c={formC} typed={typed} noRo={touched !== undefined && !wordAid.ro} extras={<Extras it={item} cardKey={`${item.id}:r`} ctx={[]} lapses={lapses} />} />
               </>
             ) : sb && sayOn ? (
               <>
@@ -698,8 +720,8 @@ export function Study() {
               </>
             ) : (
               <>
-                <Front it={item} dir={parsed!.dir === 'r' ? 'r' : 'p'} reading={state.settings.reading} typing={typingOn} aid={aid} noRo={noRo} memo={item.kind !== 'sentence' ? state.cards[`${item.id}:r`]?.m : undefined} />
-                <Back it={item} dir={parsed!.dir === 'r' ? 'r' : 'p'} typed={typed} tr={tr} noRo={noRo} extras={<Extras it={item} cardKey={`${item.id}:r`} ctx={ctx} lapses={lapses} />} />
+                <Front it={item} dir={parsed!.dir === 'r' ? 'r' : 'p'} reading={state.settings.reading} typing={typingOn} aid={aid} noRo={noRo} wordAid={wordAid} memo={item.kind !== 'sentence' ? state.cards[`${item.id}:r`]?.m : undefined} />
+                <Back it={item} dir={parsed!.dir === 'r' ? 'r' : 'p'} typed={typed} tr={tr} noRo={noRo} chips={item.kind !== 'sentence' && parsed!.dir === 'p' ? <WordChips it={item} aid={wordAid} only={['ro']} /> : null} extras={<Extras it={item} cardKey={`${item.id}:r`} ctx={ctx} lapses={lapses} />} />
               </>
             )}
           </motion.div>

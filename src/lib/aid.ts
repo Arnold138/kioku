@@ -5,6 +5,7 @@
 // Un tap sur « Voir la lecture » affiche tout, à tout moment. Rien n'est stocké : c'est calculé à partir de l'intervalle.
 import type { CardState } from './scheduler'
 import type { Item } from './deck'
+import type { ReadAid } from './readaid'
 
 export type Aid = 'full' | 'kana' | 'none'
 
@@ -37,3 +38,11 @@ export function aidCounts(cards: Record<string, CardState>, items: Item[]) {
 /** v1.21 : réussi 2 fois de suite (Bien ou Facile) → plus de rōmaji, seulement le japonais (et pas de bouton pour le revoir). */
 export const NO_ROMAJI_STREAK = 2
 export const romajiHidden = (card: CardState | undefined): boolean => (card?.ok ?? 0) >= NO_ROMAJI_STREAK
+
+/** v1.69 : ce qu'une carte de mot montre tant qu'aucune case n'a été touchée (réglage « Lecture sur le recto », solidité, 2 réussites). */
+export function autoWordAid(it: Item, aid: Aid, reading: 'always' | 'tap' | 'never', noRo: boolean): ReadAid {
+  const on = reading === 'always'
+  // mot écrit en kana : pas de case かな à voir, donc on ne la décoche pas sans le dire
+  const kana = on && (aid !== 'none' || !it.kana || it.kana === it.jp)
+  return { kana, ro: on && aid === 'full' && !noRo, fr: false }
+}

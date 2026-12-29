@@ -17,6 +17,13 @@ export const parseReadAid = (s: string | undefined): ReadAid => {
 }
 export const formatReadAid = (a: ReadAid): string => (a.kana ? 'k' : '') + (a.ro ? 'r' : '') + (a.fr ? 'f' : '')
 
+/**
+ * v1.69 — Les mêmes cases sur les cartes de mots (réglage à part, `wordAid`).
+ * Jamais touché : `auto`, l'aide qui s'efface selon la carte. Dès qu'une case est touchée, c'est le choix d'Arnold, pour tous les mots.
+ */
+export const parseWordAid = (s: string | undefined, auto: ReadAid): ReadAid =>
+  s === undefined ? auto : { kana: s.includes('k'), ro: s.includes('r'), fr: false }
+
 const spaced = (b: Block) => (b.sp ?? b.kana).replace(/\s+/g, ' ').trim()
 const noPunct = (s: string) => s.replace(/[\s、。！？!?，．]/g, '')
 
