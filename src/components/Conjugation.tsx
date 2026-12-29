@@ -9,6 +9,8 @@ import { listenMult } from '../lib/rewards'
 import { FORM_GROUPS, VERB_CLASS_LABEL, checkForm, conjKind, formTable, verbClass, type Conjugated, type FormGroup } from '../lib/conjugate'
 import { CONJ_ROUND, CONJ_XP, CONJ_PERFECT, drillPool, pickDrill, type ConjReward, type ConjSrc, type ConjWords, type DrillQ } from '../lib/conjdrill'
 import { Sheet, Icon } from './ui'
+import { WordChips } from './AidChips'
+import type { ReadAid } from '../lib/readaid'
 import { Challenges, ComboBadge, RewardBreakdown, XpPop } from './Rewards'
 
 /** « verbe en う (godan) », « adjectif en い »… */
@@ -21,11 +23,12 @@ export function wordKindLabel(it: Item): string {
 }
 
 /** Le mot à conjuguer et la forme demandée. */
-function FormAsk({ it, c, compact }: { it: Item; c: Conjugated; compact?: boolean }) {
+function FormAsk({ it, c, compact, aid }: { it: Item; c: Conjugated; compact?: boolean; aid?: ReadAid }) {
   return (
     <>
       <div className="jp" style={{ fontSize: compact ? 34 : 40, fontWeight: 700, lineHeight: 1.15 }}>{it.jp}</div>
-      {it.kana !== it.jp && <div className="kana-line jp">{it.kana}</div>}
+      {it.kana !== it.jp && (aid?.kana ?? true) && <div className="kana-line jp">{it.kana}</div>}
+      {aid?.ro && <div className="romaji-line">{it.romaji}</div>}
       <div className="muted small">{it.fr}</div>
       <div className="form-ask">
         <span className="form-arrow">↓</span>
@@ -37,7 +40,7 @@ function FormAsk({ it, c, compact }: { it: Item; c: Conjugated; compact?: boolea
   )
 }
 
-function FormAnswer({ it, c, typed }: { it: Item; c: Conjugated; typed: TypedResult | null }) {
+function FormAnswer({ it, c, typed, noRo }: { it: Item; c: Conjugated; typed: TypedResult | null; noRo?: boolean }) {
   return (
     <>
       {typed && typed.script !== 'vide' && (
@@ -49,7 +52,7 @@ function FormAnswer({ it, c, typed }: { it: Item; c: Conjugated; typed: TypedRes
       <div className="muted small jp">{it.jp} · {c.form.name}</div>
       <div className="jp" style={{ fontSize: 36, fontWeight: 800, color: 'var(--accent)', lineHeight: 1.2 }}>{c.jp}</div>
       {c.kana !== c.jp && <div className="kana-line jp">{c.kana}</div>}
-      <div className="romaji-line">{toRomaji(c.kana)}</div>
+      {!noRo && <div className="romaji-line">{toRomaji(c.kana)}</div>}
       {c.altJp.length > 0 && <div className="muted small">Aussi accepté : <span className="jp">{c.altJp.join(' · ')}</span></div>}
       <div className="muted small">{c.form.fr} · {wordKindLabel(it)}</div>
     </>
@@ -57,23 +60,24 @@ function FormAnswer({ it, c, typed }: { it: Item; c: Conjugated; typed: TypedRes
 }
 
 /** v1.14 — recto d'une carte de forme (révisions). */
-export function FormFront({ it, c }: { it: Item; c: Conjugated }) {
+export function FormFront({ it, c, aid }: { it: Item; c: Conjugated; aid: ReadAid }) {
   return (
     <div className="face front">
       <span className="chip kind accent">{conjKind(it) === 'v' ? 'Forme du verbe' : 'Forme de l\'adjectif'}</span>
-      <FormAsk it={it} c={c} />
+      <WordChips it={it} aid={aid} />
+      <FormAsk it={it} c={c} aid={aid} />
     </div>
   )
 }
 
 /** v1.14 — verso d'une carte de forme. */
-export function FormBack({ it, c, typed, extras }: { it: Item; c: Conjugated; typed: TypedResult | null; extras: JSX.Element }) {
+export function FormBack({ it, c, typed, extras, noRo }: { it: Item; c: Conjugated; typed: TypedResult | null; extras: JSX.Element; noRo?: boolean }) {
   return (
     <div className="face back">
       {canSpeak() && (
         <button className="icon-btn speak" aria-label="Écouter" onClick={(e) => { e.stopPropagation(); void speak(c.kana) }}>{Icon.speaker()}</button>
       )}
-      <FormAnswer it={it} c={c} typed={typed} />
+      <FormAnswer it={it} c={c} typed={typed} noRo={noRo} />
       {extras}
     </div>
   )

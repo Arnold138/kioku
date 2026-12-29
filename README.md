@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.69 — Les cases sur les mots
+
+- **かな et rōmaji à cocher sur les cartes de mots**, comme sur les phrases. Décoche tout pour lire directement les kanji et les kana, coche si tu as besoin d'aide.
+- **Ton choix reste** d'une carte à l'autre, pour les mots déjà appris et les nouveaux, et sur tous tes appareils. Il est séparé de celui des phrases.
+- **Rōmaji décoché = caché aussi au dos** des cartes. Le kana reste au dos, pour vérifier ta lecture.
+- **Partout où un mot est révisé** : recto des mots, cartes de forme (verbes, adjectifs), et dos des cartes du français vers le japonais. Au dos des mots à trous, le rōmaji suit la case déjà présente.
+
+**À savoir** : tant que tu ne touches aucune case, l'aide s'efface toute seule comme avant. Dès que tu en touches une, c'est ton choix qui compte. Changer « Lecture sur le recto » ou « Retirer l'aide peu à peu » dans les Réglages remet l'aide automatique. Les cases remplacent les boutons « Voir la lecture » et « Voir le rōmaji » sur les mots.
+
+**Sécurité** : format de sauvegarde inchangé (un réglage optionnel ajouté), copie `kioku:backup:avant-v1.69` prise au premier lancement.
+
 ## Nouveautés de la version 1.68 — Les panneaux
 
 - **« Les panneaux »** : tu vois un panneau comme dans la rue et tu choisis **quoi faire** : entrer, attendre, enlever tes chaussures. **24 panneaux** : à la porte, pour manger et payer, à la gare ou au bain, et tout ce qui est interdit.

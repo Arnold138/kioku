@@ -53,6 +53,8 @@ export interface Settings {
   sentenceBlocks?: boolean
   /** Aide de lecture cochée sur les phrases à trous : « k » kana, « r » rōmaji, « f » français. Ajouté en v1.49 — absent = rōmaji. */
   readAid?: string
+  /** Aide de lecture cochée sur les cartes de mots : « k » kana, « r » rōmaji, '' = rien. Ajouté en v1.69 — absent = selon la carte (v1.3, v1.21). */
+  wordAid?: string
   _t: number
 }
 

@@ -309,14 +309,14 @@ export function Settings() {
       <div>
         <div className="section-title">Affichage</div>
         <div className="list">
-          <Row title="Retirer l'aide peu à peu" sub="Sur les cartes solides, le rōmaji (≥ 21 j) puis le kana (≥ 60 j) disparaissent ; un tap les affiche"><Toggle on={s.fade} onChange={(v) => updateSettings({ fade: v })} /></Row>
+          <Row title="Retirer l'aide peu à peu" sub="Sur les cartes solides, le rōmaji (≥ 21 j) puis le kana (≥ 60 j) disparaissent, tant que tu n'as pas touché les cases かな et rōmaji d'une carte de mot"><Toggle on={s.fade} onChange={(v) => updateSettings({ fade: v, wordAid: undefined })} /></Row>
           <Row title="Gestes sur la carte" sub="Glisse la carte retournée : à droite « Bien », à gauche « Oublié »"><Toggle on={s.swipe} onChange={(v) => updateSettings({ swipe: v })} /></Row>
           <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
             <div>
               <div style={{ fontWeight: 600 }}>Lecture sur le recto</div>
-              <div className="muted small">Kana + rōmaji sous le kanji</div>
+              <div className="muted small">Kana + rōmaji sous le kanji. Les cases d'une carte de mot passent avant ce réglage</div>
             </div>
-            <Segmented value={s.reading} onChange={(v) => updateSettings({ reading: v })} options={[['always', 'Toujours'], ['tap', 'Au toucher'], ['never', 'Jamais']]} />
+            <Segmented value={s.reading} onChange={(v) => updateSettings({ reading: v, wordAid: undefined })} options={[['always', 'Toujours'], ['tap', 'Au toucher'], ['never', 'Jamais']]} />
           </div>
           <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
             <div style={{ fontWeight: 600 }}>Thème</div>
