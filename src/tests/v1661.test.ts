@@ -211,7 +211,7 @@ describe('v1.66.1 — la sauvegarde', () => {
   it('version et copie de sécurité', () => {
     expect(APP_VERSION).toBe(pkg.version)
     expect(storeSrc).toContain("'kioku:backup:avant-v1.66.1'")
-    expect(storeSrc).toContain('=> safeGet(LS_BACKUP661)')
+    expect(storeSrc).toMatch(/getBackup = .*safeGet\(LS_BACKUP661\) \?\? safeGet\(LS_BACKUP66\)/)
   })
   it('ancienne sauvegarde et fusion entre appareils : rien ne change', () => {
     const old = sanitize(JSON.parse(JSON.stringify({ ...emptyState(), ach: { 'an:1': 5 } })))

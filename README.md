@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.68 — Les panneaux
+
+- **« Les panneaux »** : tu vois un panneau comme dans la rue et tu choisis **quoi faire** : entrer, attendre, enlever tes chaussures. **24 panneaux** : à la porte, pour manger et payer, à la gare ou au bain, et tout ce qui est interdit.
+- **Reconnaître sans écrire** : après ta réponse, tu entends le panneau, tu vois son sens, et le **kanji qui revient ailleurs** s'allume. 中 veut dire « en ce moment » sur 営業中 (ouvert) comme sur 使用中 (occupé).
+- **Où le trouver** : dans **Réviser**, bouton **« Jeux »**, avec les quatre autres.
+
+**À savoir** : les panneaux sont dessinés par l'app, sans image à charger. Le jeu marche sans réseau, n'utilise pas Google, et ne se charge que quand tu l'ouvres.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.68` prise au premier lancement. Les parties sont rangées dans l'historique (`pn:`).
+
 ## Nouveautés de la version 1.66.1 — Sora explique en français
 
 - **Une question en français, une réponse en français** : « Comment on dit… ? », même mal dit ou mêlé à du japonais. Sora répondait parfois en japonais, car la transcription de ta question arrivait trop tard. Kioku la rattrape maintenant, et Sora reprend en français.

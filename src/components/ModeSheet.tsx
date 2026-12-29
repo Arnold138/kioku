@@ -47,6 +47,7 @@ const DICE = <Line><rect x="4" y="4" width="16" height="16" rx="4.5" /><path d="
 // v1.60 : « À la caisse », une étiquette de prix
 const TAG = <Line><path d="M4 11V5a1 1 0 0 1 1-1h6l9 9-7 7zM9 14l4-4" /><circle cx="8" cy="8" r="0.6" /></Line>
 const HORN = <Line><path d="M4 9.5v5h3.5l5 4V5.5l-5 4zM16 9q2 3 0 6M18.8 6.5q4 5.5 0 11" /></Line>
+const SIGN = <Line><rect x="4" y="9" width="16" height="10.5" rx="2" /><path d="M7 9l5-5 5 5M8 14.2h8" /></Line>
 const BOWL = <Line><path d="M5 8h9v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM14 10h2.5a2.5 2.5 0 0 1 0 6H14M8 4.5v0M11 4.5v0" /></Line>
 const CHAT = <Line><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z" /></Line>
 const PHONES = <Line><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4.5" height="6" rx="2" /><rect x="16.5" y="14" width="4.5" height="6" rx="2" /></Line>
@@ -54,9 +55,10 @@ const PHONES = <Line><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" wi
 const CROSS = <Line><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Line>
 
 /** v1.66 : les jeux d'écoute et d'oral, au même endroit. */
-export type GameId = 'station' | 'order' | 'till' | 'spoken'
+export type GameId = 'station' | 'signs' | 'order' | 'till' | 'spoken'
 export const GAMES: Array<{ id: GameId; icon: JSX.Element; title: string; text: string }> = [
   { id: 'station', icon: HORN, title: 'Les annonces', text: 'À la gare, savoir quoi faire' },
+  { id: 'signs', icon: SIGN, title: 'Les panneaux', text: 'Dans la rue, les reconnaître' },
   { id: 'order', icon: BOWL, title: 'La commande', text: 'Commander à voix haute' },
   { id: 'till', icon: TAG, title: 'À la caisse', text: 'Prix, heures, dates et quais' },
   { id: 'spoken', icon: CHAT, title: 'Le vrai parlé', text: 'Les mots raccourcis de la rue' },
