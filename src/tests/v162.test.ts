@@ -14,7 +14,7 @@ vi.mock('react-dom', async (load) => ({ ...(await load<typeof import('react-dom'
 const nop = () => {}
 const show = (all: number, words: number, extra = {}) => {
   vi.stubGlobal('document', { body: {} })
-  const html = renderToStaticMarkup(createElement(ModeSheet, { counts: { all, words, sentences: all - words }, onPick: nop, onClose: nop, onQuick: nop, onLearn: nop, onLook: nop, onTill: nop, fresh: 12, situations: {} as never, ...extra }))
+  const html = renderToStaticMarkup(createElement(ModeSheet, { counts: { all, words, sentences: all - words }, onPick: nop, onClose: nop, onQuick: nop, onLearn: nop, onLook: nop, onGame: nop, fresh: 12, situations: {} as never, ...extra }))
   vi.unstubAllGlobals()
   return html
 }
@@ -34,7 +34,7 @@ describe('v1.62 — Réviser en verre', () => {
     expect(h).toMatch(/disabled=""[^>]*>Phrases/)
   })
   it('les cinq raccourcis restent là, même quand les révisions sont finies', () => {
-    for (const h of [show(24, 18), show(0, 0)]) for (const t of ['Apprendre, 12 nouveaux mots', 'Construire des phrases', 'Écouter', 'À la caisse', 'Regarde']) expect(h).toContain(`aria-label="${t}`)
+    for (const h of [show(24, 18), show(0, 0)]) for (const t of ['Apprendre, 12 nouveaux mots', 'Construire des phrases', 'Écouter', 'Jeux', 'Regarde']) expect(h).toContain(`aria-label="${t}`)
   })
   it('tout est fait : ni Commencer ni 2 min, et +10 révisions seulement s’il en reste', () => {
     const h = show(0, 0)

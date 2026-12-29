@@ -42,11 +42,25 @@ const BLOCKS = <Line><path d="M4 7h7M14 7h6M4 12h4M11 12h9M4 17h9M16 17h4" /></L
 const SPARK = <Line><path d="M12 4v16M4 12h16" /></Line>
 // v1.59 : « Regarde », lire une photo
 const EYE = <Line><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 10h8M8 14h5" /></Line>
+// v1.66 : « Jeux », un dé
+const DICE = <Line><rect x="4" y="4" width="16" height="16" rx="4.5" /><path d="M8.7 8.7h.01M15.3 8.7h.01M12 12h.01M8.7 15.3h.01M15.3 15.3h.01" strokeWidth="2.4" /></Line>
 // v1.60 : « À la caisse », une étiquette de prix
 const TAG = <Line><path d="M4 11V5a1 1 0 0 1 1-1h6l9 9-7 7zM9 14l4-4" /><circle cx="8" cy="8" r="0.6" /></Line>
+const HORN = <Line><path d="M4 9.5v5h3.5l5 4V5.5l-5 4zM16 9q2 3 0 6M18.8 6.5q4 5.5 0 11" /></Line>
+const BOWL = <Line><path d="M5 8h9v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM14 10h2.5a2.5 2.5 0 0 1 0 6H14M8 4.5v0M11 4.5v0" /></Line>
+const CHAT = <Line><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z" /></Line>
 const PHONES = <Line><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4.5" height="6" rx="2" /><rect x="16.5" y="14" width="4.5" height="6" rx="2" /></Line>
 
 const CROSS = <Line><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Line>
+
+/** v1.66 : les jeux d'écoute et d'oral, au même endroit. */
+export type GameId = 'station' | 'order' | 'till' | 'spoken'
+export const GAMES: Array<{ id: GameId; icon: JSX.Element; title: string; text: string }> = [
+  { id: 'station', icon: HORN, title: 'Les annonces', text: 'À la gare, savoir quoi faire' },
+  { id: 'order', icon: BOWL, title: 'La commande', text: 'Commander à voix haute' },
+  { id: 'till', icon: TAG, title: 'À la caisse', text: 'Prix, heures, dates et quais' },
+  { id: 'spoken', icon: CHAT, title: 'Le vrai parlé', text: 'Les mots raccourcis de la rue' },
+]
 
 /** Un raccourci : une icône ronde et un mot. VoiceOver lit le nom entier et l'explication. */
 function Shortcut({ icon, title, label = title, text, onClick, disabled }: { icon: JSX.Element; title: string; label?: string; text: string; onClick: () => void; disabled?: boolean }) {
@@ -62,7 +76,7 @@ function Shortcut({ icon, title, label = title, text, onClick, disabled }: { ico
  * puis cinq raccourcis. Avant, six lignes se suivaient dans un panneau opaque.
  * « Construire » ouvre le choix de la situation.
  */
-export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations, fresh = 0, onLearn, onLook, onTill }: {
+export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations, fresh = 0, onLearn, onLook, onGame }: {
   counts: { all: number } & Record<StudyKind, number>
   onPick: (l: Launch) => void
   onClose: () => void
@@ -74,21 +88,23 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations
   onLearn?: () => void
   /** v1.59 : la photo d'un menu ou d'un panneau */
   onLook?: () => void
-  /** v1.60 : prix, heures, dates et quais à l'oreille */
-  onTill?: () => void
+  /** v1.66 : lance un jeu */
+  onGame?: (id: GameId) => void
 }) {
   const [build, setBuild] = useState(false)
+  const [games, setGames] = useState(false)
   const [kind, setKind] = useState<StudyKind>()
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (build) setBuild(false); else onClose() } }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (build || games) { setBuild(false); setGames(false) } else onClose() } }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [build, onClose])
+  }, [build, games, onClose])
   const pick = (l: Launch) => {
     unlockSpeech()
     onPick(l)
   }
   if (build) return <SituationPicker situations={situations} onBack={() => setBuild(false)} onGo={(exo, sit) => pick({ mode: 'exo', exo, sit })} />
+  if (games && onGame) return <GamePicker onBack={() => setGames(false)} onPick={(g) => { unlockSpeech(); onGame(g) }} />
   const n = kind ? counts[kind] : counts.all
   const kinds: Array<{ label: string; n: number; kind?: StudyKind }> = [
     { label: 'Tout', n: counts.all },
@@ -125,11 +141,29 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations
           {onLearn && <Shortcut icon={SPARK} title="Apprendre" text={fresh ? `${fresh} nouveau${fresh > 1 ? 'x' : ''} mot${fresh > 1 ? 's' : ''}` : 'fini pour aujourd\'hui'} disabled={!fresh} onClick={() => { unlockSpeech(); onLearn() }} />}
           <Shortcut icon={BLOCKS} title="Construire des phrases" label="Construire" text="voyage, en boucle" onClick={() => setBuild(true)} />
           <Shortcut icon={PHONES} title="Écouter" text="en voiture, mains libres" onClick={() => pick({ mode: 'listen' })} />
-          {onTill && <Shortcut icon={TAG} title="À la caisse" label="Caisse" text="prix, heures, dates, quais" onClick={onTill} />}
+          {onGame && <Shortcut icon={DICE} title="Jeux" text={GAMES.map((g) => g.title.toLowerCase()).join(', ')} onClick={() => setGames(true)} />}
           {onLook && <Shortcut icon={EYE} title="Regarde" text="un menu ou un panneau en photo" onClick={onLook} />}
         </div>
       </motion.div>
     </div>,
+    document.body,
+  )
+}
+
+/** v1.66 — « Jeux » : les quatre jeux, dans le même verre que le choix de la situation. */
+export function GamePicker({ onBack, onPick }: { onBack: () => void; onPick: (id: GameId) => void }) {
+  return createPortal(
+    <motion.div className="situ mode-glass" role="dialog" aria-label="Jeux" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
+      <div className="situ-body">
+        <button className="situ-back" onClick={onBack} aria-label="Retour">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg>
+        </button>
+        <h2>Jeux</h2>
+        <div className="games">
+          {GAMES.map((g) => <button key={g.id} onClick={() => onPick(g.id)}>{g.icon}<span><b>{g.title}</b><small>{g.text}</small></span></button>)}
+        </div>
+      </div>
+    </motion.div>,
     document.body,
   )
 }

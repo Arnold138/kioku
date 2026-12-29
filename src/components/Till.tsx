@@ -18,7 +18,7 @@ const Lanterns = () => (
 )
 
 /** v1.60 — « À la caisse » : tu entends un prix, une heure, une date ou un quai, et tu le tapes avant la fin du temps. */
-export default function Till({ onClose, onOrder }: { onClose: () => void; /** v1.65 : « La commande » */ onOrder: () => void }) {
+export default function Till({ onClose }: { onClose: () => void }) {
   const { state, recordTill } = useStore()
   const [pick, setPick] = useState<TillPick>(lastPick)
   const [phase, setPhase] = useState<Phase>('start')
@@ -138,10 +138,6 @@ export default function Till({ onClose, onOrder }: { onClose: () => void; /** v1
 
       {(phase === 'start' || phase === 'load') && (
         <div className="till-start">
-          <button className="till-order" disabled={phase === 'load'} onClick={onOrder}>
-            <span><b>La commande</b><small>{'À toi de parler : combien de bières\u00a0?'}</small></span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5" /></svg>
-          </button>
           <div className="till-kinds" role="radiogroup" aria-label="Que veux-tu entendre ?">
             {TILL_KINDS.map((k) => (
               <button key={k.id} role="radio" aria-checked={pick === k.id} className={pick === k.id ? 'on' : ''} disabled={phase === 'load'} onClick={() => setPick(k.id)}>
