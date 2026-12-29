@@ -83,6 +83,20 @@ def order():
             out[f"{kana}、{d['lectures'][c][n]}。"] = (f"{jp}、{'一二三四五六'[n]}{unit[c]}。", f"{kana}、{d['lectures'][c][n]}。")
     return out
 
+def station():
+    """v1.66 : « Les annonces » (annonces.json), la version claire. Celle de la gare est faite après, par hall()."""
+    return {x[3]: (x[2], x[3]) for x in json.load(open(os.path.join(ROOT, 'src', 'data', 'annonces.json')))}
+
+def hall():
+    """v1.66 : la version de la gare (clé : texte + ♪) : un petit carillon à nous, puis la voix dans un haut-parleur, avec l'écho et le bruit du quai."""
+    chime = "aevalsrc='0.22*(sin(2*PI*659*t)*exp(-4*t)+gte(t,0.3)*sin(2*PI*784*t)*exp(-4*max(0,t-0.3))+gte(t,0.6)*sin(2*PI*523*t)*exp(-3*max(0,t-0.6)))':d=1.4:s=24000"
+    for k in station():
+        src, out = (os.path.join(OUT, key(x) + '.m4a') for x in (k, k + '♪'))
+        if os.path.exists(out): continue
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', chime, '-i', src, '-f', 'lavfi', '-i', 'anoisesrc=c=brown:a=0.05:r=24000:d=30:seed=7',
+                        '-filter_complex', '[1]aresample=24000,highpass=f=350,lowpass=f=3600,aecho=0.8:0.7:70|140:0.26|0.15,volume=1.4,apad=pad_dur=0.3[v];[0][v]concat=n=2:v=0:a=1[x];[x][2]amix=2:duration=first:normalize=0,alimiter=limit=0.95',
+                        '-ac', '1', '-c:a', 'aac', '-b:a', '48k', out], check=True)
+
 def main():
     base = sys.argv[1]
     check = '--check' in sys.argv
@@ -92,8 +106,8 @@ def main():
     with VoiceModelFile.open(os.path.join(base, MODEL)) as m:
         syn.load_voice_model(m)
     os.makedirs(OUT, exist_ok=True)
-    fast = {**{k: 1.0 for k in {**till(), **order()}}, **{k: 1.1 for k in street()}}  # vitesse de ce qui n'est pas lu posément
-    todo = {**items(), **till(), **street(), **order()}
+    fast = {**{k: 1.0 for k in {**till(), **order(), **station()}}, **{k: 1.1 for k in street()}}  # vitesse de ce qui n'est pas lu posément
+    todo = {**items(), **till(), **street(), **order(), **station()}
     mism = []
     skipped = []
     n = 0
@@ -129,6 +143,7 @@ def main():
             n += 1
             if n % 200 == 0:
                 print(n, flush=True)
+    if not check: hall()
     print(len(todo), 'textes ;', len(mism), 'lus depuis les kana ;', len(skipped), 'impossibles :', skipped[:20])
     json.dump(mism, open(os.path.join(tempfile.gettempdir(), 'ja-mismatch.json'), 'w'), ensure_ascii=False, indent=0)
 

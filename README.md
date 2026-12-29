@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.66 — Les annonces, et les jeux bien rangés
+
+- **« Les annonces »** : tu entends une annonce comme à la gare, avec le carillon, le haut-parleur et le bruit du quai. Tu choisis **quoi faire** : monter, attendre, changer de quai. **24 annonces**, sur le quai, dans le train, pour trouver le bon train, et quand ça bloque.
+- **Tu peux réécouter**, puis entendre l'annonce **sans le bruit**. Après ta réponse, tu vois la phrase, son sens et le mot à retenir (しゅうてん, みあわせる…).
+- **Les quatre jeux au même endroit** : dans **Réviser**, le bouton « Caisse » devient **« Jeux »**. Tu y trouves Les annonces, La commande, À la caisse et Le vrai parlé. « Le vrai parlé » reste aussi dans Écouter.
+
+**À savoir** : les réponses sont en français, les annonces en kana. Le jeu marche sans réseau, une fois les voix téléchargées (environ 1,6 Mo de plus, en arrière-plan). Il n'utilise pas Google, et il ne se charge que quand tu l'ouvres. Le carillon est inventé, ce n'est pas celui d'une vraie gare.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.66` prise au premier lancement. Les parties sont rangées dans l'historique (`an:`).
+
 ## Nouveautés de la version 1.65 — La commande
 
 - **À toi de commander** : tu vois un plateau, par exemple 2 bières et 3 brochettes, et tu le demandes **à voix haute**. Le serveur répète avec la voix de Kurono. C'est dans **Réviser → Caisse → La commande**.
