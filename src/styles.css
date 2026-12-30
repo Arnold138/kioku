@@ -2280,7 +2280,7 @@ a { color: var(--accent); }
 .twins button { padding: 11px 6px 12px; border-radius: 18px; background: var(--surface-2); color: inherit; text-align: center; min-width: 0; }
 .twins button:active { opacity: 0.7; }
 .twins small { display: block; font-size: 12.5px; color: var(--muted); }
-.twins b { display: block; font-size: 18px; line-height: 1.4; margin-top: 3px; white-space: nowrap; }
+.twins b { display: block; font-weight: 700; font-size: 18px; line-height: 1.4; margin-top: 3px; white-space: nowrap; }
 .twins em { font-style: normal; color: var(--accent); }
 .twins i { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
 .twins span { display: block; font-size: 13.5px; line-height: 1.35; margin-top: 4px; text-wrap: balance; }
