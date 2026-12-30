@@ -80,15 +80,29 @@ export const speaksFrench = (t: string) => {
 const digits = (t: string) => (t.normalize('NFKC').match(/\d+/g) ?? []).join(',')
 const letters = (t: string) => [...t].sort().join('')
 /**
+ * v1.69.1 : la correction est-elle abîmée ? Vu le 29/12 : 「元気asuperior_error_correction_skip」, et Sora en a tiré une
+ * phrase fausse. Du code, ou aucun japonais. Les vrais noms (Suica, Netflix) passent.
+ */
+export const broken = (c: CheckResult) => c.lang === 'ja' && c.verdict !== 'ok' && !!c.correct?.trim() && (!JP.test(c.correct) || /[_{}<>\\|]|[a-z]{12,}/i.test(c.correct))
+
+/** v1.69.1 : il répète, mot pour mot, la dernière phrase que Sora vient de donner entre guillemets. */
+export function repeatsModel(transcript: string, sora: string): boolean {
+  const model = bare([...sora.matchAll(/「([^」]+)」/g)].pop()?.[1])
+  return model.length >= 4 && bare(transcript) === model
+}
+
+/**
  * v1.66.1 : le correcteur a-t-il mal entendu ? Vu le 29/12 : il « corrigeait » des phrases jamais dites, et Sora
  * l'arrêtait pour rien. On compare avec la transcription de Google, qui vient d'une autre écoute.
  */
-export function doubtful(c: CheckResult, transcript: string): boolean {
+export function doubtful(c: CheckResult, transcript: string, sora = ''): boolean {
   const t = bare(transcript)
   // aucune parole transcrite, ou il parlait français : cette phrase japonaise n'existe pas
   if (!t || wantsHelp(transcript)) return true
   // Google transcrit souvent le bon mot malgré une mauvaise prononciation : là, le correcteur garde la main
   if (c.type === 'prononciation' && digits(transcript) === digits(c.correct ?? '')) return false
+  // v1.69.1 : Sora vient de lui donner cette phrase, la corriger serait la contredire
+  if (repeatsModel(transcript, sora)) return true
   const parts = (c.correct ?? '').split(/[。！？!?]/).map(bare).filter(Boolean)
   if (parts.length && parts.every((p) => t.includes(p))) return true
   if (c.type !== 'ordre' && letters(t) === letters(bare(c.correct))) return true

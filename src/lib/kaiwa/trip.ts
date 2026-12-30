@@ -4,7 +4,7 @@ import { call, KaiwaError } from './api'
 import { toBase64, toWav } from './audio'
 import { CarEar } from './carear'
 import type { DrillCard } from './car'
-import { bare, sameAsSaid, type CheckResult } from './struggle'
+import { bare, broken, sameAsSaid, type CheckResult } from './struggle'
 
 export interface Take extends DrillCard {
   id: string
@@ -51,7 +51,7 @@ export async function keepTake(card: DrillCard, chunks: ArrayBuffer[], at = Date
 /** Ce que le correcteur a répondu, en trois cas. */
 export function judge(c: CheckResult, card: DrillCard): Pick<Take, 'verdict' | 'heard' | 'correct' | 'explain'> {
   const heard = c.heard?.trim() ?? ''
-  if (!heard || c.lang !== 'ja') return { verdict: 'rien' }
+  if (!heard || c.lang !== 'ja' || (c.verdict === 'big' && broken(c))) return { verdict: 'rien' }
   const good = c.verdict !== 'big' || !c.correct || sameAsSaid(c) || bare(heard) === bare(card.jp)
   return good ? { verdict: 'juste', heard } : { verdict: 'faute', heard, correct: c.correct, explain: c.explain }
 }
