@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.71 — Les verbes jumeaux
+
+- **割れる ou 割る ?** Au dos des cartes de verbes, tu vois maintenant le verbe et **son jumeau**, avec la même chose : コップ**が**割れた, le verre s'est cassé, et コップ**を**割った, j'ai cassé le verre.
+- **Ton verbe est en plus clair**, et la petite particule が ou を ressort en couleur : c'est elle qui fait la différence.
+- **Touche une phrase pour l'entendre.** **51 paires**, sur près de 100 cartes.
+
+**À savoir** : rien à régler et aucun bouton en plus. Les autres cartes ne changent pas. Marche sans réseau, sans demande à Google.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.71` prise au premier lancement. Rien de nouveau n'est gardé dans la progression.
+
 ## Nouveautés de la version 1.70 — À qui tu parles, et les mots qui bougent
 
 - **« À qui tu parles ? »** : la même demande, à **ton ami**, à **une passante** ou à **ton patron**. Tu choisis la phrase qui va, puis tu entends les trois à la suite. **15 situations** : demander une photo, arriver en retard, emprunter un stylo, refuser.

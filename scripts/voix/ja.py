@@ -99,6 +99,11 @@ def whom():
     """v1.70 : « À qui tu parles ? » (aqui.json), à vitesse normale."""
     return {k: (jp, k) for x in json.load(open(os.path.join(ROOT, 'src', 'data', 'aqui.json'))) for jp, k in x[1:]}
 
+def twins():
+    """v1.71 : « Les verbes jumeaux » (jumeaux.json). Même texte que twinLine() dans src/lib/twins.ts."""
+    d = json.load(open(os.path.join(ROOT, 'src', 'data', 'jumeaux.json')))
+    return {f'{n[1]}{p}{v[1]}。': (f'{n[0]}{p}{v[0]}。', f'{n[1]}{p}{v[1]}。') for _, _, n, a, b in d for p, v in (('が', a), ('を', b))}
+
 def hall():
     """v1.66 : la version de la gare (clé : texte + ♪) : un petit carillon à nous, puis la voix dans un haut-parleur, avec l'écho et le bruit du quai."""
     chime = "aevalsrc='0.22*(sin(2*PI*659*t)*exp(-4*t)+gte(t,0.3)*sin(2*PI*784*t)*exp(-4*max(0,t-0.3))+gte(t,0.6)*sin(2*PI*523*t)*exp(-3*max(0,t-0.6)))':d=1.4:s=24000"
@@ -119,7 +124,7 @@ def main():
         syn.load_voice_model(m)
     os.makedirs(OUT, exist_ok=True)
     fast = {**{k: 1.0 for k in {**till(), **order(), **station(), **whom()}}, **{k: 1.1 for k in street()}}  # vitesse de ce qui n'est pas lu posément
-    todo = {**whom(), **moves(), **signs(), **items(), **till(), **street(), **order(), **station()}
+    todo = {**twins(), **whom(), **moves(), **signs(), **items(), **till(), **street(), **order(), **station()}
     mism = []
     skipped = []
     n = 0
