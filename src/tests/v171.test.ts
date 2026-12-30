@@ -55,7 +55,7 @@ describe('v1.71 — sécurité de la progression', () => {
   it('version et copie avant v1.71', () => {
     expect(pkg.version).toBe(APP_VERSION)
     expect(storeSrc).toContain('!safeGet(LS_BACKUP71)) safeSet(LS_BACKUP71, raw)')
-    expect(storeSrc).toMatch(/getBackup = .*safeGet\(LS_BACKUP71\) \?\? safeGet\(LS_BACKUP70\)/)
+    expect(storeSrc).toMatch(/getBackup = .*safeGet\(LS_BACKUP71\) \?\? safeGet\(LS_BACKUP701\)/)
   })
   it('une ancienne sauvegarde et la fusion gardent les cartes des verbes', () => {
     const card = (t: number, r: number) => ({ p: 'r', s: 'r', i: 6, iv: 6, e: 2.5, ease: 2.5, r, reps: r, l: 0, lapses: 0, t, d: t + 1, due: t + 1, st: 'review' })

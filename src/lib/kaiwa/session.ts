@@ -164,6 +164,8 @@ export interface Snapshot {
   empties?: number
   /** v1.57.1 : fois où le micro avait repris la voix de Sora */
   echoes?: number
+  /** explications coupées par un bruit, et reprises */
+  saved?: number
   /** v1.64.1 : réflexions de Sora en anglais, coupées */
   aloud?: number
 }
@@ -205,6 +207,9 @@ export interface SessionOpts {
 const closeLine = (l: Line): Line => ({ ...l, done: true, ...(l.who === 'me' ? { text: oral(l.text) } : {}) })
 
 const DEFAULT_MAX = 14 * 60
+/** le temps laissé à Sora pour commencer son explication, micro fermé */
+const LESSON_WAIT = 8000
+export const CUT_NOTE = "[Kioku] Un bruit t'a coupé au milieu de ton explication : Arnold n'a rien dit et il ne l'a pas entendue en entier. Reprends-la maintenant depuis le début, en français, avec la phrase japonaise à redire, sans mentionner cette note."
 /** La conversation continue d'une connexion à l'autre, 1 h au plus (v1.46 en voiture, v1.61.1 partout) */
 const LONG_MAX = 60 * 60
 /** v1.61.1 : après l'au revoir, le temps laissé pour changer d'avis */
@@ -322,6 +327,7 @@ export class KaiwaSession {
     this.lv = { level: o.level, streak: 0, misses: 0 }
     this.ceil = o.level
     if (o.game) this.game = watchOf(o.game)
+    this.coach = new DepthCoach(!!o.stay)
     if (o.goals?.length) this.tracker = new GoalTracker(o.goals)
     this.player.speed = RATE_OF[o.speed ?? 'lent']
     this.s = { status: 'connecting', lines: [], level: o.level, goals: [], errors: [], successes: [], facts: [], newWord: null, elapsed: 0, maxSec: LONG_MAX, hearing: false, peak: 0, sceneEnded: false, jlpt: o.jlpt ?? 'N5', speed: o.speed ?? 'lent', ...(this.tracker ? { goalsSure: true } : {}) }
@@ -511,7 +517,7 @@ export class KaiwaSession {
     this.toolTimer = setTimeout(() => { if (!this.spokeNow) this.answerTools() }, 1200)
   }
   /** v1.51 : en discussion libre, l'angle à creuser à la prochaine réplique (`ja` : Sora vient de parler japonais). */
-  private coach = new DepthCoach()
+  private coach: DepthCoach
   private digDue(reply: string, ja: boolean): string | null {
     if (!this.o.chat || this.s.explaining) return null
     // aide à voix haute : la réplique japonaise est suivie de sa traduction, ce n'est pas une explication
@@ -552,7 +558,7 @@ export class KaiwaSession {
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
       if (this.o.ptt && !this.streaming) return
       // v1.57.1 : tant que la voix de Sora joue, on n'envoie pas ce que le micro en reprend (sinon elle se répond)
-      const go = this.o.ptt ? [pcm] : this.echo.feed(pcm, peak, this.player.playing, Date.now())
+      const go = this.o.ptt ? [pcm] : this.echo.feed(pcm, peak, this.player.playing, Date.now(), this.teaching())
       if (!go) { this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: silenceB64(pcm.byteLength), mimeType: 'audio/pcm;rate=16000' } } })); return }
       // v1.44.1 : on garde l'audio de sa réplique (15 s max) pour le correcteur
       this.turnAudio.push(...go)
@@ -976,9 +982,34 @@ export class KaiwaSession {
 
   private sendText(text: string, turnComplete: boolean) {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
-    if (turnComplete) this.repeatOk = true
+    // un nouvel ordre à Sora (« C'est bon », « Plus simple »…) : l'explication d'avant n'est plus à protéger
+    if (turnComplete) { this.repeatOk = true; this.lesson = null }
     if (this.o.car && turnComplete) { this.expectUntil = Date.now() + NO_REPLY; this.closeCarMic() }
     this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete } }))
+  }
+
+  /**
+   * L'explication en cours (Arnold, 30/12 : « il entend ce que je dis sans faire exprès et je n'entends pas ses
+   * explications »). Tant qu'elle n'est pas finie, le micro n'envoie que du silence. Les boutons, eux, marchent toujours.
+   * `on` : sa voix a commencé ; `again` : déjà relancée une fois après une coupure.
+   */
+  private lesson: { from: number; on: boolean; again: boolean } | null = null
+  private teaching(): boolean {
+    if (!this.s.explaining || this.o.ptt) return false
+    // elle prépare son explication, puis elle parle (français compris dans ses réponses suivantes)
+    return this.player.playing || (this.modelStarted && !this.dropOld) || (!!this.lesson && !this.lesson.on && Date.now() - this.lesson.from < LESSON_WAIT)
+  }
+  /** Un mot parti juste avant l'explication l'a quand même coupée : elle la reprend, une seule fois. */
+  private resumeLesson(): boolean {
+    const l = this.lesson
+    if (!l?.on || l.again || !this.s.explaining || this.o.ptt || this.o.car) return false
+    const last = this.s.lines[this.s.lines.length - 1]
+    if (last?.who === 'me' && !last.done) this.set({ lines: this.s.lines.slice(0, -1) })
+    this.sendText(CUT_NOTE, true)
+    this.lesson = { from: Date.now(), on: false, again: true }
+    this.explainAt = Date.now()
+    this.set({ status: 'thinking', saved: (this.s.saved ?? 0) + 1 })
+    return true
   }
 
   private echo = new EchoGuard()
@@ -1048,6 +1079,8 @@ export class KaiwaSession {
           const rate = rateOf(p.inlineData.mimeType ?? '')
           if (this.gated) { this.gated.push({ buf, rate }); continue }
           this.expectUntil = 0
+          // les tout premiers instants peuvent encore être la fin de sa réplique d'avant
+          if (this.lesson && Date.now() - this.lesson.from > 700) this.lesson.on = true
           this.player.push(buf, rate)
           this.noteWait()
           if (this.s.status !== 'speaking') this.set({ status: 'speaking' })
@@ -1058,7 +1091,8 @@ export class KaiwaSession {
       if (out) { this.spokeNow = true; this.replyNow += out }
       if (out && !this.s.paused && !this.selfTalk && !this.aloud) { this.appendTo('sora', out); this.hushAloud() }
       const inp = (sc.inputTranscription as { text?: string } | undefined)?.text
-      if (inp) {
+      // le bruit qui vient de couper l'explication, transcrit après coup : ce n'est pas une phrase à lui
+      if (inp && !(this.lesson?.again && !this.lesson.on)) {
         this.selfTalk = false
         this.appendTo('me', inp)
         this.clearSilence()
@@ -1082,8 +1116,10 @@ export class KaiwaSession {
         this.turnChecked = false
         this.turnActed = false
         this.endModelTurn()
+        if (this.resumeLesson()) return
       }
       if (sc.turnComplete) {
+        if (this.lesson?.on) this.lesson = null
         this.selfTalk = false
         const lost = this.aloud === 'tout'
         this.aloud = false
@@ -1134,8 +1170,8 @@ export class KaiwaSession {
       if (prior?.who === 'sora' && bare(prior.text) && (bare(text).startsWith(bare(prior.text)) || bare(prior.text).startsWith(bare(text)))) this.s = { ...this.s, twice: (this.s.twice ?? 0) + 1 }
       // v1.48.1 : elle a reposé une question déjà répondue → on lui rappelle la réponse, pour qu'elle avance
       const before = lines.slice(0, lines.findIndex((l) => l.id === last.id))
-      const again = ja && !this.s.explaining && !this.repeatOk && !asksRepeat([...before].reverse().find((l) => l.who === 'me')?.text ?? '') ? askedAgain(before, text) : null
-      if (again) { this.set({ repeats: (this.s.repeats ?? 0) + 1 }); this.sendText(repeatNote(again.q, again.answer), false) }
+      const again = ja && !this.s.explaining && !this.repeatOk && !asksRepeat([...before].reverse().find((l) => l.who === 'me')?.text ?? '') ? askedAgain(before, text, this.o.chat) : null
+      if (again) { this.set({ repeats: (this.s.repeats ?? 0) + 1 }); this.sendText(repeatNote(again.q, again.answer, false, this.o.chat), false) }
       if (c && !c.ok) this.sendText(tooHardNote(c.unknown, c.tooLong, c.questions, this.s.level, false, this.o.chat), false)
       // v1.41.1 : erreurs notées par Sora pendant ce tour ; deux tours ratés de suite → pause en français tout de suite
       // v1.47.1 : si le correcteur a jugé cette phrase, c'est lui qui décide ; sinon (réseau, quota) ce filet reste là
@@ -1147,7 +1183,9 @@ export class KaiwaSession {
         if (this.struggle.turn(errs, !scene)) {
           this.sendText(struggleNote(this.s.level), true)
         } else {
-          const stay = this.stayDue(text) ?? this.digDue(text, ja)
+          // elle vient de se répéter : « creuse encore » dirait le contraire de la consigne déjà partie
+          const dig = () => { const n = this.digDue(text, ja); return again ? null : n }
+          const stay = this.stayDue(text) ?? dig()
           if (stay) this.sendText(stay, false)
         }
       }
@@ -1378,10 +1416,10 @@ export class KaiwaSession {
       if (r.lang !== 'fr') {
         const allow = this.s.newWord ? [this.s.newWord.word] : r.new_word?.word ? [r.new_word.word] : []
         let c = checkReply(r.reply, this.lv.level, this.o.runs, allow, this.o.chat)
-        const again = t.wav && !asksRepeat(heard) ? askedAgain(this.s.lines, r.reply) : null
+        const again = t.wav && !asksRepeat(heard) ? askedAgain(this.s.lines, r.reply, this.o.chat) : null
         if (again) this.set({ repeats: (this.s.repeats ?? 0) + 1 })
         if (!c.ok || again) {
-          const fix = (c.ok ? '' : tooHardNote(c.unknown, c.tooLong, c.questions, this.lv.level, true, this.o.chat)) + (again ? ` ${repeatNote(again.q, again.answer, true)}` : '') + ` Ta réplique était : 「${r.reply}」. Arnold avait dit : 「${heard || '(rien)'}」. Ne note aucune erreur cette fois (errors vide).`
+          const fix = (c.ok ? '' : tooHardNote(c.unknown, c.tooLong, c.questions, this.lv.level, true, this.o.chat)) + (again ? ` ${repeatNote(again.q, again.answer, true, this.o.chat)}` : '') + ` Ta réplique était : 「${r.reply}」. Arnold avait dit : 「${heard || '(rien)'}」. Ne note aucune erreur cette fois (errors vide).`
           const r2 = await call<StrictReply>('strict', { system: this.o.system, history: this.history, text: fix, sec: 3 })
           const c2 = r2.lang === 'fr' ? null : checkReply(r2.reply, this.lv.level, this.o.runs, allow, this.o.chat)
           // on garde l'analyse du premier passage (erreurs, objectifs…) et seulement la nouvelle réplique
@@ -1794,6 +1832,7 @@ export class KaiwaSession {
     if (this.o.mode === 'fluide') {
       this.player.stop()
       this.sendText(note, true)
+      this.lesson = { from: Date.now(), on: false, again: false }
     } else if (!this.busy) {
       this.recOn = false
       this.player.stop()

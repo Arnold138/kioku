@@ -1290,6 +1290,7 @@ a { color: var(--accent); }
 .kw-err { display: flex; flex-direction: column; gap: 5px; padding: 11px 14px; border-radius: 16px; background: #ff9f4314; box-shadow: inset 0 0 0 1px #ff9f4366; font-size: 14px; line-height: 1.4; flex: none; }
 .kw-err b { color: #ffcf9e; font-size: 14px; }
 .kw-fix { font-size: 16px; color: var(--green); }
+.kw-fix small { display: inline-block; width: 18px; margin-right: 6px; font-size: 12px; opacity: .7; }
 /* v1.48.1 : objectifs atteints ; v1.61.1 : un message, avec un petit bouton à part */
 .kw-done { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 16px; background: #f4f4f6; }
 .kw-done span { font-size: 13.5px; line-height: 1.35; color: #4a4a55; }

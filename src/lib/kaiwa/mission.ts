@@ -3,6 +3,8 @@
 import { needFor } from './scenes'
 import type { Line } from './session'
 import { bare } from './struggle'
+import { lastTold } from './chat'
+import { sameAsk } from './subject'
 
 const JP = /[\u3040-\u30ff\u4e00-\u9fff]/
 const sentences = (t: string) => (t.match(/[^。！？!?\n]+/g) ?? []).filter((s) => JP.test(s) && bare(s).length >= 4).length
@@ -47,8 +49,16 @@ const questions = (t: string) =>
   (t.match(/[^。！？!?\n]+[？?]?/g) ?? []).filter((q) => /[？?]$/.test(q) || /か$/.test(q.trim())).map(bare).filter((q) => q.length >= 5 && !SMALL.test(q))
 
 /** Sora vient-elle de reposer une question à laquelle il a déjà répondu ? `before` : la conversation avant cette réplique. */
-export function askedAgain(before: Pick<Line, 'who' | 'text'>[], reply: string): { q: string; answer: string } | null {
+export function askedAgain(before: Pick<Line, 'who' | 'text'>[], reply: string, loose = false): { q: string; answer: string } | null {
   const now = questions(reply)
+  // `loose` (discussions) : la même question dite autrement (« pourquoi lui ? », « pourquoi tu l'aimes ? »)
+  let turns = 0
+  for (let i = before.length - 1; loose && i >= 0; i--) {
+    if (before[i].who !== 'sora' || !JP.test(before[i].text)) continue
+    if (!sameAsk(before[i].text, reply, ++turns <= 3)) continue
+    const answer = lastTold(before.slice(i + 1))
+    if (answer) return { q: before[i].text.trim(), answer }
+  }
   if (!now.length) return null
   for (let i = before.length - 1; i >= 0; i--) {
     if (before[i].who !== 'sora') continue
