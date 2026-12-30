@@ -114,6 +114,7 @@ const SOURCE_RANK: Record<string, number> = { vid3: 0, vid1: 0, vid2: 0, phrases
 /** Index mot → phrases (max 2), calculé une fois par catalogue. */
 export function buildContextIndex(items: Item[]): Map<string, Item[]> {
   const sentences = items.filter((i) => i.kind === 'sentence' || (i.kind === 'custom' && i.jp.length > 6))
+  const flats = sentences.filter((s) => s.jp.length <= 60).map((s) => [s, s.kana.replace(/\s+/g, '')] as const)
   const out = new Map<string, Item[]>()
   const same = new Map<string, Set<string>>()
   for (const w of items) if (w.kind === 'word') same.set(w.kana, (same.get(w.kana) ?? new Set()).add(w.jp))
@@ -121,9 +122,10 @@ export function buildContextIndex(items: Item[]): Map<string, Item[]> {
     if (w.kind !== 'word') continue
     const twin = (same.get(w.kana)?.size ?? 0) > 1
     const hits: Item[] = []
-    for (const s of sentences) {
-      if (s.jp.length > 60) continue
-      if (matchesWord(w, s, twin)) hits.push(s)
+    // sa prononciation n'est nulle part dans la phrase : inutile de regarder de plus près (くる devient き ou こ)
+    const sound = w.jp === '来る' ? '' : stemOf(w).kana
+    for (const [s, flat] of flats) {
+      if (flat.includes(sound) && matchesWord(w, s, twin)) hits.push(s)
     }
     hits.sort((a, b) => (SOURCE_RANK[a.deck] ?? 3) - (SOURCE_RANK[b.deck] ?? 3) || Math.abs(a.jp.length - 16) - Math.abs(b.jp.length - 16))
     const ex = exampleFor(w.id)
