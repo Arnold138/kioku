@@ -14,6 +14,7 @@ import { contextFor } from '../lib/context'
 import { blocksFor, useBlocksReady } from '../lib/blocks'
 import { GapCard, type GapResult as BlockResult } from './GapCard'
 import { ExoScreen } from './ExoScreen'
+import { Nuances } from './Nuances'
 import { TwinVerbs } from './TwinVerbs'
 import { TapSentence } from './TapSentence'
 import { AidChips, WordChips, useReadAid } from './AidChips'
@@ -282,6 +283,7 @@ function Back({ it, dir, typed, tr, extras, banner, noRo, chips }: { it: Item; d
         <div className="divider" />
         <div className="hint">{it.fr}</div>
         {it.gram && <GramNote text={it.gram} />}
+        <Nuances id={it.id} />
         <TwinVerbs id={it.id} />
         {extras}
       </div>
@@ -304,6 +306,7 @@ function Back({ it, dir, typed, tr, extras, banner, noRo, chips }: { it: Item; d
       <div className={'meaning' + (it.fr.length > 24 ? ' long' : '')}>{it.fr}</div>
       {it.gram && <GramNote text={it.gram} />}
       {it.note && <span className="chip accent">{it.note}</span>}
+      <Nuances id={it.id} />
       <TwinVerbs id={it.id} />
       {extras}
     </div>

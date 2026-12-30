@@ -64,7 +64,7 @@ describe('v1.49 — français mot à mot', () => {
   it('carte à trous en kana : un sens par mot, rien si la lecture ne colle pas', () => {
     expect(tokensFr('s181', ['ここ', 'で', 'たべます'])).toEqual(['ici', '', 'manger'])
     expect(tokensFr('s181', ['そこ', 'で'])).toEqual(['', ''])
-    expect(tokensFr('inconnue', ['やま', 'に', 'のぼりました'], '山に登りました。')).toEqual(['montagne', '', 'monter'])
+    expect(tokensFr('inconnue', ['やま', 'に', 'のぼりました'], '山に登りました。')).toEqual(['montagne', '', 'grimper'])
   })
 })
 

@@ -38,6 +38,16 @@ Ce résumé n'est pas une demande d'accord : continue sans attendre, sauf si un 
 
 Un changement qui ne touche pas l'app (documentation, GitHub Actions) n'a pas besoin de nouvelle version.
 
+## Le correcteur (obligatoire pour tout texte japonais ou français)
+
+Arnold apprend avec ces cartes : une traduction fausse est le pire des bugs.
+
+- Mot, phrase, exemple ou explication ajouté ou modifié dans `src/data` : lance l'agent `correcteur` (`.claude/agents/correcteur.md`) sur la liste donnée par `node scripts/correcteur/verifier.mjs`, applique ses corrections, puis `node scripts/correcteur/verifier.mjs --ok`. Arnold a demandé ce sous-agent : pas besoin de son accord. Le test v172 échoue si une ligne n'est pas relue.
+- Jamais `--ok` sans relecture.
+- Deux mots n'ont jamais la même traduction. Mots de sens proche ou qui se prononcent pareil : une précision entre parenthèses dans `fr`, et le groupe dans `src/data/nuances.json` (90 caractères au plus par explication).
+- Pas de japonais ni de symbole dans le `fr` d'un mot : la voix le lit. Après un changement de `fr`, relance `scripts/voix/fr.py` puis `manifest.py`.
+- Ne relance pas `scripts/blocks/*.py` sur les phrases existantes : ils effaceraient les corrections faites à la main dans `blocks.json` et `gloss.json`.
+
 ## Commandes
 
 - `npm ci`, puis `npm run dev` pour essayer l'app (largeur iPhone : 390 px, clair et sombre).

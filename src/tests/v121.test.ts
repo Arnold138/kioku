@@ -119,7 +119,7 @@ describe('v1.21 — vocabulaire corrigé', () => {
   const byId = new Map((words as Array<{ id: number; jp: string; kana: string; fr: string }>).map((w) => [w.id, w]))
   it('優しい veut dire gentil (facile, c\'est 易しい)', () => {
     expect(byId.get(1241)!.fr).not.toMatch(/facile/)
-    expect(byId.get(628)!.fr).toBe('facile')
+    expect(byId.get(628)!.fr).toBe('facile (contraire de difficile)')
   })
   it('orthographes réparées', () => {
     expect(byId.get(768)!.jp).toBe('落ちる')

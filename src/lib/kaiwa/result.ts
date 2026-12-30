@@ -16,6 +16,18 @@ export interface NewCard {
   note: string
 }
 
+/** Des caractères qui n'existent qu'en chinois simplifié : Sora en a parfois mis dans une carte. */
+const CHINESE = /[们这说吗时见对开关门车东语书话还让谁请谢觉应该过钱买卖错认识员图为岁动飞马鸟鱼长电]/
+
+/** v1.72 : du vrai japonais, pas du chinois, du coréen ni surtout des lettres. Sinon, pas de carte. */
+export function isJapanese(t: string): boolean {
+  const ja = (t.match(/[぀-ヿ一-鿿々]/g) ?? []).length
+  const latin = (t.match(/[A-Za-z]/g) ?? []).length
+  return /[぀-ヿ]/.test(t) && ja >= latin && !CHINESE.test(t) && !/[가-힯ᄀ-ᇿ\uFFFD]/.test(t)
+}
+/** v1.72 : la lecture seulement si elle est vraiment en kana ; sinon rien, plutôt qu'une lecture fausse. */
+const cleanKana = (t: string) => (/[぀-ヿ]/.test(t) && !/[A-Za-z一-鿿々가-힯]/.test(t) ? t.trim() : '')
+
 const norm = (t: string) => t.replace(/[\s。、！？!?「」]/g, '')
 
 /**
@@ -28,9 +40,9 @@ export function errorsToCards(errors: ErrorRec[], custom: Record<string, CustomC
   const out: NewCard[] = []
   for (const e of ordered) {
     const jp = (e.type === 'naturel' ? e.natural || e.correct : e.correct).trim()
-    if (!jp || !e.fr || have.has(norm(jp))) continue
+    if (!isJapanese(jp) || !e.fr || have.has(norm(jp))) continue
     have.add(norm(jp))
-    const kana = (e.type === 'naturel' ? '' : e.correct_kana || '').trim()
+    const kana = cleanKana(e.type === 'naturel' ? '' : e.correct_kana || '')
     const said = e.said && norm(e.said) !== norm(jp) ? `Tu avais dit : ${e.said}. ` : ''
     const nat = e.type !== 'naturel' && e.natural && norm(e.natural) !== norm(jp) ? ` Plus naturel : ${e.natural}` : ''
     out.push({ jp, kana, fr: e.fr.trim(), note: `会話 · ${e.point ? `${e.point} · ` : ''}${said}${e.explain}${nat}`.trim() })
@@ -64,8 +76,8 @@ export function applyToMemory(m: KaiwaMemory, s: Snapshot, scene: string, mode: 
 /** v1.37 : une idée de phrase (là où il a bloqué) devient une carte perso. null si déjà dans ses cartes. */
 export function hintToCard(h: Hint, custom: Record<string, CustomCard>): NewCard | null {
   const jp = (h.full || '').trim()
-  if (!jp || !h.fr) return null
+  if (!isJapanese(jp) || !h.fr) return null
   const have = new Set(Object.values(custom).filter((c) => !c.del).map((c) => norm(c.jp)))
   if (have.has(norm(jp))) return null
-  return { jp, kana: (h.kana || '').trim(), fr: h.fr.trim(), note: `会話 · là où tu as bloqué${h.point ? ` · ${h.point}` : ''} · commence par 「${h.start.replace(/[…\.]+$/, '')}…」` }
+  return { jp, kana: cleanKana(h.kana || ''), fr: h.fr.trim(), note: `会話 · là où tu as bloqué${h.point ? ` · ${h.point}` : ''} · commence par 「${h.start.replace(/[…\.]+$/, '')}…」` }
 }
