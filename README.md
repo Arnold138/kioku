@@ -7,7 +7,7 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 ## Nouveautés de la version 1.72 — Des traductions vérifiées, et « À ne pas confondre »
 
 - **はやい corrigé.** 速い veut dire **rapide**, 早い veut dire **tôt**. Les phrases sous la carte étaient mélangées entre les deux : chaque mot a maintenant seulement **ses phrases à lui**. Pareil pour tous les mots qui se prononcent de la même façon.
-- **« À ne pas confondre », au dos des cartes.** 危険 et 危ない, tous les かける, 見る et 診る… Environ **1 400 mots** ont une courte explication qui dit **quand utiliser lequel**. Quand il y a beaucoup de mots proches, « Voir les autres » les déplie.
+- **« À ne pas confondre », au dos des cartes.** 危険 et 危ない, tous les かける, 見る et 見える… Environ **1 400 mots** ont une courte explication qui dit **quand utiliser lequel**. Quand il y a beaucoup de mots proches, « Voir les autres » les déplie.
 - **Deux mots n'ont plus jamais la même traduction.** La précision est entre parenthèses sur la carte, et la voix française la lit aussi.
 - **Tout a été relu** : mots, phrases, exemples, jeux et examens. Des lectures fausses et des questions à deux bonnes réponses ont été corrigées dans les examens.
 - **Un correcteur permanent.** Chaque nouveau mot ou nouvelle phrase doit passer par l'agent « correcteur » : sinon les tests bloquent la publication.
