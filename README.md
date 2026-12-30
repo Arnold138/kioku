@@ -8,9 +8,9 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 
 - **割れる ou 割る ?** Au dos des cartes de verbes, tu vois maintenant le verbe et **son jumeau**, avec la même chose : コップ**が**割れた, le verre s'est cassé, et コップ**を**割った, j'ai cassé le verre.
 - **Ton verbe est en plus clair**, et la petite particule が ou を ressort en couleur : c'est elle qui fait la différence.
-- **Touche une phrase pour l'entendre.** **51 paires**, sur près de 100 cartes.
+- **Touche une phrase pour l'entendre.** **51 paires**, sur 102 cartes.
 
-**À savoir** : rien à régler et aucun bouton en plus. Les autres cartes ne changent pas. Marche sans réseau, sans demande à Google.
+**À savoir** : rien à régler et aucun bouton en plus. Les autres cartes ne changent pas. Marche sans réseau, sans demande à Google. Toutes les phrases ont été relues par un agent correcteur, qui a aussi repris six phrases des jeux de la v1.70.
 
 **Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.71` prise au premier lancement. Rien de nouveau n'est gardé dans la progression.
 
