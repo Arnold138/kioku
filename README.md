@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.70 — À qui tu parles, et les mots qui bougent
+
+- **« À qui tu parles ? »** : la même demande, à **ton ami**, à **une passante** ou à **ton patron**. Tu choisis la phrase qui va, puis tu entends les trois à la suite. **15 situations** : demander une photo, arriver en retard, emprunter un stylo, refuser.
+- **« Les mots qui bougent »** : ふわふわ flotte, ぐらぐら tremble, ざあざあ tombe. Tu entends le mot dans une phrase, tu le vois bouger, et tu trouves son sens. **24 mots** sur le temps, le corps, les gens et les textures.
+- **Où les trouver** : dans **Réviser**, bouton **« Jeux »**, tout en haut.
+
+**À savoir** : être un peu trop poli avec une passante compte juste, comme en vrai. Les phrases sont affichées en kana. Les deux jeux marchent sans réseau, n'utilisent pas Google, et ne se chargent que quand tu les ouvres. Si « Réduire les animations » est activé sur l'iPhone, les mots restent immobiles.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.70` prise au premier lancement. Les parties sont rangées dans l'historique (`qp:` et `mq:`).
+
 ## Nouveautés de la version 1.69.1 — Des corrections plus sûres
 
 - **Sora ne contredit plus la phrase qu'il vient de te donner.** Si tu répètes mot pour mot son modèle, il continue la conversation au lieu de t'arrêter.

@@ -2203,3 +2203,74 @@ a { color: var(--accent); }
 .pn .an-told b + small::first-letter { text-transform: uppercase; }
 @media (max-height: 760px) { .pn-wall { gap: 14px; padding-bottom: 12px; } .pn-sign { height: 104px; } .pn-sign.wood { margin-top: 26px; } .pn-sign[data-n='1'] { --k: 72px; } .pn-sign[data-n='2'] { --k: 66px; } }
 @media (max-height: 600px) { .pn-sign { height: 84px; --k: 52px; } .pn-sign[data-n='4'] { --k: 48px; } .pn-sign[data-n='1'], .pn-sign[data-n='2'] { --k: 56px; } .pn-wall { gap: 10px; } .pn-sign.wood { margin-top: 20px; } .pn-wall:has(+ .an-told) { padding-bottom: 4px; } .pn-wall:has(+ .an-told) p { display: none; } .pn-wall:has(+ .an-told) .pn-sign { --k: 44px; height: 70px; } .pn .an-told small { margin-top: 0; font-size: 15px; } .pn .an-told small b { font-size: 16px; } .pn .sp-foot { padding-top: 6px; } }
+
+/* v1.70 : « Les mots qui bougent » : une lettre après l'autre, avec transform et opacity seulement (rien à recalculer) */
+.mq-word { flex: 1 1 auto; min-height: 96px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: min(68px, 17vw); line-height: 1; white-space: nowrap; }
+.mq-word:has(+ .an-told) { flex: 0 0 200px; }
+.mq-word i { display: inline-block; font-style: normal; transform-origin: 50% 85%; animation: 2s ease-in-out calc(var(--i) * 0.14s) infinite; }
+.mv-fall i { animation-name: mv-fall; animation-duration: 0.75s; animation-timing-function: linear; animation-delay: calc(var(--i) * -0.23s); }
+.mv-drip i { animation-name: mv-drip; animation-duration: 2.4s; animation-delay: calc(var(--i) * 0.6s); }
+.mv-rumble i { animation-name: mv-rumble; animation-duration: 1.5s; }
+.mv-twinkle i { animation-name: mv-twinkle; animation-duration: 1.5s; animation-delay: calc(var(--i) * -0.55s); }
+.mv-shake i { animation-name: mv-shake; animation-duration: 0.36s; animation-delay: calc(var(--i) * -0.13s); }
+.mv-shine i { animation-name: mv-shine; }
+.mv-shrink i { animation-name: mv-shrink; }
+.mv-fade i { animation-name: mv-fade; animation-duration: 2.8s; }
+.mv-throb i { animation-name: mv-throb; animation-duration: 1.1s; animation-delay: 0s; }
+.mv-sway i { animation-name: mv-sway; animation-duration: 2.6s; }
+.mv-droop i { animation-name: mv-droop; animation-duration: 3.4s; }
+.mv-beat i { animation-name: mv-beat; animation-duration: 0.9s; animation-delay: 0s; }
+.mv-bounce i { animation-name: mv-bounce; animation-duration: 1.4s; }
+.mv-jitter i { animation-name: mv-shake; animation-duration: 0.22s; animation-delay: calc(var(--i) * -0.09s); }
+.mv-jump i { animation-name: mv-jump; animation-duration: 0.9s; }
+.mv-float i { animation-name: mv-float; animation-duration: 3s; animation-delay: calc(var(--i) * -0.5s); }
+.mv-run i { animation-name: mv-run; animation-duration: 0.7s; animation-delay: calc(var(--i) * 0.08s); }
+.mv-breathe i { animation-name: mv-breathe; animation-duration: 4s; animation-delay: 0s; }
+.mv-stretch i { animation-name: mv-stretch; animation-duration: 1.7s; animation-delay: 0s; }
+.mv-crack i { animation-name: mv-crack; animation-duration: 1.2s; animation-timing-function: steps(1); }
+.mv-slide i { animation-name: mv-slide; animation-duration: 2.4s; animation-delay: calc(var(--i) * 0.1s); }
+.mv-stick i { animation-name: mv-stick; animation-duration: 2.2s; }
+.mv-steam i { animation-name: mv-steam; animation-duration: 1.8s; }
+@keyframes mv-fall { 0% { transform: translateY(-44px); opacity: 0; } 25%, 75% { opacity: 1; } 100% { transform: translateY(44px); opacity: 0; } }
+@keyframes mv-drip { 0% { transform: translateY(-40px); opacity: 0; } 18% { transform: none; opacity: 1; } 24% { transform: scale(1.14, 0.8); } 32%, 88% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes mv-rumble { 0%, 100% { transform: translateX(-7px) rotate(-14deg); } 50% { transform: translateX(7px) rotate(14deg); } }
+@keyframes mv-twinkle { 0%, 100% { transform: none; opacity: 1; } 50% { transform: scale(0.82) rotate(8deg); opacity: 0.35; } }
+@keyframes mv-shake { 0%, 100% { transform: translateX(-5px) rotate(-5deg); } 50% { transform: translateX(5px) rotate(5deg); } }
+@keyframes mv-shine { 0%, 60%, 100% { transform: none; opacity: 0.8; } 25% { transform: scale(1.16); opacity: 1; } }
+@keyframes mv-shrink { 0%, 100% { transform: none; } 50% { transform: scale(0.62, 0.74); } }
+@keyframes mv-fade { 0%, 100% { transform: none; opacity: 1; } 60% { transform: scaleY(0.86); opacity: 0.3; } }
+@keyframes mv-throb { 0%, 50%, 100% { transform: none; } 14% { transform: scale(1.18); } }
+@keyframes mv-sway { 0%, 100% { transform: translateX(-10px) rotate(-11deg); } 50% { transform: translateX(10px) rotate(11deg); } }
+@keyframes mv-droop { 0%, 100% { transform: none; } 45%, 75% { transform: translateY(12px) rotate(17deg) scaleY(0.8); } }
+@keyframes mv-beat { 0%, 36%, 100% { transform: none; } 12% { transform: scale(1.2); } 24% { transform: scale(1.02); } 30% { transform: scale(1.12); } }
+@keyframes mv-bounce { 0%, 100% { transform: rotate(-6deg); } 50% { transform: translateY(-10px) rotate(6deg); } }
+@keyframes mv-jump { 0%, 100% { transform: scale(1.08, 0.88); } 45% { transform: translateY(-34px) scale(0.96, 1.08); } }
+@keyframes mv-float { 0%, 100% { transform: translateY(12px) rotate(-4deg); } 50% { transform: translateY(-12px) rotate(4deg); } }
+@keyframes mv-run { 0%, 100% { transform: none; } 40% { transform: translateY(-9px) scale(1.06); } }
+@keyframes mv-breathe { 0%, 100% { transform: none; opacity: 0.6; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes mv-stretch { 0%, 100% { transform: scale(1.12, 0.8); } 50% { transform: scale(0.9, 1.26); } }
+@keyframes mv-crack { 0%, 100% { transform: none; } 30% { transform: translateY(-4px) rotate(-9deg); } 45% { transform: translateY(3px) rotate(7deg); } 60% { transform: rotate(-4deg); } 75% { transform: none; } }
+@keyframes mv-slide { 0%, 100% { transform: translateX(-20px) skewX(12deg); } 50% { transform: translateX(20px) skewX(-12deg); } }
+@keyframes mv-stick { 0%, 20%, 100% { transform: none; } 60% { transform: scaleY(1.42); } 68% { transform: scaleY(0.88); } 76% { transform: none; } }
+@keyframes mv-steam { 0%, 100% { transform: scaleY(0.96); } 50% { transform: translateY(-8px) skewX(7deg) scaleY(1.1); } }
+@media (prefers-reduced-motion: reduce) { .mq-word i { animation: none; } }
+.mq .sp-ask .mq-say { min-height: 48px; margin: 0 0 6px; padding: 6px 12px; background: none; box-shadow: none; text-align: center; font-size: 19px; line-height: 1.45; word-break: keep-all; }
+.qp .sp-ask b, .qp .an-told button b { word-break: keep-all; }
+/* « À qui tu parles ? » */
+.qp-row { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 20px 12px; color: #fff; }
+.qp-row:has(+ .an-told) { flex: none; }
+.qp-row figure { flex: 1; max-width: 110px; margin: 0; text-align: center; opacity: 0.32; transition: opacity 0.2s; }
+.qp-row figure.on { opacity: 1; }
+.qp-row svg { display: block; width: 100%; height: min(17vh, 142px); }
+.qp-row figcaption { margin-top: 8px; font-size: 15px; white-space: nowrap; }
+.qp-row .on figcaption { font-weight: 700; }
+.qp-row:has(+ .an-told) svg { height: min(12vh, 100px); }
+.qp .an-told button { transition: background 0.2s; }
+.qp .an-told button small { margin: 0 0 2px; font-size: 15px; }
+.qp .an-told button.on { box-shadow: inset 0 0 0 1.5px #ffb27a; }
+.qp .an-told button.on small { color: #ffb27a; }
+.qp .an-told button.say { background: #1d4358; }
+.qp .an-told button.on .qp-tip { margin: 4px 0 0; word-break: keep-all; color: #ffffffd1; }
+.mq .till-top h2 { font-size: 26px; }
+@media (max-width: 360px) { .mq .till-top h2 { font-size: 21px; } .qp .till-top h2 { font-size: 26px; } }
+@media (max-height: 700px) { .mq-word:has(+ .an-told) { flex-basis: 140px; } .qp-row svg { height: 13vh; } .qp-row:has(+ .an-told) svg { height: 9vh; } .qp-row figcaption { margin-top: 4px; } .games button { min-height: 68px; padding: 8px 18px; } }

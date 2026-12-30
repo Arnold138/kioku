@@ -20,7 +20,9 @@ const OrderGame = lazy(() => import('./OrderGame').catch((): { default: (p: { on
 const StationGame = lazy(() => import('./StationGame').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
 const Spoken = lazy(() => import('./Spoken').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
 const SignGame = lazy(() => import('./SignGame').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
-const PLAY: Record<GameId, typeof Till> = { till: Till, order: OrderGame, station: StationGame, signs: SignGame, spoken: Spoken }
+const WhomGame = lazy(() => import('./WhomGame').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
+const MoveGame = lazy(() => import('./MoveGame').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
+const PLAY: Record<GameId, typeof Till> = { whom: WhomGame, moves: MoveGame, till: Till, order: OrderGame, station: StationGame, signs: SignGame, spoken: Spoken }
 const Look = lazy(() => import('./Look').catch((): { default: (p: { onClose: () => void }) => JSX.Element } => ({ default: () => <></> })))
 
 const REVIEW: Filter = { ...ALL, scope: 'review' }
