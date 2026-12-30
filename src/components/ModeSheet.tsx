@@ -50,13 +50,17 @@ const HORN = <Line><path d="M4 9.5v5h3.5l5 4V5.5l-5 4zM16 9q2 3 0 6M18.8 6.5q4 5
 const SIGN = <Line><rect x="4" y="9" width="16" height="10.5" rx="2" /><path d="M7 9l5-5 5 5M8 14.2h8" /></Line>
 const BOWL = <Line><path d="M5 8h9v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM14 10h2.5a2.5 2.5 0 0 1 0 6H14M8 4.5v0M11 4.5v0" /></Line>
 const CHAT = <Line><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z" /></Line>
+const WAVE = <Line><path d="M3 9.500q3-4 6 0t6 0 6 0M3 15.500q3-4 6 0t6 0 6 0" /></Line>
+const DUO = <Line><circle cx="8.500" cy="8" r="3.500" /><path d="M2.500 19.500q.5-5.500 6-5.500t6 5.500" /><circle cx="16.500" cy="9" r="2.700" /><path d="M17 14.200q4.200.2 4.500 4.500" /></Line>
 const PHONES = <Line><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4.5" height="6" rx="2" /><rect x="16.5" y="14" width="4.5" height="6" rx="2" /></Line>
 
 const CROSS = <Line><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Line>
 
 /** v1.66 : les jeux d'écoute et d'oral, au même endroit. */
-export type GameId = 'station' | 'signs' | 'order' | 'till' | 'spoken'
+export type GameId = 'whom' | 'moves' | 'station' | 'signs' | 'order' | 'till' | 'spoken'
 export const GAMES: Array<{ id: GameId; icon: JSX.Element; title: string; text: string }> = [
+  { id: 'whom', icon: DUO, title: 'À qui tu parles ?', text: 'Ami, inconnue ou patron' },
+  { id: 'moves', icon: WAVE, title: 'Les mots qui bougent', text: 'ふわふわ flotte, ぐらぐら tremble' },
   { id: 'station', icon: HORN, title: 'Les annonces', text: 'À la gare, savoir quoi faire' },
   { id: 'signs', icon: SIGN, title: 'Les panneaux', text: 'Dans la rue, les reconnaître' },
   { id: 'order', icon: BOWL, title: 'La commande', text: 'Commander à voix haute' },
@@ -152,7 +156,7 @@ export function ModeSheet({ counts, onPick, onClose, onQuick, onMore, situations
   )
 }
 
-/** v1.66 — « Jeux » : les quatre jeux, dans le même verre que le choix de la situation. */
+/** v1.66 — « Jeux » : les jeux, dans le même verre que le choix de la situation. */
 export function GamePicker({ onBack, onPick }: { onBack: () => void; onPick: (id: GameId) => void }) {
   return createPortal(
     <motion.div className="situ mode-glass" role="dialog" aria-label="Jeux" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>

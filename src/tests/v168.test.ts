@@ -48,7 +48,8 @@ describe('v1.68 — Les panneaux', () => {
     expect(signActs(SIGNS[0]).filter((a) => a.ok).map((a) => a.t)).toEqual([SIGNS[0].acts[0]])
   })
   it('dans Jeux, chargé seulement à l’ouverture', () => {
-    expect(GAMES.map((g) => g.title)).toEqual(['Les annonces', 'Les panneaux', 'La commande', 'À la caisse', 'Le vrai parlé'])
+    // v1.70 : deux jeux ajoutés en haut, ceux-ci gardent leur ordre
+    expect(GAMES.map((g) => g.title).slice(-5)).toEqual(['Les annonces', 'Les panneaux', 'La commande', 'À la caisse', 'Le vrai parlé'])
     expect(homeSrc).toContain("lazy(() => import('./SignGame')")
     expect(homeSrc).toMatch(/PLAY[^\n]*\bsigns: SignGame/)
     expect(storeSrc).not.toMatch(/panneaux\.json|from '\.\/(signs|rounds)'/)
