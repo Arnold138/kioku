@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.69.1 — Des corrections plus sûres
+
+- **Sora ne contredit plus la phrase qu'il vient de te donner.** Si tu répètes mot pour mot son modèle, il continue la conversation au lieu de t'arrêter.
+- **Une correction abîmée n'est plus lue.** Il arrive, très rarement, que Google renvoie une correction avec du code au milieu du japonais. Kioku la jette, au lieu de t'apprendre une phrase fausse.
+- **Tes vraies fautes sont toujours reprises**, y compris quand tu répètes le modèle en te trompant, ou avec une mauvaise prononciation.
+
+**À savoir** : aucune demande de plus à Google, rien ne ralentit.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.69.1` prise au premier lancement.
+
 ## Nouveautés de la version 1.69 — Les cases sur les mots
 
 - **かな et rōmaji à cocher sur les cartes de mots**, comme sur les phrases. Décoche tout pour lire directement les kanji et les kana, coche si tu as besoin d'aide.

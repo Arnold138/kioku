@@ -16,7 +16,7 @@ import { backNote, threadNote, carCommand, carTalk, REVIEWING, UNHEARD, type Car
 import { CarEar } from './carear'
 import { tripNote, type Take } from './trip'
 import { cutAloud, aloudNote } from './aloud'
-import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, doubtful, speaksFrench, type CheckResult } from './struggle'
+import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, doubtful, broken, speaksFrench, type CheckResult } from './struggle'
 
 
 /** v1.45.2 : la limite gratuite de Google (quota, 429) */
@@ -269,7 +269,7 @@ export class KaiwaSession {
   private turnChecked = false
   // v1.44.2 : la vérification part dès qu'il se tait, et la réponse de Sora attend son verdict (2,5 s au plus)
   private checkSeq = 0
-  private pending: { seq: number; done: boolean; result: CheckResult | null } | null = null
+  private pending: { seq: number; done: boolean; result: CheckResult | null; sora: string } | null = null
   private lastVoice = 0
   private spoke = false
   /** v1.45.4 : début de sa phrase, dernière réaction de Gemini, phrase déjà renvoyée une fois */
@@ -1332,12 +1332,13 @@ export class KaiwaSession {
       const audio = t.wav ? toBase64(t.wav) : undefined
       // v1.44.1 : le correcteur écoute sa phrase en même temps (pas de temps perdu quand tout va bien)
       const sora = this.history.filter((h) => h.role === 'model').pop()?.text ?? ''
-      const [r0, chk] = await Promise.all([
+      const [r0, chk0] = await Promise.all([
         call<StrictReply>('strict', { system: this.o.system, history: this.history, audio, mime: 'audio/wav', text, sec: Math.round((t.sec ?? 0) + 6) }),
         audio && !this.s.explaining ? call<CheckResult>('check', { audio, mime: 'audio/wav', sora, level: this.lv.level, jlpt: this.s.jlpt, weak: this.o.weak, goals: this.o.goals }).catch(() => null) : Promise.resolve(null),
       ])
       let r = r0
-      this.countGoals(chk, this.turnNo)
+      this.countGoals(chk0, this.turnNo)
+      const chk = chk0 && broken(chk0) ? null : chk0
       const wrong = !this.s.explaining && needsPause(chk)
       const heard = oral((r.heard ?? '').trim())
       if (this.s.explaining && heard && saysDone(heard) && !asksExplain(heard)) this.set({ explaining: false })
@@ -1617,7 +1618,7 @@ export class KaiwaSession {
 
   /** v1.44.2 : le correcteur écoute sa dernière phrase (Direct) dès qu'il se tait. */
   private startCheck() {
-    const p = { seq: ++this.checkSeq, done: false, result: null as CheckResult | null }
+    const p = { seq: ++this.checkSeq, done: false, result: null as CheckResult | null, sora: this.lastSora() }
     this.pending = p
     if (this.helpPending && !this.s.explaining && !this.turnActed) { p.done = true; this.answerHelp(); return }
     const turn = this.turnNo
@@ -1628,10 +1629,12 @@ export class KaiwaSession {
     })
   }
 
+  private lastSora() { return [...this.s.lines].reverse().find((l) => l.who === 'sora' && l.done)?.text ?? '' }
+
   private async check(chunks: ArrayBuffer[], heard: string): Promise<CheckResult | null> {
     if (this.s.explaining || this.turnActed || (/[a-zàâçéèêîôûù]{4,}/i.test(heard) && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(heard))) return null
     if (chunks.length < 5 && !heard) return null
-    const sora = [...this.s.lines].reverse().find((l) => l.who === 'sora' && l.done)?.text ?? ''
+    const sora = this.lastSora()
     const t0 = Date.now()
     const note = (ms: number) => { this.s = { ...this.s, checks: [...(this.s.checks ?? []), ms] } }
     try {
@@ -1647,6 +1650,15 @@ export class KaiwaSession {
   private onCheck(c: CheckResult | null, turn = this.turnNo, waited = false) {
     if (this.closed) return
     const heard = this.heardIn[turn] ?? ''
+    if (c && broken(c)) {
+      // v1.69.1 : rien n'est jugé, donc les fautes notées par Sora comptent
+      this.s = { ...this.s, doubts: (this.s.doubts ?? 0) + 1 }
+      this.lastCheck = null
+      this.countGoals(c, turn)
+      if (turn === this.turnNo) this.releaseGate()
+      else this.sendGoal()
+      return
+    }
     if (needsPause(c) && !this.s.explaining && !this.turnActed) {
       // v1.66.1 : la transcription peut arriver un peu après le verdict
       if (!heard.trim() && !waited) {
@@ -1654,7 +1666,7 @@ export class KaiwaSession {
         setTimeout(() => { if (this.pending === p) this.onCheck(c, turn, true) }, 1000)
         return
       }
-      if (doubtful(c, heard)) {
+      if (doubtful(c, heard, this.pending?.sora)) {
         this.s = { ...this.s, doubts: (this.s.doubts ?? 0) + 1 }
         this.lastCheck = null
         this.countGoals(c, turn)
