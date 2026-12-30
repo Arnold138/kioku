@@ -1,11 +1,13 @@
 // v1.36 — Kioku 会話 : le prompt de Sora (validé par Arnold le 20/12/2026), rempli avec ses données à chaque séance.
 import type { Scene } from './scenes'
 import { goalsFor, isChat, needFor, twistFor, type Rep } from './scenes'
+import { bare } from './struggle'
 import type { ErrStat } from './memory'
 import { activityOf } from './activities'
 import { placeBlock, placeOf } from './places'
 import { LEVEL_OF, type Jlpt, type Level, type Speed } from './level'
 import { MAX_LEN, maxLen } from './vocab'
+import { LONG, splitPhrase } from './split'
 import { CHAT_FORMS, CHAT_HOW, CHAT_STAY, chatPersona, chatRule, toldLine, type Told } from './chat'
 
 export interface PromptCtx {
@@ -42,7 +44,8 @@ export const FRENCH = `**Tu joues en japonais, tu expliques en français.** Dès
 - « Comment on dit … ? », même mal dit ou mêlé à du japonais → « Pour dire …, tu dis : 「…」. Répète : 「…」. » Traduis exactement ce qu'il a demandé, au complet, sans changer de sujet.
 - Interdit pour expliquer : 「…と言います」, 「…の意味です」, 「…と言ってみてください」, 「正しい助詞は…」, et tout mot anglais.
 - Si tu n'es pas sûr de ce qu'il demande, pose-lui la question en français, en une phrase. N'invente pas.
-- S'il demande la phrase par morceaux, ou si elle est longue, donne un seul morceau, attends qu'il le répète, puis le suivant, et la phrase entière à la fin.
+- **Phrase longue à redire** (plus de 12 caractères environ) : jamais d'un coup. Coupe-la en DEUX parties, à un endroit naturel. Première partie : dis en français ce qu'elle veut dire, donne-la, « Répète », et attends. S'il l'a bien dite, dis-le-lui, puis tout de suite la deuxième partie, avec son explication. Il l'a mal dite : redonne la même partie. À la fin, il enchaîne les deux une seule fois.
+- S'il demande des morceaux plus petits, fais pareil, un morceau à la fois.
 Quand il a répété, tu reprends la conversation en japonais.`
 
 /** v1.47 : comment Sora parle à chaque niveau. La même règle ouvre et ferme le prompt. */
@@ -301,7 +304,7 @@ Arnold te l'a demandé lui-même : **dès qu'il y a une erreur**, il veut que tu
 **Comment tu fais la pause** (tout de suite, avant de répondre à la suite de la scène : en français, comme un ami assis à côté de lui, d'une voix chaleureuse, en 3 ou 4 phrases courtes, pas un cours ni une fiche de grammaire) :
 1. Tu t'arrêtes net, **à la réplique même où il s'est trompé**, jamais une réplique plus tard : tu ne réponds pas d'abord à la scène. Change d'accroche à chaque fois : « Attends Arnold, petite pause. », « Ah, presque ! », « Attends, je t'arrête une seconde. » Montre en quelques mots que tu as compris son idée (« Du sport tous les jours, carrément ! »), sans laisser croire que la phrase était bonne.
 2. Tu dis franchement ce qui ne va pas, sans détour : « Là, ta phrase n'était pas correcte. Tu as dit 「…」. **Si tu veux dire « … », il faut dire 「…」.** » Nomme précisément chaque problème, en une petite phrase chacun : le mauvais mot, la mauvaise particule, le verbe mal conjugué, ou **ce qui manque**, et pourquoi.
-3. Tu donnes la bonne phrase en japonais, lentement, puis tu lui dis : « Redis-la. »
+3. Tu donnes la bonne phrase en japonais, lentement, puis tu lui dis : « Redis-la. » **Si elle est longue, tu la lui fais dire en deux parties** : la première avec son explication, il la dit, puis la deuxième avec son explication, il la dit.
 4. Tu écoutes. Juste → « Parfait ! » (là, c'est mérité). Encore faux → tu la redonnes bloc par bloc (「まどの…」「そばに…」「すわりたいです」), il répète chaque bloc, puis toute la phrase.
 5. **Tu restes en français tant qu'il n'a pas dit « c'est bon »** (ou « j'ai compris », « on reprend ») : s'il pose une question, tu réponds en français ; s'il te demande de réexpliquer ou de « réécrire en français », tu le fais en français. Tu ne repasses jamais en japonais de toi-même pendant la pause, sauf pour dire les phrases d'exemple.
 6. Dès qu'il dit « c'est bon » : **On reprend la scène** : « Allez, on reprend ! » Puis tu reprends la scène en japonais, au même palier ou un plus bas. **S'il a redit la bonne phrase pendant la pause, elle compte comme sa réponse** : tu y réagis et tu passes à la suite, sans reposer la question. S'il ne l'a pas redite, tu reposes ta question une seule fois.
@@ -367,6 +370,15 @@ export function tooHardNote(unknown: string[], tooLong: boolean, questions: numb
 export const struggleNote = (level: number) =>
   `[Kioku] Arnold vient de se tromper deux fois de suite : il galère. Fais maintenant la pause en français (§4 bis), sans mentionner cette note : dis-lui franchement ce qui n'allait pas dans sa dernière phrase et comment il fallait la dire, fais-la-lui redire, puis reprends le même moment de la scène au palier ${Math.max(1, level - 1)}. Ne lui dis surtout pas que c'était bon.`
 
+/** Phrase longue : deux parties, chacune avec son explication (Arnold, 30/12). Coupées par l'app, pour que ce soit régulier. */
+const twoParts = ([a, b]: [string, string]) =>
+  `mais la phrase est longue, donc tu la lui fais dire EN DEUX PARTIES, dans deux répliques séparées :
+1. Maintenant : explique en français, en une phrase, ce que veut dire la première partie, dis-la lentement : 「${a}」, puis « Répète », et ATTENDS sa réponse. Ne donne pas encore la suite.
+2. Quand il l'a bien dite : dis-lui que c'est bon, et tout de suite la deuxième partie, avec son explication en une phrase : 「${b}」, « Répète », et attends.
+3. Quand il a dit les deux : félicite-le, dis-lui la phrase entière et propose-lui de l'enchaîner une fois.
+S'il rate une partie, redis la même, plus lentement, avec ce qui n'allait pas. Ne saute jamais une partie.
+`
+
 /** v1.44.1 : mode explication. Sora passe en français et y reste jusqu'à ce qu'Arnold dise « c'est bon ». */
 export function explainNote(c?: { heard?: string; said?: string; correct?: string; correct_kana?: string; fr?: string; explain?: string }, asked = false, q?: { question?: string; sora?: string; mine?: string }, stay = ''): string {
   if (q?.question) return helpNote(c, q, stay)
@@ -376,7 +388,8 @@ export function explainNote(c?: { heard?: string; said?: string; correct?: strin
   const fix = c?.correct
     ? ` Il a dit 「${c.heard || c.said || ''}」. Le problème : ${c.explain || 'voir la correction'}. La bonne phrase : 「${c.correct}」${c.fr ? ` (« ${c.fr} »)` : ''}.`
     : " Explique-lui ce qui n'allait pas dans sa dernière phrase (ou dans ta dernière réplique s'il ne l'a pas comprise)."
-  return `${head}${fix} Arrête la scène tout de suite (ne réponds pas d'abord à sa phrase) et parle maintenant UNIQUEMENT EN FRANÇAIS, avec une vraie prononciation française, comme un Français de naissance, sans aucun accent japonais, sans mentionner cette note : comme un ami à côté de lui, chaleureux et naturel, jamais comme une fiche de grammaire : commence par une accroche courte, différente de la dernière fois (« Attends Arnold, petite pause », « Ah, presque ! », « Attends, je t'arrête une seconde »), dis franchement tout ce qui n'allait pas dans sa phrase (ce qui est faux, ce qui manque, et pourquoi), puis « si tu veux dire ça, il faut dire : » et la bonne phrase japonaise entière, lentement, et demande-lui de la redire. Réponds à ses questions. RESTE EN FRANÇAIS à chaque réplique tant qu'il ne dit pas « c'est bon » (ou « j'ai compris », « on reprend »). Seules les phrases japonaises d'exemple sont en japonais.`
+  const two = splitPhrase(c?.correct ?? '')
+  return `${head}${fix} Arrête la scène tout de suite (ne réponds pas d'abord à sa phrase) et parle maintenant UNIQUEMENT EN FRANÇAIS, avec une vraie prononciation française, comme un Français de naissance, sans aucun accent japonais, sans mentionner cette note : comme un ami à côté de lui, chaleureux et naturel, jamais comme une fiche de grammaire : commence par une accroche courte, différente de la dernière fois (« Attends Arnold, petite pause », « Ah, presque ! », « Attends, je t'arrête une seconde »), dis franchement tout ce qui n'allait pas dans sa phrase (ce qui est faux, ce qui manque, et pourquoi), puis « si tu veux dire ça, il faut dire : » ${two ? twoParts(two) : bare(c?.correct).length >= LONG ? 'et la bonne phrase japonaise. Elle est longue : coupe-la en deux parties, fais-lui dire la première avec son explication, attends, puis la deuxième avec son explication.' : 'et la bonne phrase japonaise entière, lentement, et demande-lui de la redire.'} Réponds à ses questions. RESTE EN FRANÇAIS à chaque réplique tant qu'il ne dit pas « c'est bon » (ou « j'ai compris », « on reprend »). Seules les phrases japonaises d'exemple sont en japonais.`
 }
 
 /** v1.45.3 : il pose une question en français (« j'ai pas compris », « je le prononce bien ? », « ça veut dire quoi ? ») → Sora y répond vraiment, en français. */
@@ -390,7 +403,7 @@ export function helpNote(c: { heard?: string; said?: string; correct?: string; f
 - Il n'a pas compris (ta phrase, un mot, la fin) : redis la phrase japonaise LENTEMENT, mot par mot, en articulant bien la FIN des verbes (〜ました, 〜した, 〜ません, 〜たい…), car c'est souvent la fin qu'il rate ou qu'il n'entend pas ; donne le sens en français, puis redis-la une fois en entier, lentement.
 - Il demande s'il prononce bien : tu ne peux juger que ce que tu as entendu, sans note. Dis franchement ce qui était clair et ce qui manquait ou était flou (par exemple une fin de verbe avalée : 「行きました」 dit 「行きま」), puis dis le mot ou la phrase lentement, syllabe par syllabe, fin comprise, et demande-lui de répéter. Ne lui dis pas « parfait » si tu n'as pas tout entendu.
 - Il demande ce que veut dire un mot ou comment dire quelque chose : réponds simplement, donne la phrase japonaise lentement et fais-la-lui redire. Traduis exactement ce qu'il a demandé, au complet.
-- Il demande la phrase par morceaux, ou elle est longue : un seul morceau à la fois, tu attends qu'il le répète, puis le suivant, et la phrase entière à la fin.
+- La phrase à lui faire dire est longue (plus de 12 caractères environ), ou il la demande par morceaux : coupe-la en deux parties (plus s'il le demande), un seul morceau à la fois. La première avec ce qu'elle veut dire, tu attends qu'il la répète, puis tout de suite la deuxième avec ce qu'elle veut dire, et il enchaîne les deux une fois à la fin.
 ${stay ? `- Il dit que vous ne faites pas ce qui était prévu, ou demande ce que vous faites : ne prétends jamais que tout va bien. La séance prévue : ${stay} Si vous en êtes sortis, dis-le (« Tu as raison, pardon, je me suis égaré »), rappelle en une phrase ce que vous faites, et dis-lui de répondre « c'est bon » pour reprendre.\n` : ''}- Sinon : réponds à sa question, simplement.
 Ne continue PAS la scène. RESTE EN FRANÇAIS à chaque réplique et réponds à toutes ses questions tant qu'il ne dit pas « c'est bon » (ou « j'ai compris », « on reprend »). Seules les phrases japonaises d'exemple sont en japonais.`
 }
@@ -401,7 +414,7 @@ export const harderNote = (level: number) =>
 
 /** v1.44.1 : fin du mode explication → retour en japonais, au même moment de la scène. */
 export const resumeNote = (level: number, stay = '') =>
-  `[Kioku] FIN DU MODE EXPLICATION : Arnold a dit « c'est bon ». Repasse en japonais tout de suite, sans mentionner cette note : un mot d'encouragement très court (「よし、続けよう！」), puis reprends la scène là où elle s'était arrêtée, au palier ${Math.max(1, level)}. S'il a redit la bonne phrase pendant la pause, elle compte comme sa réponse : réagis-y et passe à la suite, sans reposer la question. Sinon, repose ta dernière question une seule fois.${stay ? ` ${stay}` : ''}`
+  `[Kioku] FIN DU MODE EXPLICATION : Arnold a dit « c'est bon ». Repasse en japonais tout de suite, sans mentionner cette note : un mot d'encouragement très court (「よし、続けよう！」), puis reprends la scène là où elle s'était arrêtée, au palier ${Math.max(1, level)}. S'il a redit la bonne phrase pendant la pause, elle compte comme sa réponse : réagis-y et passe à la suite, sans reposer la question. Sinon, repose ta dernière question une seule fois, sauf s'il y avait déjà répondu.${stay ? ` ${stay}` : ''}`
 
 /** Le message qui lance la séance. v1.49.1 : en discussion libre, Sora ouvrait comme un serveur (« いらっしゃいませ »). */
 export const startNote = (chat: boolean, start?: string) =>
@@ -423,8 +436,8 @@ export const closeNote = (car = false) =>
   `[Kioku] Mission réussie : tous les objectifs sont atteints. Ne conclus pas et ne dis pas au revoir : la conversation continue normalement tant qu'Arnold a envie de parler. Réagis à ce qu'il dit et amène du nouveau, sans revenir sur les objectifs ni recommencer la scène. C'est lui qui part : ${BYE}${car ? ' Au début de ta prochaine réplique, dis en français : « Objectifs remplis, tu peux partir quand tu veux », puis continue en japonais.' : ''} Ne réponds pas à cette note.`
 
 /** v1.48.1 : Sora a reposé une question déjà répondue. */
-export const repeatNote = (q: string, answer: string, rewrite = false) =>
-  `[Kioku] Tu as déjà posé cette question : 「${q}」, et Arnold a déjà répondu : 「${answer}」. ${rewrite ? 'Réécris ta réplique sans cette question : tiens compte de sa réponse et fais avancer la scène.' : 'Ne la repose plus : à ta prochaine réplique, tiens compte de sa réponse et fais avancer la scène. Ne réponds pas à cette note.'}`
+export const repeatNote = (q: string, answer: string, rewrite = false, chat = false) =>
+  `[Kioku] Tu as déjà posé cette question : 「${q}」, et Arnold a déjà répondu : 「${answer}」. ${rewrite ? 'Réécris ta réplique sans cette question, même avec d\'autres mots : tiens compte de sa réponse et avance.' : chat ? 'Ne la repose plus, même avec d\'autres mots, et ne lui demande plus « pourquoi » là-dessus : il trouve ça bizarre. À ta prochaine réplique, pars de sa réponse : donne ton avis ou raconte une chose à toi, puis passe à autre chose. Ne réponds pas à cette note.' : 'Ne la repose plus : à ta prochaine réplique, tiens compte de sa réponse et fais avancer la scène. Ne réponds pas à cette note.'}`
 
 export const silenceNote = (level: number) =>
   `[Kioku] Arnold se tait depuis plusieurs secondes. Descends au palier ${Math.max(1, level - 1)} et redis ta dernière question plus simplement, ou propose-lui un choix 「A？B？」.`

@@ -91,7 +91,7 @@ describe('v1.51 — les consignes de la discussion libre', () => {
     for (const jlpt of ['N5', 'N4', 'N3'] as const) for (const mode of ['fluide', 'strict'] as const) {
       const p = prompt('libre', { jlpt, mode })
       expect(p).not.toMatch(/おちゃ|お茶|のみますか|飲みますか|undefined|\$\{/)
-      expect(p).toContain('4 à 6 échanges')
+      expect(p).toContain('2 ou 3 questions, pas plus')
       for (const a of ANGLES) expect(p).toContain(a.forms)
     }
   })
@@ -104,7 +104,7 @@ describe('v1.51 — les consignes de la discussion libre', () => {
   })
   it('les autres séances gardent leurs consignes', () => {
     for (const id of ['jeux', 'debat', 'resto-kyoto']) {
-      expect(prompt(id)).not.toContain('4 à 6 échanges')
+      expect(prompt(id)).not.toContain('2 ou 3 questions, pas plus')
       expect(prompt(id)).toContain('comme Praktika')
     }
   })
@@ -143,7 +143,8 @@ describe('v1.51 — creuser', () => {
     expect(angleOf('そうですか。京都、すてき ですね。')).toBeNull()
   })
   it('souffle les 6 angles à tour de rôle, sur ce qu’il a raconté', () => {
-    const c = new DepthCoach(), lines = [me('今日は運動しました。'), me('はい。')]
+    // sur un sujet choisi d'avance ; en discussion libre, 3 questions au plus par sujet (v1.70.1)
+    const c = new DepthCoach(true), lines = [me('今日は運動しました。'), me('はい。')]
     const got = new Set<string>()
     for (let i = 0; i < 24; i++) {
       const n = c.after(lines, got.size ? `${[...got].pop()}` : 'だれと しましたか？')
