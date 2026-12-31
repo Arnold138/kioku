@@ -50,6 +50,19 @@ export const wantsHelp = (t: string) => asksExplain(t) || isFrench(t)
 export const saysDone = (t: string) =>
   /(c'?est bon|j'?ai compris|ok(ay)?\b|d'accord|on reprend|on continue|on y retourne|vas-?y|c'?est clair|わかった|わかりました|大丈夫)/i.test(t)
 
+/**
+ * v1.73.1 : « je n'ai pas dit ça », « tu m'as mal entendu » : la faute qu'on vient de lui expliquer n'est pas la sienne.
+ * « Ce n'est pas ce que je voulais dire » n'en fait pas partie : là, il a bien dit la phrase.
+ */
+export const deniesFault = (t: string) => {
+  if (/(comment|qu'?est-ce)[^.?!]{0,25}(dit|dire|dis)[^.?!]*(pas dit|mal entendu)|(ce que|qu'est-ce que) je n'?ai pas dit/i.test(t)) return false
+  const s = t.replace(/[’]/g, "'").replace(/[.,!?…。、！？:「」\s]+/g, ' ')
+  return /(j'?ai|je n'?ai) (jamais|pas) (dit|utilis[ée]|employ[ée]|mis) (?!bien|correctement|comme il faut|assez|juste)\S/i.test(s)
+    || /(m'as|m'a|as|a) (d[ûu] )?mal (entendre|entendu)/i.test(s)
+    || /([çc]a|micro|tu)( ne| n')?( m')? ?(a|as) pas (bien )?[ée]cout[ée]( correctement)?( |$)/i.test(s)
+    || /言って(い)?(ない|ません)/.test(t)
+}
+
 /** Ce que le correcteur renvoie pour une phrase d'Arnold. */
 export interface CheckResult {
   heard?: string
@@ -133,3 +146,16 @@ export const sameAsSaid = (c: { heard?: string; said?: string; correct?: string 
 
 /** v1.44.1 : chaque séance démarre en facile (palier 2), quoi qu'il se soit passé la dernière fois. */
 export const EASY_START = 2
+
+/**
+ * v1.73.1 : à la fin de la séance, transcription complète : la phrase corrigée est exactement celle qu'il avait dite.
+ * S'il a dit la faute puis s'est repris tout seul, la faute reste. La prononciation aussi : Google écrit le bon mot malgré elle.
+ */
+export function saidRight(c: CheckResult, transcript: string): boolean {
+  if (c.type === 'prononciation') return false
+  const t = bare(transcript)
+  const parts = (c.correct ?? '').split(/[。！？!?]/).map(bare).filter(Boolean)
+  if (!parts.length || !parts.every((p) => t.includes(p))) return false
+  const said = bare(c.said)
+  return !said || parts.some((p) => p.includes(said)) || !t.includes(said)
+}

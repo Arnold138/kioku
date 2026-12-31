@@ -4,6 +4,16 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.73.1 — « Je n'ai pas dit ça »
+
+- **Une faute que tu n'as pas faite ne compte plus.** Quand Sora a mal entendu, dis-lui « je n'ai pas dit ça » ou « tu m'as mal entendu », juste après son explication : la faute disparaît de l'écran, du bilan, de tes cartes et de ton niveau.
+- **Un dernier tri à la fin de la conversation.** Kioku compare chaque correction avec ce que Google a écrit de tes phrases. Si tu avais déjà dit la bonne phrase, la correction est retirée.
+- **Sora te reprend toujours autant** pendant la conversation : rien ne change de ce côté.
+
+**À savoir** : aucune demande de plus à Google, rien ne ralentit. Les anciennes conversations ne sont pas recalculées. Une vraie faute que Google aurait écrite sans la faute peut partir aussi, sauf pour la prononciation.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.73.1` prise au premier lancement.
+
 ## Nouveautés de la version 1.73 — Mon vrai niveau
 
 - **La barre du bas change d'ordre** : Révision, **Progrès**, Cartes, Réglages.
