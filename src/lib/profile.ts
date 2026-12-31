@@ -151,9 +151,7 @@ const TYPE_NAME: Record<string, string> = { particule: 'Autres particules', conj
 export function habitOf(e: TalkError): string {
   const why = e.why
   if (/の/.test(e.said + e.p) && /entre un adjectif|pas .{0,14}の.{0,30}adjectif|「?の」? est inutile|entre .{1,12} et .{1,12}, ce n'est pas nécessaire/i.test(why)) return 'の+'
-  if (e.t === 'conjugaison' || /する/.test(why)) {
-    if (/する[をお]/.test(e.said) || /déjà un verbe/i.test(why)) return 'する'
-  }
+  if (/する[をお]/.test(e.said) || ((e.t === 'conjugaison' || /する/.test(why)) && /déjà un verbe/i.test(why))) return 'する'
   if (e.t === 'conjugaison') {
     if (/adjectif/i.test(why) && /(かった|くな|[^なた]い)です/.test(e.ok)) return 'い'
     if (/passé/i.test(why) && !/ながら/.test(e.ok)) return 'temps'

@@ -44,7 +44,7 @@ export const usesOf = (lines: string[]): Record<string, number> => {
 
 /** Une ligne « ! type point : dit → juste (pourquoi) » du journal. null = correction abîmée, ou phrase juste (« naturel »). */
 export function errorOf(line: string): TalkError | null {
-  const m = /^! (\S+)(?: (.*?))? : (.*?) → (.*?)(?: \((.*)\)?)?$/.exec(line)
+  const m = /^! (\S+)(?: (.*?))? : (.*?) → (.*?)(?: \((.*?)\)?)?$/.exec(line)
   if (!m || m[1] === 'naturel') return null
   const ok = m[4].trim()
   if (!JP.test(ok) || /[_{}<>|]|[a-z]{12,}|[么吗们这]/i.test(ok)) return null
