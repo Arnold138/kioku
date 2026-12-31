@@ -2303,3 +2303,64 @@ a { color: var(--accent); }
 .neon .twins button { background: #ffffff12; }
 .neon .twins button.me { background: #ffffff29; }
 .neon .twins em { color: #ffb27a; }
+
+/* ───────── v1.73 — mon vrai niveau, et le détail d'une journée ───────── */
+.pf { gap: 26px; padding-bottom: 8px; }
+.pf-title { margin: 6px 0 0; font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.pf-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-top h3 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+/* 44 px au toucher, le rond reste petit */
+.pf-i { width: 44px; height: 44px; margin: -11px -10px -11px 0; display: grid; place-items: center; flex: none; }
+.pf-i i { width: 24px; height: 24px; border-radius: 12px; border: 1.8px solid currentColor; display: grid; place-items: center; font: 700 14px/1 Georgia, serif; color: var(--muted); }
+.pf-i[aria-expanded='true'] i { background: var(--text); border-color: var(--text); color: var(--bg); }
+.pf-part { display: flex; flex-direction: column; gap: 12px; }
+.pf-part > p { margin: 0; line-height: 1.5; }
+.pf-part > .bl-sub { margin: 0; }
+.pf-how { padding: 12px 14px; border-radius: 16px; background: var(--surface-2); font-size: 14px; color: var(--muted); }
+.pf-ladder { display: flex; flex-direction: column; gap: 12px; font-size: 14.5px; font-weight: 600; }
+.pf-ladder > div { display: flex; flex-direction: column; gap: 6px; }
+.pf-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.pf-track i { font-style: normal; display: flex; flex-direction: column; gap: 5px; }
+.pf-track i::before { content: none; }
+.pf-track em { display: block; height: 10px; border-radius: 5px; background: var(--bl-sora); min-width: 3px; }
+.pf-track i { position: relative; padding-top: 0; }
+.pf-track i::after { content: ''; position: absolute; inset: 0 0 auto; height: 10px; border-radius: 5px; background: var(--bl-sora); opacity: 0.16; }
+.pf-track small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.pf-lines { display: flex; flex-direction: column; }
+.pf-lines > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 15px; }
+.pf-lines > div + div { border-top: 1px solid var(--line); }
+.pf-lines span { color: var(--muted); }
+.pf-lines b { text-align: right; }
+.pf-meter { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.pf-meter > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
+.pf-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.pf-nums b { display: block; font-size: 25px; line-height: 1.1; letter-spacing: -0.02em; }
+.pf-nums small { font-size: 13.5px; line-height: 1.35; color: var(--muted); }
+.pf-moves { display: flex; flex-direction: column; }
+.pf-moves > b { font-size: 14.5px; }
+.pf-moves > b::before { display: inline-block; width: 20px; }
+.pf-moves.up > b::before { content: '↑'; }
+.pf-moves.same > b::before { content: '='; }
+.pf-moves.down > b::before { content: '↓'; }
+.pf-moves > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0 8px 20px; font-size: 15px; border-bottom: 1px solid var(--line); }
+.pf-moves > div:last-child { border-bottom: 0; }
+.pf-moves .tnum { white-space: nowrap; }
+.pf-moves small { color: var(--muted); font-size: 13.5px; }
+.pf-habit { border-bottom: 1px solid var(--line); }
+.pf-habit > button { width: 100%; min-height: 58px; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 15.5px; font-weight: 600; }
+.pf-habit small, .pf-talks span small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+.pf-fix { padding: 0 0 14px; }
+.pf-fix p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+.pf s { color: var(--muted); text-decoration-thickness: 1px; margin-right: 8px; }
+.pf-talks { display: flex; flex-direction: column; }
+.pf-talks > div { display: flex; align-items: center; gap: 12px; padding: 10px 0; font-weight: 600; border-bottom: 1px solid var(--line); }
+.pf-talks b { font-size: 19px; white-space: nowrap; }
+.pf-talks b small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.pf-facts p { margin: 6px 0 0; font-size: 14.5px; line-height: 1.45; }
+.pf-facts b, .pf-do b { font-size: 15px; }
+.pf-do { display: flex; flex-direction: column; gap: 8px; }
+.pf-do p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.pf-errs details { border-bottom: 1px solid var(--line); }
+.pf-errs summary { list-style: none; cursor: pointer; padding: 10px 0; min-height: 44px; line-height: 1.5; font-size: 15px; }
+.pf-errs summary::-webkit-details-marker { display: none; }
+.pf-errs p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: var(--muted); }

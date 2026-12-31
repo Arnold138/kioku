@@ -11,6 +11,7 @@ import { loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
 import { loadLocal, loadMemory } from '../lib/kaiwa/memory'
 import { chosenJlpt } from '../lib/kaiwa/level'
 import { lastJlpt } from '../lib/kaiwa/estimate'
+import { ProfilCard, DayInfo } from './Profil'
 import { acquired, missing, nextForm, oralLevel, type OralLevel } from '../lib/kaiwa/oralLevel'
 
 const SRC = [
@@ -131,11 +132,16 @@ export default function Bilan() {
   const oral = useMemo(() => oralLevel(state, items, mem.sessions, read ? digests : null, jlpt), [state.cards, items, mem, digests, read, jlpt]) // eslint-disable-line react-hooks/exhaustive-deps
   const since = useMemo(() => sinceStart(state, talks, today), [state.daily, state.ach, talks, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [imm, setImm] = useState(false)
+  const [info, setInfo] = useState(false)
 
   return (
     <>
       <section className="glass-card bl" aria-label="Bilan du jour">
-        <span className="caps-label">{dayName(dn, today)}</span>
+        <div className="pf-top">
+          <span className="caps-label">{dayName(dn, today)}</span>
+          <button className="pf-i" onClick={() => setInfo(true)} aria-label={`Tout le détail : ${dayName(dn, today)}`}><i>i</i></button>
+        </div>
+        <DayInfo open={info} onClose={() => setInfo(false)} name={dayName(dn, today)} dn={dn} b={b} usual={usual} talks={talks} read={read} />
         <div className={'bl-total' + (b.total ? '' : ' none')}>{b.total ? fmtHours(b.total) : dn === today ? 'Pas encore commencé' : 'Jour de repos'}</div>
         {b.total > 0 && dn === today && usual !== null && (
           <p className="bl-sub">{b.total > usual ? <>Plus que d'habitude : ta moyenne est de {fmtHours(usual)}.</> : <>de japonais. Ta moyenne est de {fmtHours(usual)}.</>}</p>
@@ -174,6 +180,8 @@ export default function Bilan() {
           </div>
         )}
       </section>
+
+      <ProfilCard talks={talks} digests={read ? digests : null} mem={mem} today={today} />
 
       {(words || (oral && speak)) && (
         <section className="glass-card bl" aria-label="Dans 3 mois">
