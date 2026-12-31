@@ -4,8 +4,12 @@ import { useStore, APP_VERSION } from '../lib/store'
 import { toRomaji } from '../lib/romaji'
 import { keepAwake, setMicAudioSession, speak, speakFr, stopSpeaking, unlockSpeech } from '../lib/tts'
 import { CarLive } from './KaiwaCar'
-import { getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
+import { aidesResting, REST_MSG, getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
 import { GlossSheet } from './TapSentence'
+import { useGlossReady } from '../lib/gloss'
+import { localReading } from '../lib/kaiwa/yomi'
+import { bitsOf } from '../lib/kaiwa/hear'
+import { isCopy } from '../lib/kaiwa/oral'
 import { buildVocab } from '../lib/kaiwa/vocab'
 import { activityOf } from '../lib/kaiwa/activities'
 import { buildPrompt, seedOf } from '../lib/kaiwa/prompt'
@@ -13,7 +17,7 @@ import { chatStart, toldFrom } from '../lib/kaiwa/chat'
 import { splitPhrase } from '../lib/kaiwa/split'
 import { askFor, carnetLine, catchUp, daysAgo, daysOf, dayName, forget, livesOf, loadCarnet, newsFrom, syncCarnet, type Kind, type Page } from '../lib/kaiwa/carnet'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, LS_PREFS, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
-import { evalJob, evOf, flushEvals, GOOD, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
+import { catchNotes, pendingEvals, evalJob, evOf, flushEvals, GOOD, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
 import { frequentErrors, loadLocal, loadMemory, saveMemory, type KaiwaMemory, type SessionLog } from '../lib/kaiwa/memory'
 import { VOYAGE, POUR_TOI, PLAISIR, goalForYou, goalsFor, isChat, needFor, repLabel, repOf, sceneById, sceneOfDay, type Rep, type Scene } from '../lib/kaiwa/scenes'
 import { personaOf } from '../lib/kaiwa/persona'
@@ -75,11 +79,19 @@ export function Kaiwa() {
   const jlpt = prefs.jlpt ?? lastJlpt(mem)
   const [ended, setEnded] = useState<{ d: number; counted: boolean; pending: boolean } | null>(null)
   const alive = useRef(true)
+  // v1.74 : une note en attente est redemandée toute seule tant que l'écran de Sora est ouvert (2, 5, puis toutes les 10 min)
+  const [waitNotes, setWaitNotes] = useState<number[]>(pendingEvals)
+  const again = useRef<{ n: number; t?: ReturnType<typeof setTimeout> }>({ n: 0 })
   const estimate = async () => {
+    clearTimeout(again.current.t)
     const m = await flushEvals()
+    const left = pendingEvals()
     const pages = await loadCarnet()
     if (m) awardSora(soraTrophies(m.sessions))
     if (!alive.current) return
+    setWaitNotes(left)
+    if (!left.length || m) again.current.n = 0
+    if (left.length) again.current.t = setTimeout(() => void estimate(), [120_000, 300_000][again.current.n++] ?? 600_000)
     if (m) setMem(m)
     setCarnet(pages)
     setEnded((e) => (e ? { ...e, pending: false } : e))
@@ -115,7 +127,7 @@ export function Kaiwa() {
     return () => window.removeEventListener('online', back)
   }, [phase, reviewTakes]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  useEffect(() => { alive.current = true; return () => { alive.current = false; clearTimeout(again.current.t) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let alive = true
     void flushLogs() // une conversation restée en attente (hors ligne, app fermée) part maintenant
@@ -123,7 +135,7 @@ export function Kaiwa() {
       if (!alive) return
       setMem(m)
       if (!picked.current) setSceneIdState(sceneOfDay(m.reps).id)
-      void estimate() // une note restée en attente (hors ligne, app fermée) arrive maintenant
+      void catchNotes(m).then(() => estimate()) // une note restée en attente (hors ligne, app fermée) arrive maintenant
     })
     // v1.55 : le carnet de l'appareil tout de suite, puis celui des autres appareils, puis les discussions jamais notées
     void (async () => {
@@ -331,6 +343,8 @@ export function Kaiwa() {
           levelOf={levelOf}
           takes={takes}
           carnet={carnet}
+          sessions={mem.sessions}
+          waitNotes={waitNotes}
           erase={(kind, text, page) => void forget(kind, text, page).then(setCarnet)}
           pick={setSceneId}
           prefs={prefs}
@@ -360,10 +374,10 @@ const scenesOf = (g: string): Scene[] => Object.keys(PLACES).filter((id) => PLAC
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
   errs: string[]; jlpt?: Jlpt; levelOf?: (j: Jlpt) => OralLevel | null; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number
-  takes?: Take[]; carnet?: Page[]; erase?: (kind: Kind, text: string, page?: string) => void
+  sessions?: SessionLog[]; waitNotes?: number[]; takes?: Take[]; carnet?: Page[]; erase?: (kind: Kind, text: string, page?: string) => void
   reopen?: boolean; go: (inCar?: boolean) => void; talk: (inCar?: boolean) => void
 }) {
-  const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | 'niveau' | 'trajet' | null>(p.reopen ? 'mission' : null)
+  const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | 'notes' | 'niveau' | 'trajet' | null>(p.reopen ? 'mission' : null)
   const [more, setMore] = useState(false)
   // v1.50 : les thèmes rangés par moment du voyage ; un seul groupe ouvert à la fois
   const [group, setGroup] = useState<string | null>(null)
@@ -384,6 +398,9 @@ export function Setup(p: {
   const canCar = (canGo && !noLive) || (!p.status && (!p.statusErr || p.statusErr.kind === 'network'))
   const go = (inCar = false) => { closeMission(); p.go(inCar) }
   const nbDays = daysOf(p.carnet ?? []).length
+  const notes = notesOf(p.sessions ?? [], p.waitNotes ?? [])
+  const lastNote = notes.find((x) => x.ev)?.ev
+  const nbWait = notes.filter((x) => !x.ev).length
   const row = (s: Scene, sub: ReactNode) => (
     <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
       <span><b>{s.title}</b><small>{sub}</small></span>
@@ -441,6 +458,12 @@ export function Setup(p: {
           <span><b>Carnet de Sora</b><small>{nbDays ? `Il se souvient de ${nbDays} jour${nbDays > 1 ? 's' : ''} avec toi` : 'Ce qu\'il retiendra de vos discussions'}</small></span>
         </button>
 
+        {notes.length > 0 && (
+          <button className="sp-row" onClick={() => setSheet('notes')}>
+            <span><b>Tes notes</b><small>{[lastNote ? `Dernière : ${lastNote.n}/20` : '', nbWait ? `${nbWait} en attente` : ''].filter(Boolean).join(' · ')}</small></span>
+          </button>
+        )}
+
         {!!p.takes?.length && (
           <button className="sp-row" onClick={() => setSheet('trajet')}>
             <span><b>Tes phrases en voiture</b><small>{tripText(p.takes)}</small></span>
@@ -490,6 +513,8 @@ export function Setup(p: {
       </Sheet>
 
       <Sheet open={sheet === 'carnet'} onClose={() => setSheet(null)}><Carnet pages={p.carnet ?? []} erase={p.erase} /></Sheet>
+
+      <Sheet open={sheet === 'notes'} onClose={() => setSheet(null)}><Notes list={notes} /></Sheet>
 
       <Sheet open={sheet === 'trajet'} onClose={() => setSheet(null)}><Trip takes={p.takes ?? []} /></Sheet>
 
@@ -552,6 +577,30 @@ export function LevelSheet({ start, levelOf }: { start: Jlpt; levelOf: (j: Jlpt)
         ))}
       </ol>
       <p className="sp-tip">Une phrase lue dans les idées, ou répétée après Sora, ne compte pas.</p>
+    </div>
+  )
+}
+
+/** v1.74 : ses conversations notées ou en attente de note, la plus récente d'abord. */
+export const notesOf = (sessions: SessionLog[], wait: number[]) =>
+  [...sessions].sort((a, b) => b.d - a.d).map((l) => ({ l, ev: evOf(l) })).filter((x) => x.ev || wait.includes(x.l.d)).slice(0, 20)
+
+export const NOTE_WAIT = 'La réserve gratuite de Google est vide ou le réseau manque. La note arrive toute seule dès que ça revient (la réserve se remplit à 9 h).'
+/** v1.74 : « comme un petit examen » : la note de chaque conversation, même arrivée plus tard. */
+export function Notes({ list }: { list: ReturnType<typeof notesOf> }) {
+  return (
+    <div className="sp-sheet kw-notes">
+      <h2>Tes notes</h2>
+      <small>Sur 20, une par conversation d'au moins {MIN_TURNS} phrases.</small>
+      {list.some((x) => !x.ev) && <p className="sp-here">{NOTE_WAIT}</p>}
+      {list.map(({ l, ev }) => (
+        <section key={l.d}>
+          <h3>{sceneById(l.scene)?.title ?? 'Conversation'}<b className="tnum">{ev ? `${ev.n}/20` : 'en attente'}</b></h3>
+          <small>{new Date(l.d).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}{ev ? ` · ${verdict(ev.n)}` : ''}</small>
+          {ev?.good && <p><small>Bien</small>{ev.good}</p>}
+          {ev?.work && <p><small>À travailler</small>{ev.work}</p>}
+        </section>
+      ))}
     </div>
   )
 }
@@ -753,7 +802,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
       </div>
 
       {meLine && meLine.text.trim() && (
-        <div className="kw-me"><small>Toi</small><span className="jp">{meLine.text}</span>{prefs.fr !== 'off' && <MeFr line={meLine} />}</div>
+        <div className="kw-me"><small>Toi{isCopy(meLine) ? ' · 💡 idée de Kioku' : ''}</small><MeText line={meLine} display={prefs.display} />{prefs.fr !== 'off' && <MeFr line={meLine} />}</div>
       )}
       {lastErr && (
         <div className="kw-err">
@@ -864,7 +913,7 @@ const MicOff = () => (
 const SENT_END = /[。？！?!]["」』）)]*$/
 /**
  * v1.52.2 : une seule traduction par réplique de Sora. Elle part dès que la réplique est finie, ou un peu avant,
- * quand le texte s'arrête sur une fin de phrase (0,6 s). Avant : une demande par phrase et par bout de phrase.
+ * quand le texte s'arrête sur une fin de phrase (1,5 s depuis la v1.74 : Google envoie le texte par à-coups). Avant : une demande par phrase et par bout de phrase.
  * Si Sora ajoute quelque chose, la traduction du début reste affichée en attendant.
  */
 export function useLiveFr(text: string, done: boolean, on: boolean): string | null {
@@ -875,7 +924,7 @@ export function useLiveFr(text: string, done: boolean, on: boolean): string | nu
     if (!whole) return
     if (done) { setAsk(whole); return }
     if (!SENT_END.test(whole)) return
-    const t = setTimeout(() => setAsk(whole), 600)
+    const t = setTimeout(() => setAsk(whole), 1500)
     return () => clearTimeout(t)
   }, [whole, done])
   useEffect(() => {
@@ -883,7 +932,7 @@ export function useLiveFr(text: string, done: boolean, on: boolean): string | nu
     let alive = true
     let timer: ReturnType<typeof setTimeout> | undefined
     // v1.48.1 : un échec est redemandé (2 fois au plus)
-    const go = (n: number) => void toFr(ask).then((fr) => { if (alive && fr) setGot({ t: ask, fr }) }).catch(() => { if (alive && n < 2) timer = setTimeout(() => go(n + 1), 1200 * (n + 1)) })
+    const go = (n: number) => void toFr(ask).then((fr) => { if (alive && fr) setGot({ t: ask, fr }) }).catch(() => { if (alive && n < 2 && !aidesResting()) timer = setTimeout(() => go(n + 1), 1200 * (n + 1)) })
     go(0)
     return () => { alive = false; clearTimeout(timer) }
   }, [ask, on])
@@ -897,7 +946,25 @@ function SoraFr({ line }: { line: Line }) {
   const live = useLiveFr(line.text, !!line.done, !line.fr && line.lang !== 'fr' && (!!line.done || !speaksFrench(line.text)))
   if (line.lang === 'fr') return null
   const fr = line.fr ?? live
-  return <p className="kw-sora-fr">{fr ?? (line.done ? '…' : '')}</p>
+  return <p className="kw-sora-fr">{fr ?? (line.done ? (aidesResting() ? <small>{REST_MSG}</small> : '…') : '')}</p>
+}
+
+/** v1.74 : sa phrase, dans l'écriture choisie, avec les particules que le correcteur a vraiment entendues. */
+export function MeText({ line, display }: { line: Line; display: Display }) {
+  const ready = useGlossReady()
+  const bits = useMemo(() => bitsOf(line.text, line.heard), [line.text, line.heard])
+  const read = (t: string) => {
+    if (display === 'kanji' || !/[\u3040-\u30ff\u4e00-\u9fff]/.test(t)) return t
+    const w = localReading(t).words
+    return display === 'romaji' ? toRomaji(w.map((x) => x.r).join(' ')) : w.map((x) => x.r).join('')
+  }
+  const shown = useMemo(() => bits.map((b) => ({ ...b, t: read(b.t) })), [bits, display, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  const gap = display === 'romaji' ? ' ' : ''
+  return (
+    <span className={display === 'romaji' ? 'ro' : 'jp'}>
+      {shown.map((b, i) => <span key={i}>{i ? gap : ''}{b.d === '+' ? <u className="kw-heard" title="Entendu dans ta voix">{b.t}</u> : b.d === '-' ? <s className="kw-unheard" title="Pas entendu dans ta voix">{b.t}</s> : b.t}</span>)}
+    </span>
+  )
 }
 
 /** v1.45.3 : sa propre phrase traduite aussi (FR coché). v1.52.2 : donnée par le correcteur ; demandée à part seulement s'il ne répond pas. */
@@ -907,7 +974,7 @@ export function MeFr({ line }: { line: Line }) {
   const [late, setLate] = useState(0)
   useEffect(() => {
     if (!line.done || line.fr || !ja) return
-    const t = setTimeout(() => setLate(line.id), 2500)
+    const t = setTimeout(() => setLate(line.id), 7000)
     return () => clearTimeout(t)
   }, [line.id, line.done, line.fr, ja])
   const asked = useLiveFr(line.text, true, ja && !line.fr && late === line.id)
@@ -934,7 +1001,11 @@ export function SoraText({ line, display, newWord }: { line: Line; display: Disp
   const [open, setOpen] = useState<number | null>(null)
   const [wait, setWait] = useState<{ i: number; note: string } | null>(null)
   const tap = useRef(0)
-  const segs = useMemo(() => segments(line.text), [line.text])
+  // v1.74 : かな et rōmaji trouvés tout de suite sur le téléphone ; Google ne sert plus que pour une lecture incertaine
+  const dictReady = useGlossReady()
+  const local = useMemo(() => (display === 'kanji' || line.lang === 'fr' || !/[\u3040-\u30ff\u4e00-\u9fff]/.test(line.text) ? null : localReading(line.text)), [line.text, line.lang, display === 'kanji', dictReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  const toks = useMemo(() => local?.words ?? segments(line.text).map((s) => ({ s, r: s })), [local, line.text])
+  const segs = useMemo(() => toks.map((x) => x.s), [toks])
   const ready = line.lang !== 'fr' && !!line.done && !!line.text.trim()
   useEffect(() => {
     setKana(line.kana ?? null)
@@ -942,12 +1013,12 @@ export function SoraText({ line, display, newWord }: { line: Line; display: Disp
     setOpen(null)
     setWait(null)
     tap.current++
-    if (display === 'kanji' || line.kana || !ready) return
+    if (display === 'kanji' || line.kana || !ready || local?.sure) return
     let alive = true
     const plain = () => toKana(line.text).then((k) => alive && setKana(k)).catch(() => {})
     toGloss(line.text).then((w) => { if (!alive) return; if (w) setWords(w); else void plain() }).catch(() => {})
     return () => { alive = false }
-  }, [line.id, ready, display]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [line.id, ready, display, local?.sure]) // eslint-disable-line react-hooks/exhaustive-deps
   const close = useCallback(() => { tap.current++; setOpen(null); setWait(null) }, [])
   const touch = (i: number) => {
     const id = ++tap.current
@@ -977,20 +1048,21 @@ export function SoraText({ line, display, newWord }: { line: Line; display: Disp
       </>
     )
   }
-  if (display === 'kanji' && ready) {
+  if (ready && (display === 'kanji' || !kana)) {
+    const show = (i: number) => (display === 'romaji' ? toRomaji(toks[i].r) + ' ' : toks[i].r)
     return (
       <>
-        <p className="kw-sora tap-sent jp">
+        <p className={'kw-sora tap-sent' + (display === 'romaji' ? ' ro' : ' jp')}>
           {segs.map((w, i) => /[\u3040-\u30ff\u3400-\u9fff々a-z0-9]/i.test(w)
-            ? <span key={i} role="button" tabIndex={0} className={'tap-w' + (wait?.i === i ? ' on' : '') + (w === newWord ? ' nw' : '')} onClick={(e) => { e.stopPropagation(); touch(i) }} onKeyDown={(e) => { if (e.key === 'Enter') touch(i) }}>{w}</span>
-            : <span key={i}>{w}</span>)}
+            ? <span key={i} role="button" tabIndex={0} className={'tap-w' + (wait?.i === i ? ' on' : '') + (w === newWord ? ' nw' : '')} onClick={(e) => { e.stopPropagation(); touch(i) }} onKeyDown={(e) => { if (e.key === 'Enter') touch(i) }}>{show(i)}</span>
+            : <span key={i}>{show(i)}</span>)}
         </p>
         <GlossSheet words={waiting} onClose={close} />
       </>
     )
   }
   if (display === 'kanji') return <p className="kw-sora jp">{marked(line.text, line.unknown ?? [], newWord)}</p>
-  if (!kana) return <p className="kw-sora jp dim">{line.text}</p>
+  if (!kana) return <p className={'kw-sora' + (display === 'romaji' ? ' ro' : ' jp')}>{display === 'romaji' ? toRomaji(toks.map((x) => x.r).join(' ')) : toks.map((x) => x.r).join('')}</p>
   return <p className={'kw-sora' + (display === 'romaji' ? ' ro' : ' jp')}>{display === 'romaji' ? toRomaji(kana) : kana}</p>
 }
 
@@ -1027,7 +1099,7 @@ export function LevelCard({ snap, sessions, level, was, ended, jlpt, setJlpt }: 
           {ev.work && <p><small>À travailler</small>{ev.work}</p>}
         </>
       ) : (
-        <p className="kw-est-w" aria-live="polite">{!ended.counted ? `Pas de note cette fois : il faut au moins ${MIN_TURNS} phrases en japonais, sans coupure.` : ended.pending ? 'Je relis ta conversation…' : 'La note n\'est pas arrivée. Elle sera calculée la prochaine fois.'}</p>
+        <p className="kw-est-w" aria-live="polite">{!ended.counted ? `Pas de note cette fois : il faut au moins ${MIN_TURNS} phrases en japonais, sans coupure.` : ended.pending ? 'Je relis ta conversation…' : `Note en attente. ${NOTE_WAIT} Tu la retrouveras dans « Tes notes », sur l'écran de Sora.`}</p>
       )}
       {same && <p>Bonne note, mais tu as surtout redit ce que tu sais déjà : elle ne fait pas avancer ton niveau. Essaie d'autres mots.</p>}
       {gained.length > 0 && <p><small>Sorti tout seul</small><span className="jp">{gained.map((x) => x.form.jp).join('、')}</span></p>}
@@ -1048,6 +1120,7 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
   const goals = goalsFor(scene, repOf(played), snap.jlpt)
   const naturals = snap.errors.filter((e) => e.type === 'naturel' && e.natural)
   const turns = snap.lines.filter((l) => l.who === 'me').length
+  const used = snap.lines.filter((l) => l.who === 'me' && isCopy(l))
   // v1.47.2 : le résultat vérifié dès qu'il arrive ; sans réseau, ce que Sora a coché en direct
   const checked = ended ? sessions?.find((l) => l.d === ended.d)?.gl : undefined
   const waiting = !checked && !!ended?.pending
@@ -1114,6 +1187,12 @@ export function Bilan({ snap, scene, played, next, cards, acc, left, again, clos
                 <span className="jp">「{e.natural}」</span>
               </div>
             ))}
+          </div>
+        )}
+        {used.length > 0 && (
+          <div className="kw-card">
+            <div className="kw-card-h"><b>Tes phrases venues d'une idée</b><small>{used.length} sur {turns}</small></div>
+            {used.slice(0, 8).map((l) => <div key={l.id} className="kw-cardrow"><span className="jp">{l.text}</span></div>)}
           </div>
         )}
         {(snap.allHints?.length ?? 0) > 0 && <HintCards hints={snap.allHints!} />}

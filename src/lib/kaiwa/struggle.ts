@@ -77,6 +77,8 @@ export interface CheckResult {
   explain?: string
   /** v1.45.6 : points faibles employés correctement dans cette phrase */
   used?: string[]
+  /** v1.74 : une deuxième écoute a confirmé la faute, même si Google a écrit la phrase juste */
+  sure?: boolean
   /** v1.53.1 : entendu seulement à la deuxième écoute */
   again?: boolean
   /** v1.48.1 : objectifs servis par cette phrase (n = numéro, k = nombre de phrases) */

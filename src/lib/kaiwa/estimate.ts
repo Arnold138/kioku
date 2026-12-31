@@ -1,11 +1,13 @@
 // v1.47 — Kioku 会話 : le niveau oral estimé. Après une conversation, un seul appel en arrière-plan relit le texte
 // et la note sur 20. La note est rangée avec la séance (memory.sessions), et la barre se recalcule à partir de là.
-import { call } from './api'
-import { savePage, toPage, type Page } from './carnet'
+import { supabaseClient } from '../sync'
+import { call, isQuota, KaiwaError } from './api'
+import { linesOf, savePage, toPage, type Page } from './carnet'
 import { countGoals, doneGoals, numberLines } from './goals'
 import { JLPTS, asJlpt, type Jlpt } from './level'
 import { loadLocal, saveMemory, type KaiwaMemory, type SessionLog } from './memory'
-import { aidOf, type Aid } from './oral'
+import { aidOf, COPY_WORTH, type Aid } from './oral'
+import { sceneById } from './scenes'
 import type { Snapshot } from './session'
 import { isFrench, sameAsSaid } from './struggle'
 
@@ -152,11 +154,16 @@ export function soraTrophies(sessions: SessionLog[], s?: Snapshot, scene?: strin
 
 // ───────── La file : une note demandée hors ligne, ou app fermée trop tôt, repart la prochaine fois ─────────
 const LS = 'kioku:kaiwa:evals'
+/** v1.74 : 12 au lieu de 3. Un jour sans réserve chez Google, la 4e conversation effaçait la note de la 1re. */
+const MAX_WAIT = 12
 const read = (): EvalJob[] => { try { const x = JSON.parse(localStorage.getItem(LS) ?? '[]'); return Array.isArray(x) ? x : [] } catch { return [] } }
-const write = (q: EvalJob[]) => { try { localStorage.setItem(LS, JSON.stringify(q.slice(-3))) } catch { /* navigation privée */ } }
+const write = (q: EvalJob[]) => { try { localStorage.setItem(LS, JSON.stringify(q.slice(-MAX_WAIT))) } catch { /* navigation privée */ } }
 
 /** Les discussions dont la page du carnet arrive avec une note en attente. */
 export const pendingPages = () => read().flatMap((q) => (q.page ? [q.page.id] : []))
+
+/** v1.74 : les conversations dont la note est en attente (date de fin). */
+export const pendingEvals = () => read().filter((q) => q.noted !== false).map((q) => q.d)
 
 export const queueEval = (job: EvalJob) => write([...read().filter((q) => q.d !== job.d), job])
 
@@ -169,6 +176,7 @@ export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown>
     for (const job of read()) {
       let ev: Evaluation | null = null
       let gl: SessionLog['gl']
+      let passing = false
       try {
         const raw = await ask(job.body)
         const page = job.page && toPage(raw, job.page.id, job.d, job.page.scene)
@@ -176,7 +184,11 @@ export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown>
         ev = toEvaluation(raw, job.j, job.aid)
         const n = job.goals && countGoals(raw, job.goals.list, job.goals.mine)
         if (n) gl = { ok: doneGoals(job.goals!.list, job.goals!.live, n, job.goals!.sure), n }
-      } catch { /* pas de réseau, limite atteinte… */ }
+      } catch (e) {
+        // v1.74 : pas de réseau, ou plus de réserve chez Google : ce n'est pas la conversation. Avant, 3 refus et la note était perdue.
+        passing = isQuota(e) || (e instanceof KaiwaError && e.kind !== 'other') || (e instanceof Error && /très demandé/.test(e.message))
+      }
+      if (passing) break
       const rest = read().filter((q) => q.d !== job.d)
       if (!ev) { write(job.tries >= 2 ? rest : [...rest, { ...job, tries: job.tries + 1 }]); continue }
       write(rest)
@@ -188,4 +200,50 @@ export function flushEvals(ask: (b: Record<string, unknown>) => Promise<unknown>
     return out
   })
   return running
+}
+
+// ───────── v1.74 : les notes jamais arrivées ─────────
+const LS_CAUGHT = 'kioku:kaiwa:caught'
+const caught = (): number[] => { try { const x = JSON.parse(localStorage.getItem(LS_CAUGHT) ?? '[]'); return Array.isArray(x) ? x : [] } catch { return [] } }
+
+/** La demande de note, refaite à partir du texte gardé dans kaiwa_logs. null si la conversation ne se note pas. */
+export function jobFromLog(l: SessionLog, txt: string): EvalJob | null {
+  const lines = linesOf(txt).slice(-90)
+  if (lines.filter((x) => x.role === 'user' && JP.test(x.text)).length < MIN_TURNS) return null
+  if (/^coupures réseau : .+ \/ /m.test(txt)) return null
+  const errors = [...txt.matchAll(/^! (.+?) : (.*?) → ([^(\n]+)/gm)].filter((m) => !m[1].startsWith('naturel')).slice(0, 12).map((m) => ({ said: m[2], correct: m[3].trim() }))
+  const a = /^phrases reprises des idées : (\d+) sur (\d+)/m.exec(txt)
+  const c = Number(a?.[1] ?? 0), t = Number(a?.[2] ?? 0)
+  const j = asJlpt(l.j) ?? 'N5'
+  return {
+    d: l.d, j, tries: 0, noted: true,
+    ...(t ? { aid: { t, c, own: 1 - (c / t) * (1 - COPY_WORTH) } } : {}),
+    body: { jlpt: j, scene: sceneById(l.scene)?.title ?? 'Discussion', goals: [], lines, errors, hints: Math.ceil((/^idées montrées : (.+)$/m.exec(txt)?.[1].split(' / ').length ?? 0) / 3), eased: 0 },
+  }
+}
+
+/** Les conversations des 7 derniers jours restées sans note reviennent dans la file, une seule fois chacune. Rend le nombre ajouté. */
+export async function catchNotes(m: KaiwaMemory, now = Date.now()): Promise<number> {
+  const skip = new Set([...caught(), ...read().map((q) => q.d)])
+  const miss = m.sessions.filter((l) => l.d > now - 7 * 86400_000 && !evOf(l) && l.turns >= MIN_TURNS && !skip.has(l.d)).slice(-6)
+  const sb = miss.length ? supabaseClient() : null
+  if (!sb) return 0
+  try {
+    const { data: s } = await sb.auth.getSession()
+    if (!s.session) return 0
+    const { data, error } = await sb.from('kaiwa_logs').select('started_at, scene, sec, txt').gte('started_at', new Date(miss[0].d - 7200_000).toISOString()).order('started_at', { ascending: false }).limit(60)
+    if (error) return 0
+    const rows = (data ?? []) as Array<{ started_at: string; scene: string; sec: number; txt: string }>
+    let n = 0
+    const seen: number[] = []
+    for (const l of miss) {
+      const row = rows.find((r) => r.scene === l.scene && Math.abs(Date.parse(r.started_at) + r.sec * 1000 - l.d) < 180_000)
+      if (!row) continue // le texte n'est pas encore arrivé : on regardera la prochaine fois
+      seen.push(l.d)
+      const job = jobFromLog(l, row.txt)
+      if (job) { queueEval(job); n++ }
+    }
+    localStorage.setItem(LS_CAUGHT, JSON.stringify([...caught(), ...seen].slice(-40)))
+    return n
+  } catch { return 0 }
 }

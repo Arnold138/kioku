@@ -2364,3 +2364,13 @@ a { color: var(--accent); }
 .pf-errs summary { list-style: none; cursor: pointer; padding: 10px 0; min-height: 44px; line-height: 1.5; font-size: 15px; }
 .pf-errs summary::-webkit-details-marker { display: none; }
 .pf-errs p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+/* v1.74 : les particules entendues ou non par le correcteur, et la liste des notes */
+.kw-me .ro { font-size: 15px; }
+.kw-heard { font-size: inherit; text-decoration-color: #ff9f43; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.kw-unheard { font-size: inherit; opacity: .5; }
+.kw-me span span { font-size: inherit; }
+.kw-sora-fr small { font-size: 12.5px; opacity: .8; font-style: normal; }
+.kw-notes section { padding: 14px 0; border-top: 1px solid var(--line, #ffffff14); }
+.kw-notes section h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.kw-notes section p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.45; }
+.kw-notes section p small { display: block; opacity: .65; }

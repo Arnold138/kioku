@@ -3,22 +3,40 @@ import { StreamStretch, timeStretch } from '../stretch'
 // v1.36 — Kioku 会話 : micro (PCM 16 kHz) et lecture des réponses (PCM 24 kHz).
 // Sur iPhone, tout doit démarrer depuis un tap (règle de Safari pour le son et le micro).
 
-const WORKLET = `
+// v1.74 : un vrai filtre avant de passer à 16 kHz. Une simple moyenne repliait le souffle de la route sur les consonnes (s, sh, ts).
+export const WORKLET = `
 class Cap extends AudioWorkletProcessor {
-  constructor() { super(); this.buf = []; this.ratio = sampleRate / 16000; this.pos = 0; this.acc = []; }
+  constructor() {
+    super(); this.buf = []; this.ratio = sampleRate / 16000; this.pos = 0;
+    this.n = this.ratio > 1.01 ? Math.round(21 * this.ratio) | 1 : 1;
+    this.tail = new Float32Array(this.n - 1);
+    this.k = [];
+    const fc = 7200 / sampleRate, mid = (this.n - 1) / 2;
+    for (let p = 0; p < 32; p++) { // le filtre, décalé d'une fraction d'échantillon (micro à 44,1 kHz)
+      const h = new Float32Array(this.n); let sum = 0;
+      for (let i = 0; i < this.n; i++) {
+        const t = i - mid - p / 32, w = (i - p / 32 + 0.5) / this.n;
+        const win = 0.42 - 0.5 * Math.cos(2 * Math.PI * w) + 0.08 * Math.cos(4 * Math.PI * w);
+        h[i] = this.n === 1 ? 1 : (Math.abs(t) < 1e-9 ? 2 * fc : Math.sin(2 * Math.PI * fc * t) / (Math.PI * t)) * win;
+        sum += h[i];
+      }
+      for (let i = 0; i < this.n; i++) h[i] /= sum;
+      this.k.push(h);
+    }
+  }
   process(inputs) {
     const ch = inputs[0] && inputs[0][0];
     if (!ch) return true;
-    // sous-échantillonnage simple vers 16 kHz (moyenne des échantillons de chaque tranche)
-    for (let i = 0; i < ch.length; i++) {
-      this.acc.push(ch[i]);
-      this.pos += 1;
-      if (this.pos >= this.ratio) {
-        let s = 0; for (const v of this.acc) s += v;
-        this.buf.push(s / this.acc.length);
-        this.acc = []; this.pos -= this.ratio;
-      }
+    const x = new Float32Array(this.tail.length + ch.length);
+    x.set(this.tail); x.set(ch, this.tail.length);
+    while (Math.floor(this.pos) + this.n <= x.length) {
+      const i = Math.floor(this.pos), h = this.k[Math.floor((this.pos - i) * 32)];
+      let s = 0; for (let j = 0; j < this.n; j++) s += x[i + j] * h[j];
+      this.buf.push(s);
+      this.pos += this.ratio;
     }
+    const drop = Math.min(Math.floor(this.pos), x.length);
+    this.tail = x.slice(drop); this.pos -= drop;
     if (this.buf.length >= 1600) { // 100 ms
       const out = new Int16Array(this.buf.length);
       let peak = 0;

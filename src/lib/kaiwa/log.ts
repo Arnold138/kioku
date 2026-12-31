@@ -56,6 +56,8 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
     const ok = s.checks.filter((x) => x >= 0).sort((a, b) => a - b)
     out.push(`correcteur : ${ok.length ? `médiane ${(ok[Math.floor(ok.length / 2)] / 1000).toFixed(1)} s · ` : ''}${s.checks.length - ok.length} sans réponse sur ${s.checks.length}${s.deaf || s.reheard ? ` · rien entendu : ${s.deaf ?? 0} · rattrapés à la réécoute : ${s.reheard ?? 0}` : ''}`)
   }
+  if (s.micro) out.push(`micro : bruit ${(s.micro.floor * 1000).toFixed(1)} · voix ${(s.micro.voice * 1000).toFixed(1)} (pour mille) · gain ×${s.micro.gain.toFixed(1)}`)
+  if (s.settled) out.push(`particules réécoutées : ${s.settled.n} · fautes confirmées : ${s.settled.ok}`)
   const calls = Object.entries(getTally())
   if (calls.length) {
     const sum = (i: 0 | 1) => calls.reduce((a, [, n]) => a + n[i], 0)

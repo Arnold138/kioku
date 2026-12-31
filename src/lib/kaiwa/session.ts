@@ -14,6 +14,8 @@ import { startNote, emptyNote, closeNote, nextGoalNote, repeatNote, tooHardNote,
 import { asksDeeper, deeperNote, DepthCoach, lastTold, RESUME_CHAT } from './chat'
 import { backNote, threadNote, carCommand, carTalk, REVIEWING, UNHEARD, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
+import { RoomEar } from './room'
+import { hunks, withHeard } from './hear'
 import { tripNote, type Take } from './trip'
 import { cutAloud, aloudNote } from './aloud'
 import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, deniesFault, saidRight, doubtful, broken, speaksFrench, type CheckResult } from './struggle'
@@ -59,6 +61,8 @@ export interface Line {
   done?: boolean
   /** v1.53 : les idées qu'il avait sous les yeux en disant cette phrase */
   ideas?: string[]
+  /** v1.74 : ce que le correcteur a entendu, pour montrer une particule que Google n'a pas écrite */
+  heard?: string
 }
 
 export interface ErrorRec {
@@ -136,6 +140,9 @@ export interface Snapshot {
   /** v1.73.1 : fautes retirées du bilan, car il ne les a pas faites (pour le journal) */
   undone?: string[]
   reheard?: number
+  /** v1.74, pour le journal : fautes que Google n'avait pas écrites, réécoutées et confirmées sur le total ; volume du micro */
+  settled?: { n: number; ok: number }
+  micro?: { floor: number; voice: number; gain: number }
   /** Voiture : réseau perdu, Kioku se reconnecte tout seul */
   offline?: boolean
   /** Voiture : il a dit « pause » ; Sora se tait jusqu'à « reprends » */
@@ -276,8 +283,10 @@ export class KaiwaSession {
   private turnChecked = false
   // v1.44.2 : la vérification part dès qu'il se tait, et la réponse de Sora attend son verdict (2,5 s au plus)
   private checkSeq = 0
-  private pending: { seq: number; done: boolean; result: CheckResult | null; sora: string } | null = null
+  private pending: { seq: number; done: boolean; result: CheckResult | null; sora: string; audio?: ArrayBuffer[] } | null = null
   private lastVoice = 0
+  /** v1.74 : sa voix, séparée du bruit de la route, et rendue plus forte s'il parle bas */
+  private room = new RoomEar()
   private spoke = false
   /** v1.45.4 : début de sa phrase, dernière réaction de Gemini, phrase déjà renvoyée une fois */
   private speechAt = 0
@@ -550,17 +559,19 @@ export class KaiwaSession {
         return
       }
       this.set({ peak })
+      const voice = this.room.hear(pcm, peak, this.player.playing)
       if (this.held) {
         // v1.61.1 : on change de connexion → ce qu'il dit est gardé et partira juste après
         if (this.o.ptt ? !this.streaming : this.player.playing) return
-        if (this.held.length < 300) this.held.push(pcm)
-        if (peak > 0.06) { this.lastVoice = Date.now(); if (!this.spoke) { this.spoke = true; this.speechAt = this.lastVoice } }
+        if (this.held.length < 300) this.held.push(this.room.boost(pcm))
+        if (voice) { this.lastVoice = Date.now(); if (!this.spoke) { this.spoke = true; this.speechAt = this.lastVoice } }
         return
       }
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.live) return
       if (this.o.ptt && !this.streaming) return
       // v1.57.1 : tant que la voix de Sora joue, on n'envoie pas ce que le micro en reprend (sinon elle se répond)
-      const go = this.o.ptt ? [pcm] : this.echo.feed(pcm, peak, this.player.playing, Date.now(), this.teaching())
+      const loud = this.room.boost(pcm)
+      const go = this.o.ptt ? [loud] : this.echo.feed(loud, peak, this.player.playing, Date.now(), this.teaching())
       if (!go) { this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: silenceB64(pcm.byteLength), mimeType: 'audio/pcm;rate=16000' } } })); return }
       // v1.44.1 : on garde l'audio de sa réplique (15 s max) pour le correcteur
       this.turnAudio.push(...go)
@@ -568,7 +579,7 @@ export class KaiwaSession {
       // v1.44.2 : il se tait depuis 1 s après avoir parlé → le correcteur part tout de suite (avant que Sora réponde)
       if (this.s.status === 'listening' && !this.s.explaining && !this.turnActed && !this.s.paused) {
         const now = Date.now()
-        if (peak > 0.06) {
+        if (voice) {
           if (!this.spoke) this.speechAt = now
           this.lastVoice = now
           this.spoke = true
@@ -579,7 +590,7 @@ export class KaiwaSession {
         if (this.spoke && !this.resent && this.lastServer < this.speechAt && this.lastVoice - this.speechAt > 600 && now - this.lastVoice > 4000) this.resendTurn()
       }
       for (const c of go) this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(c), mimeType: 'audio/pcm;rate=16000' } } }))
-      if (!this.o.ptt && peak > 0.06) this.clearSilence()
+      if (!this.o.ptt && voice) this.clearSilence()
     }, this.micCtx, this.o.micStream)
     // le micro est rangé dès qu'il est prêt : stop() le fermera même si la connexion échoue
     micP.then((m) => { if (this.closed) m.stop(); else this.mic = m }).catch(() => {})
@@ -644,10 +655,12 @@ export class KaiwaSession {
   }
 
   /** Demande un jeton et ouvre la connexion à Gemini (`handle` : pour reprendre la même conversation). */
-  private async connectLive(handle?: string) {
+  private async connectLive(handle?: string): Promise<void> {
     const gen = ++this.connGen
-    const t = await call<{ wsUrl: string; setup: unknown; maxSec: number; model?: string }>('token', { lean: true, system: this.o.system, voice: this.o.voice ?? 'Puck', ptt: this.o.ptt || !!this.o.car, resume: true, handle })
+    let hinted = false
+    const t = await call<{ wsUrl: string; setup: unknown; maxSec: number; model?: string; langs?: boolean }>('token', { langs: !this.plain, lean: true, system: this.o.system, voice: this.o.voice ?? 'Puck', ptt: this.o.ptt || !!this.o.car, resume: true, handle })
     if (gen !== this.connGen || this.closed) throw new KaiwaError('Connexion remplacée.', 'network')
+    hinted = !!t.langs
     this.toolsDue = []
     this.aloud = false
     this.set({ model: t.model, maxSec: this.o.car || (t.maxSec || DEFAULT_MAX) >= DEFAULT_MAX ? LONG_MAX : this.s.elapsed + Math.max(60, t.maxSec) })
@@ -684,8 +697,14 @@ export class KaiwaSession {
         }
         if (this.ws === ws) this.onLive(msg)
       }
+    }).catch((e) => {
+      // v1.74 : Google n'accepte pas l'indication « japonais ou français » → la même connexion, sans elle
+      if (!hinted || this.closed || gen !== this.connGen || (e as KaiwaError).kind !== 'other') throw e
+      this.plain = true
+      return this.connectLive(handle)
     })
   }
+  private plain = false
 
   /** v1.61.1 (hors voiture) : coupure imprévue. On rouvre tout de suite ; si Google raccroche en boucle, on le dit. */
   private drops: number[] = []
@@ -1193,6 +1212,7 @@ export class KaiwaSession {
         }
       }
     }
+    this.showHeard(this.turnNo)
     this.turnNo++
     this.judged = false
     this.set({ status: 'listening' })
@@ -1681,20 +1701,46 @@ export class KaiwaSession {
 
   /** v1.73.1 : à la fin, la transcription est complète : les fautes que le correcteur avait mal entendues s'en vont. */
   private sift() {
-    for (const f of [...this.faults]) if (saidRight(f.c, this.heardIn[f.turn] ?? '')) this.drop(f, 'mal entendu')
+    for (const f of [...this.faults]) if (!f.c.sure && saidRight(f.c, this.heardIn[f.turn] ?? '')) this.drop(f, 'mal entendu')
   }
 
   /** v1.44.2 : le correcteur écoute sa dernière phrase (Direct) dès qu'il se tait. */
   private startCheck() {
-    const p = { seq: ++this.checkSeq, done: false, result: null as CheckResult | null, sora: this.lastSora() }
+    const p = { seq: ++this.checkSeq, done: false, result: null as CheckResult | null, sora: this.lastSora(), audio: undefined as ArrayBuffer[] | undefined }
     this.pending = p
     if (this.helpPending && !this.s.explaining && !this.turnActed) { p.done = true; this.answerHelp(); return }
     const turn = this.turnNo
-    void this.check(this.turnAudio.slice(), oral(this.meTurnText.trim())).then((c) => {
+    const audio = this.turnAudio.slice()
+    this.heardBy = null
+    void this.check(audio, oral(this.meTurnText.trim())).then((c) => {
       p.done = true
       p.result = c
-      if (this.pending === p) this.onCheck(p.result, turn)
+      if (this.pending === p) { p.audio = audio; this.onCheck(p.result, turn) }
     })
+  }
+
+  /** v1.74 : ce que le correcteur a entendu dans ce tour, montré sur la ligne « Toi » */
+  private heardBy: { turn: number; text: string } | null = null
+  private showHeard(turn: number) {
+    const h = this.heardBy
+    const google = bare(oral(this.heardIn[turn] ?? ''))
+    if (!h || h.turn !== turn || !google) return
+    const me = [...this.s.lines].reverse().find((l) => l.who === 'me')
+    if (me && me.heard !== h.text && bare(oral(me.text)).includes(google)) this.updateLine(me.id, { heard: h.text })
+  }
+
+  /** v1.74 : Google a écrit la phrase juste, le correcteur a entendu une particule de plus ou de moins. Une autre écoute tranche. */
+  private async settle(c: CheckResult, google: string, audio?: ArrayBuffer[]): Promise<boolean> {
+    const hs = c.heard && !wantsHelp(google) ? hunks(google, c.heard) : []
+    if (!hs.length || !audio || audio.length < 5) return false
+    const pair = [bare(withHeard(google, hs)), bare(google)]
+    const r = await Promise.race([
+      call<{ pick?: number }>('check', { audio: toBase64(toWav(audio)), mime: 'audio/wav', pair }).catch(() => null),
+      new Promise<null>((ok) => setTimeout(() => ok(null), 6000)),
+    ])
+    const n = this.s.settled ?? { n: 0, ok: 0 }
+    this.s = { ...this.s, settled: { n: n.n + 1, ok: n.ok + (r?.pick === 1 ? 1 : 0) } }
+    return r?.pick === 1
   }
 
   private lastSora() { return [...this.s.lines].reverse().find((l) => l.who === 'sora' && l.done)?.text ?? '' }
@@ -1718,6 +1764,7 @@ export class KaiwaSession {
   private onCheck(c: CheckResult | null, turn = this.turnNo, waited = false) {
     if (this.closed) return
     const heard = this.heardIn[turn] ?? ''
+    if (c?.lang === 'ja' && c.heard && !broken(c)) { this.heardBy = { turn, text: c.heard }; this.showHeard(turn) }
     if (c && broken(c)) {
       // v1.69.1 : rien n'est jugé, donc les fautes notées par Sora comptent
       this.s = { ...this.s, doubts: (this.s.doubts ?? 0) + 1 }
@@ -1734,7 +1781,26 @@ export class KaiwaSession {
         setTimeout(() => { if (this.pending === p) this.onCheck(c, turn, true) }, 1000)
         return
       }
-      if (doubtful(c, heard, this.pending?.sora)) {
+      if (!c.sure && doubtful(c, heard, this.pending?.sora)) {
+        const p = this.pending
+        // une seule réécoute, pendant que la réponse de Sora attend (2,5 s au plus)
+        if (p?.audio && c.heard && !wantsHelp(heard) && bare(heard).includes(bare(c.correct)) && hunks(oral(heard), c.heard).length) {
+          p.done = false
+          const audio = p.audio
+          p.audio = undefined
+          void this.settle(c, oral(heard), audio).then((ok) => {
+            p.done = true
+            if (this.pending !== p) { if (ok && !this.closed) this.noteCheck({ ...c, sure: true }, turn); return }
+            this.onCheck(ok ? { ...c, sure: true } : c, turn, true)
+          })
+          return
+        }
+        if (this.heardBy?.turn === turn) {
+          // Google avait raison : on ne montre pas une différence qui n'existe pas
+          this.heardBy = null
+          const l = this.s.lines.find((x) => x.who === 'me' && x.heard === c.heard)
+          if (l) this.updateLine(l.id, { heard: undefined })
+        }
         this.s = { ...this.s, doubts: (this.s.doubts ?? 0) + 1 }
         this.lastCheck = null
         this.countGoals(c, turn)
@@ -1979,6 +2045,7 @@ export class KaiwaSession {
     }
     const lines = this.s.lines.map((l) => (l.done ? l : closeLine(l)))
     this.sift()
+    if (this.room.floor() || this.room.voiceLevel()) this.s = { ...this.s, micro: { floor: this.room.floor(), voice: this.room.voiceLevel(), gain: this.room.gain } }
     this.s = dropped
       ? { ...this.s, lines, elapsed, status: 'error', error: dropped, errorKind: 'network', dropped: true, hearing: false, peak: 0 }
       : { ...this.s, lines, elapsed, status: 'ended', why, bye: undefined, hearing: false, peak: 0 }

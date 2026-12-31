@@ -76,6 +76,14 @@ const toGloss = ([s, r, base, baseR, fr, g]: string[]): Gloss => ({ s, r, base: 
 /** v1.49 : les mots d'une phrase, sans les recaler sur le texte. */
 export const glossWords = (id: string): Gloss[] | null => data?.[id]?.map(toGloss) ?? null
 
+let rows: { of: Raw; all: string[][] } | null = null
+/** v1.74 : tous les mots expliqués, pour trouver une lecture sans réseau. */
+export function glossRows(): string[][] {
+  if (!data) return []
+  if (rows?.of !== data) rows = { of: data, all: Object.values(data).flat() }
+  return rows.all
+}
+
 let dict: { of: Raw; map: Map<string, Gloss> } | null = null
 /** v1.49 : découpe un texte avec les mots connus (le plus long d'abord). Sert aux blocs intrus. Ce qui est inconnu est sauté.
  * `more` : les mots du deck, pour ceux qu'aucune phrase n'explique. */
