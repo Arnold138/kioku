@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.72 — Des traductions vérifiées, et « À ne pas confondre »
+
+- **はやい corrigé.** 速い veut dire **rapide**, 早い veut dire **tôt**. Les phrases sous la carte étaient mélangées entre les deux : chaque mot a maintenant seulement **ses phrases à lui**. Pareil pour tous les mots qui se prononcent de la même façon.
+- **« À ne pas confondre », au dos des cartes.** 危険 et 危ない, tous les かける, 見る et 見える… Environ **1 400 mots** ont une courte explication qui dit **quand utiliser lequel**. Quand il y a beaucoup de mots proches, « Voir les autres » les déplie.
+- **Deux mots n'ont plus jamais la même traduction.** La précision est entre parenthèses sur la carte, et la voix française la lit aussi.
+- **Tout a été relu** : mots, phrases, exemples, jeux et examens. Des lectures fausses et des questions à deux bonnes réponses ont été corrigées dans les examens.
+- **Un correcteur permanent.** Chaque nouveau mot ou nouvelle phrase doit passer par l'agent « correcteur » : sinon les tests bloquent la publication.
+- **Sora ne crée plus de carte abîmée** : du chinois, du coréen ou des lettres à la place du japonais, et la carte n'est pas ajoutée.
+
+**À savoir** : tes révisions ne bougent pas, seuls les textes changent. Certains mots ont moins de phrases d'exemple qu'avant, car celles qui ne contenaient pas vraiment le mot ont été retirées.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.72` prise au premier lancement. Rien de nouveau n'est gardé dans la progression.
+
 ## Nouveautés de la version 1.71 — Les verbes jumeaux
 
 - **割れる ou 割る ?** Au dos des cartes de verbes, tu vois maintenant le verbe et **son jumeau**, avec la même chose : コップ**が**割れた, le verre s'est cassé, et コップ**を**割った, j'ai cassé le verre.

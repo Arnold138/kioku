@@ -227,7 +227,7 @@
 "w93": {
 "jp": "エレベーターで五階まで行きます。",
 "kana": "エレベーター で ごかい まで いきます",
-"fr": "Je monte au cinquième étage en ascenseur."
+"fr": "Je monte au quatrième étage en ascenseur (五階 = 5e niveau)."
 },
 "w94": {
 "jp": "鉛筆で名前を書いてください。",
@@ -492,7 +492,7 @@
 "w189": {
 "jp": "友達と喫茶店でコーヒーを飲みました。",
 "kana": "ともだち と きっさてん で コーヒー を のみました",
-"fr": "J'ai bu un café avec un ami dans un salon de café."
+"fr": "J'ai bu un café avec un ami dans un café."
 },
 "w190": {
 "jp": "はがきに切手を貼ります。",
@@ -907,7 +907,7 @@
 "w328": {
 "jp": "私の部屋は狭いです。",
 "kana": "わたし の へや は せまい です",
-"fr": "Ma chambre est étroite."
+"fr": "Ma chambre est petite."
 },
 "w329": {
 "jp": "答えはゼロです。",
@@ -1893,5 +1893,345 @@
 "jp": "台湾で友達に会いました。",
 "kana": "たいわん で ともだち に あいました",
 "fr": "J'ai retrouvé un ami à Taïwan."
+},
+"w186": {
+"jp": "駅の北に公園があります。",
+"kana": "えき の きた に こうえん が あります",
+"fr": "Il y a un parc au nord de la gare."
+},
+"w11": {
+"jp": "妹にお菓子を上げました。",
+"kana": "いもうと に おかし を あげました",
+"fr": "J'ai donné des gâteaux à ma petite sœur."
+},
+"w40": {
+"jp": "机の上に本があります。",
+"kana": "つくえ の うえ に ほん が あります",
+"fr": "Il y a un livre sur le bureau."
+},
+"w41": {
+"jp": "明日は時間があります。",
+"kana": "あした は じかん が あります",
+"fr": "Demain, j'ai du temps."
+},
+"w69": {
+"jp": "雨の日は嫌です。",
+"kana": "あめ の ひ は いや です",
+"fr": "Je n'aime pas les jours de pluie."
+},
+"w505": {
+"jp": "犬は鼻がいいです。",
+"kana": "いぬ は はな が いい です",
+"fr": "Les chiens ont un bon nez."
+},
+"w675": {
+"jp": "先生に手紙を渡しました。",
+"kana": "せんせい に てがみ を わたしました",
+"fr": "J'ai remis une lettre au professeur."
+},
+"w146": {
+"jp": "図書館に本を返します。",
+"kana": "としょかん に ほん を かえします",
+"fr": "Je rends un livre à la bibliothèque."
+},
+"w670": {
+"jp": "父は若い時、東京に住んでいました。",
+"kana": "ちち は わかい とき とうきょう に すんでいました",
+"fr": "Quand il était jeune, mon père habitait à Tokyo."
+},
+"w57": {
+"jp": "一から十まで数えてください。",
+"kana": "いち から じゅう まで かぞえて ください",
+"fr": "Comptez de un à dix."
+},
+"w38": {
+"jp": "この飴はとても甘いです。",
+"kana": "この あめ は とても あまい です",
+"fr": "Ce bonbon est très sucré."
+},
+"w254": {
+"jp": "朝ご飯を食べましたか。",
+"kana": "あさ ごはん を たべました か",
+"fr": "Vous avez pris votre petit-déjeuner ?"
+},
+"w71": {
+"jp": "庭に猫がいます。",
+"kana": "にわ に ねこ が います",
+"fr": "Il y a un chat dans le jardin."
+},
+"w157": {
+"jp": "今日は風が強いです。",
+"kana": "きょう は かぜ が つよい です",
+"fr": "Aujourd'hui, il y a beaucoup de vent."
+},
+"w454": {
+"jp": "電車で傘を無くしました。",
+"kana": "でんしゃ で かさ を なくしました",
+"fr": "J'ai perdu mon parapluie dans le train."
+},
+"w475": {
+"jp": "お風呂のお湯が温いです。",
+"kana": "おふろ の おゆ が ぬるい です",
+"fr": "L'eau du bain est tiède."
+},
+"w544": {
+"jp": "冷たい風が吹いています。",
+"kana": "つめたい かぜ が ふいて います",
+"fr": "Un vent froid souffle."
+},
+"w674": {
+"jp": "私は田中と申します。",
+"kana": "わたくし は たなか と もうします",
+"fr": "Je m'appelle Tanaka."
+},
+"w835": {
+"jp": "来週、会議を行います。",
+"kana": "らいしゅう かいぎ を おこないます",
+"fr": "Nous tiendrons une réunion la semaine prochaine."
+},
+"w736": {
+"jp": "日本人と話す機会が多いです。",
+"kana": "にほんじん と はなす きかい が おおい です",
+"fr": "J'ai souvent l'occasion de parler avec des Japonais."
+},
+"w923": {
+"jp": "一時間以内に戻ります。",
+"kana": "いちじかん いない に もどります",
+"fr": "Je reviens dans moins d'une heure."
+},
+"w1080": {
+"jp": "時間は十分あります。",
+"kana": "じかん は じゅうぶん あります",
+"fr": "Nous avons suffisamment de temps."
+},
+"w1297": {
+"jp": "急に雨が降ってきました。",
+"kana": "きゅう に あめ が ふって きました",
+"fr": "Il s'est soudain mis à pleuvoir."
+},
+"w686": {
+"jp": "魚は水の中で生きています。",
+"kana": "さかな は みず の なか で いきて います",
+"fr": "Les poissons vivent dans l'eau."
+},
+"w1237": {
+"jp": "小さい舟で川を渡りました。",
+"kana": "ちいさい ふね で かわ を わたりました",
+"fr": "Nous avons traversé la rivière dans une petite barque."
+},
+"w891": {
+"jp": "この機械は音がおかしいです。",
+"kana": "この きかい は おと が おかしい です",
+"fr": "Cette machine fait un bruit bizarre."
+},
+"w1207": {
+"jp": "明日の朝、出発いたします。",
+"kana": "あす の あさ しゅっぱつ いたします",
+"fr": "Nous partirons demain matin."
+},
+"w1287": {
+"jp": "お湯を沸かして、お茶を入れます。",
+"kana": "おゆ を わかして おちゃ を いれます",
+"fr": "Je fais bouillir de l'eau et je prépare du thé."
+},
+"w866": {
+"jp": "大切な事を忘れました。",
+"kana": "たいせつ な こと を わすれました",
+"fr": "J'ai oublié une chose importante."
+},
+"w907": {
+"jp": "三人の内、一人が学生です。",
+"kana": "さんにん の うち ひとり が がくせい です",
+"fr": "Sur les trois, une personne est étudiante."
+},
+"w768": {
+"jp": "木から葉が落ちました。",
+"kana": "き から は が おちました",
+"fr": "Une feuille est tombée de l'arbre."
+},
+"w1135": {
+"jp": "階段を下りてください。",
+"kana": "かいだん を おりて ください",
+"fr": "Descendez l'escalier."
+},
+"w687": {
+"jp": "この薬はとても苦いです。",
+"kana": "この くすり は とても にがい です",
+"fr": "Ce médicament est très amer."
+},
+"w1022": {
+"jp": "冬は早く日が暮れます。",
+"kana": "ふゆ は はやく ひ が くれます",
+"fr": "En hiver, la nuit tombe tôt."
+},
+"w905": {
+"jp": "野菜を塩に漬けます。",
+"kana": "やさい を しお に つけます",
+"fr": "Je fais mariner les légumes dans le sel."
+},
+"w893": {
+"jp": "この牛乳は変な味がします。",
+"kana": "この ぎゅうにゅう は へん な あじ が します",
+"fr": "Ce lait a un goût étrange."
+},
+"w928": {
+"jp": "子供の時の事を思い出しました。",
+"kana": "こども の とき の こと を おもいだしました",
+"fr": "Je me suis souvenu de mon enfance."
+},
+"w827": {
+"jp": "来月、試験を受けます。",
+"kana": "らいげつ しけん を うけます",
+"fr": "Le mois prochain, je passe un examen."
+},
+"w1150": {
+"jp": "先生が本をくださいました。",
+"kana": "せんせい が ほん を くださいました",
+"fr": "Le professeur m'a donné un livre."
+},
+"w700": {
+"jp": "弟が時計を壊しました。",
+"kana": "おとうと が とけい を こわしました",
+"fr": "Mon petit frère a cassé la montre."
+},
+"w808": {
+"jp": "夜の道は怖いです。",
+"kana": "よる の みち は こわい です",
+"fr": "Les rues me font peur la nuit."
+},
+"w954": {
+"jp": "自転車で学校に通っています。",
+"kana": "じてんしゃ で がっこう に かよって います",
+"fr": "Je vais à l'école à vélo."
+},
+"w1057": {
+"jp": "お風呂を沸かしましょう。",
+"kana": "おふろ を わかしましょう",
+"fr": "Faisons chauffer le bain."
+},
+"w777": {
+"jp": "私が案内を致します。",
+"kana": "わたくし が あんない を いたします",
+"fr": "C'est moi qui vous guiderai."
+},
+"w884": {
+"jp": "風邪はもう治りましたか。",
+"kana": "かぜ は もう なおりました か",
+"fr": "Votre rhume est déjà guéri ?"
+},
+"w851": {
+"jp": "空に星が光っています。",
+"kana": "そら に ほし が ひかって います",
+"fr": "Les étoiles brillent dans le ciel."
+},
+"w1126": {
+"jp": "昨日の試合に負けました。",
+"kana": "きのう の しあい に まけました",
+"fr": "Nous avons perdu le match d'hier."
+},
+"w950": {
+"jp": "スープに味噌を入れます。",
+"kana": "すーぷ に みそ を いれます",
+"fr": "Je mets du miso dans la soupe."
+},
+"w1023": {
+"jp": "海で大きい魚を釣りました。",
+"kana": "うみ で おおきい さかな を つりました",
+"fr": "J'ai pêché un gros poisson en mer."
+},
+"w1073": {
+"jp": "仕事が済んだら、電話します。",
+"kana": "しごと が すんだら でんわ します",
+"fr": "Je t'appelle quand le travail est terminé."
+},
+"w716": {
+"jp": "道で財布を拾いました。",
+"kana": "みち で さいふ を ひろいました",
+"fr": "J'ai trouvé un portefeuille dans la rue."
+},
+"w1012": {
+"jp": "三に五を足すと八です。",
+"kana": "さん に ご を たす と はち です",
+"fr": "Trois plus cinq font huit."
+},
+"w684": {
+"jp": "電話が鳴っています。",
+"kana": "でんわ が なって います",
+"fr": "Le téléphone sonne."
+},
+"w1193": {
+"jp": "この家は一億円です。",
+"kana": "この いえ は いち おく えん です",
+"fr": "Cette maison coûte cent millions de yens."
+},
+"w780": {
+"jp": "この川は浅いです。",
+"kana": "この かわ は あさい です",
+"fr": "Cette rivière est peu profonde."
+},
+"w1179": {
+"jp": "お正月に三キロ太りました。",
+"kana": "おしょうがつ に さん きろ ふとりました",
+"fr": "J'ai pris trois kilos au Nouvel An."
+},
+"w1243": {
+"jp": "庭に花を植えました。",
+"kana": "にわ に はな を うえました",
+"fr": "J'ai planté des fleurs dans le jardin."
+},
+"w1266": {
+"jp": "朝の電車は込んでいます。",
+"kana": "あさ の でんしゃ は こんで います",
+"fr": "Le matin, les trains sont bondés."
+},
+"w757": {
+"jp": "お酒を止めました。",
+"kana": "おさけ を やめました",
+"fr": "J'ai arrêté l'alcool."
+},
+"w762": {
+"jp": "今夜は月がきれいです。",
+"kana": "こんや は つき が きれい です",
+"fr": "Ce soir, la lune est belle."
+},
+"w793": {
+"jp": "二階建ての家に住んでいます。",
+"kana": "に かい だて の いえ に すんで います",
+"fr": "J'habite une maison à un étage."
+},
+"w865": {
+"jp": "週末は何をなさいますか。",
+"kana": "しゅうまつ は なに を なさいます か",
+"fr": "Que faites-vous ce week-end ?"
+},
+"w926": {
+"jp": "シャツはもう乾きました。",
+"kana": "しゃつ は もう かわきました",
+"fr": "La chemise est déjà sèche."
+},
+"w1050": {
+"jp": "先生に叱られました。",
+"kana": "せんせい に しかられました",
+"fr": "Je me suis fait gronder par le professeur."
+},
+"w1181": {
+"jp": "まるで夢の様です。",
+"kana": "まるで ゆめ の よう です",
+"fr": "On dirait un rêve."
+},
+"w1184": {
+"jp": "パソコンが直りました。",
+"kana": "ぱそこん が なおりました",
+"fr": "L'ordinateur est réparé."
+},
+"w1198": {
+"jp": "パンが焼けました。",
+"kana": "ぱん が やけました",
+"fr": "Le pain est cuit."
+},
+"w1201": {
+"jp": "部屋の電気が点いています。",
+"kana": "へや の でんき が ついて います",
+"fr": "La lumière de la chambre est allumée."
 }
 }
