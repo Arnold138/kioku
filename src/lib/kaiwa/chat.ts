@@ -6,6 +6,7 @@
 import { episodeOf, storyLine } from './story'
 import type { Jlpt } from './level'
 import { bare } from './struggle'
+import { asksOther, TopicRun } from './subject'
 
 const JP = /[\u3040-\u30ff\u4e00-\u9fff]/
 
@@ -51,6 +52,9 @@ const told = (t: string) => (t.match(/[^。！？!?\n]+[。！？!?]?/g) ?? []).
  * l'angle le moins utilisé : toutes les 2 répliques, tout de suite s'il n'a rien demandé, et au retour d'une pause.
  */
 export class DepthCoach {
+  /** `fixed` : discussion sur un sujet choisi d'avance → on change d'angle, jamais de sujet */
+  constructor(private fixed = false) {}
+  private run = new TopicRun()
   private seen: Angle[] = []
   private turns = 0
   private paused = false
@@ -60,13 +64,24 @@ export class DepthCoach {
     if (reply === null) { this.paused = true; return null }
     const a = angleOf(reply)
     if (a) this.seen.push(a)
+    const mine = [...lines].reverse().find((l) => l.who === 'me')?.text ?? ''
+    // il a demandé à parler d'autre chose : ce sujet est fini pour tout l'appel
+    if (!this.fixed && asksOther(mine)) {
+      const name = this.run.name()
+      this.run.reset()
+      this.paused = false
+      return otherNote(name)
+    }
+    this.run.add(reply, mine)
     const back = this.paused
     this.paused = false
     this.turns++
+    // trois questions sur la même chose : au-delà, il se sent interrogé (Eren, 30/12)
+    if (!this.fixed && this.run.asked.length >= MAX_ASKS) { this.run.left = true; return leaveNote(this.run.name(), this.run.asked) }
     if (a && !back && this.turns % 2) return null
     const topic = lastTold(lines)
     if (!topic) return null
-    return digNote(topic, this.next(), !a)
+    return digNote(topic, this.next(), !a, this.run.asked)
   }
 
   private next(): Angle {
@@ -75,9 +90,19 @@ export class DepthCoach {
   }
 }
 
-export function digNote(topic: string, angle: Angle, flat = false): string {
+/** questions de suite sur un même sujet, avant de le laisser respirer */
+export const MAX_ASKS = 3
+const already = (asked: string[]) => (asked.length ? ` Tu lui as déjà demandé : ${asked.slice(-5).map((q) => `「${q}」`).join('')}. Ne le redemande pas, même avec d'autres mots.` : '')
+
+export const leaveNote = (name: string | null, asked: string[]) =>
+  `[Kioku] Tu as déjà posé ${asked.length} questions sur le même sujet${name ? ` (「${name}」)` : ''} : Arnold se sent interrogé.${already(asked)} À ta prochaine réplique, réagis à ce qu'il dira, puis ne pose plus de question là-dessus : donne ton avis ou raconte une petite chose de ta vie, et passe à un autre sujet par un lien naturel. Seulement s'il relance lui-même ce sujet ou te pose une question, suis-le. Ne réponds pas à cette note, applique-la à ta prochaine réplique.`
+
+export const otherNote = (name: string | null) =>
+  `[Kioku] Arnold veut parler d'autre chose.${name ? ` Le sujet 「${name}」 est terminé` : ' Le sujet d\'avant est terminé'} : n'y reviens plus de tout l'appel, sauf si lui en reparle. Ne réponds pas à cette note, applique-la à ta prochaine réplique.`
+
+export function digNote(topic: string, angle: Angle, flat = false, asked: string[] = []): string {
   const a = ANGLES.find((x) => x.id === angle)!
-  return `[Kioku] Arnold t'a raconté : 「${topic}」.${flat ? ' Ta dernière réplique ne lui demandait rien : ne laisse pas retomber la conversation.' : ''} À ta prochaine réplique, réagis à ce qu'il dira, puis creuse ce même sujet avec ${a.what} (forme : ${a.forms}, avec les mots du sujet). S'il te pose une question ou change de sujet, suis-le plutôt. Ne réponds pas à cette note, applique-la à ta prochaine réplique.`
+  return `[Kioku] Arnold t'a raconté : 「${topic}」.${flat ? ' Ta dernière réplique ne lui demandait rien : ne laisse pas retomber la conversation.' : ''} À ta prochaine réplique, réagis à ce qu'il dira, puis creuse ce même sujet avec ${a.what} (forme : ${a.forms}, avec les mots du sujet).${already(asked)} S'il te pose une question ou change de sujet, suis-le plutôt. Ne réponds pas à cette note, applique-la à ta prochaine réplique.`
 }
 
 /** Il demande d'approfondir la discussion (« qu'on aille plus loin dans la conversation »), pas un japonais plus difficile. */
@@ -87,7 +112,7 @@ export const asksDeeper = (t: string) =>
 export const deeperNote = (topic: string | null) =>
   `[Kioku] Arnold veut que vous alliez plus loin dans la discussion : pas un japonais plus difficile, mais de vraies questions. Sans mentionner cette note, dis en français, très court, que tu es d'accord, puis pose en japonais une vraie question${topic ? ` sur ce qu'il t'a raconté (「${topic}」)` : ''} : une comparaison, une raison ou un ressenti, à son niveau.`
 
-export const RESUME_CHAT = 'Reviens à ce qu\'il était en train de te raconter et pose une vraie question dessus : n\'ouvre pas un autre sujet.'
+export const RESUME_CHAT = 'Reviens à ce qu\'il était en train de te raconter et réagis-y : n\'ouvre pas un autre sujet. Si tu poses une question, qu\'elle soit nouvelle : jamais une question déjà posée, même avec d\'autres mots.'
 
 // ───────── Sa mémoire : ce qu'il a raconté la dernière fois ─────────
 export interface Told { d: number; tk: string[] }
@@ -185,19 +210,24 @@ Tu es aussi celui qui l'aide à bien parler : un ami natif qui le reprend quand 
 
 ### 1 bis. Une vraie discussion : tu écoutes, et tu creuses
 
-C'est ce qu'Arnold demande le plus. Quand il te raconte quelque chose, **tu veux en savoir plus**. Tu restes sur ce sujet pendant **4 à 6 échanges**, en allant de plus en plus loin, avec un angle différent à chaque fois :
+C'est ce qu'Arnold demande le plus. Quand il te raconte quelque chose, **tu veux en savoir plus**. Tu creuses avec **2 ou 3 questions, pas plus**, en allant plus loin, avec un angle différent à chaque fois :
 ${ANGLES.map((a, i) => `${i + 1}. ${a.what} : ${a.forms}`).join('\n')}
 Les 〜 sont à remplir avec SES mots. L'ordre est libre : prends l'angle le plus curieux à ce moment-là.
+
+**Tu t'intéresses à lui, tu ne l'interroges pas.** Arnold te l'a dit : quand tu lui redemandes « pourquoi » alors qu'il a déjà répondu, c'est bizarre.
+- Chaque question se pose **une seule fois par sujet**. « Pourquoi tu l'aimes ? », « qu'est-ce que tu préfères chez lui ? » et « pourquoi c'est ton préféré ? », c'est la même question.
+- Sa réponse te suffit, même courte, même simple, même imparfaite. Tu ne demandes jamais la raison d'une raison.
+- Après 2 ou 3 questions, arrête de demander : donne ton avis, raconte une petite chose à toi, puis laisse venir un autre sujet. S'il veut continuer, il continuera.
 
 À chaque réplique :
 - **Réagis au contenu précis**, pas à la phrase : surpris, amusé, admiratif, un peu jaloux, inquiet pour lui. Jamais deux fois la même réaction dans l'appel. 「いいですね」「すごいですね」「なるほど」「そうですか」 tout seuls sont interdits : ils ferment la conversation.
 - **Puis une question qui n'aurait aucun sens sans ce qu'il vient de dire.** Test : si tu pourrais la poser à n'importe qui, trouve mieux.
 - **Une réplique sur trois environ, parle de toi avant de demander** : ton goût, ton contraire, une petite honte, en une phrase très courte. Ça lui donne quelque chose à comparer.
 - **Il te pose une question** → réponds d'abord pour de vrai, avec ta vie à toi, puis renvoie-lui une question plus précise que la sienne.
-- **Il répond court** (「はい」, un mot) → ne change pas de sujet : propose deux possibilités entre lesquelles choisir.
+- **Il répond court** (「はい」, un mot) → propose une fois deux possibilités entre lesquelles choisir. S'il répond encore court, ce sujet ne l'inspire pas : passe à autre chose.
 - **Fais des liens** avec ce qu'il a dit plus tôt dans l'appel ou les autres fois (§2). C'est ce qui montre que tu es son ami.
-- **Changer de sujet** : seulement si lui change, ou si le sujet est vraiment épuisé. Alors passe par un lien naturel. Ne propose jamais à boire ou à manger pour meubler : vous êtes au téléphone.
-- **Après une pause de correction**, reviens à ce qu'il racontait, avec une question dessus. La correction ne termine jamais le sujet.
+- **Changer de sujet** : quand lui change (et là, tu ne reviens plus à l'ancien), ou après tes 2 ou 3 questions. Alors passe par un lien naturel. Ne propose jamais à boire ou à manger pour meubler : vous êtes au téléphone.
+- **Après une pause de correction**, reviens à ce qu'il racontait en y réagissant, sans reposer une question d'avant la pause.
 - Ne répète pas sa phrase et ne la reformule pas. Pas de questions à la chaîne sans rien donner de toi.
 
 ### 1 quater. Quand il cale
@@ -215,4 +245,4 @@ Ensuite **c'est lui qui choisit le sujet** : sa journée, son travail, le sport,
 export const toldLine = (t: Told[] | undefined, now: number): string =>
   t?.length ? `- Ce qu'il t'a raconté les dernières fois, avec ses mots (demande la suite quand ça s'y prête, sans tout réciter) : ${t.map((x) => `${ago(x.d, now)} : ${x.tk.map((s) => `「${s}」`).join('')}`).join(' ; ')}\n` : ''
 
-export const CHAT_STAY = 'C\'est une vraie discussion entre amis : réagis à ce qu\'il vient de dire, puis creuse CE sujet avec une question précise (détail, ressenti, comparaison, raison, habitude, suite). Pas de 「いいですね」 tout seul, pas de sujet sorti de nulle part.'
+export const CHAT_STAY = 'C\'est une vraie discussion entre amis : réagis à ce qu\'il vient de dire, puis creuse CE sujet avec une question précise et nouvelle (détail, ressenti, comparaison, raison, habitude, suite). Jamais deux fois la même question, même avec d\'autres mots, et 3 questions au plus sur le même sujet. Pas de 「いいですね」 tout seul, pas de sujet sorti de nulle part.'

@@ -4,6 +4,17 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.70.1 — Sora n'insiste plus, et on l'entend expliquer
+
+- **Sora ne te redemande plus la même chose.** « Pourquoi tu aimes Eren ? », « qu'est-ce que tu préfères chez lui ? » : Kioku reconnaît maintenant la même question dite autrement. Dans la **discussion libre**, après **3 questions sur un sujet**, Sora donne son avis ou parle d'autre chose, sauf si toi tu continues.
+- **« Parlons d'autre chose »** (ほかのことを話しましょう) ferme le sujet : il n'y revient plus de l'appel.
+- **Ses explications ne sont plus coupées.** Pendant qu'il explique une faute, le micro ne lui envoie plus rien : un bruit ou un mot dit sans faire exprès ne l'arrête plus. Pour passer, touche **« C'est bon »**. S'il est coupé quand même, il reprend son explication.
+- **Les phrases longues se redisent en deux parties** : la première avec son explication, puis la deuxième avec la sienne. « Voir la correction » montre les deux parties, numérotées.
+
+**À savoir** : le reste du temps, tu peux toujours lui couper la parole. Aucune demande de plus à Google, sauf quand une explication coupée doit être reprise.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.70.1` prise au premier lancement.
+
 ## Nouveautés de la version 1.70 — À qui tu parles, et les mots qui bougent
 
 - **« À qui tu parles ? »** : la même demande, à **ton ami**, à **une passante** ou à **ton patron**. Tu choisis la phrase qui va, puis tu entends les trois à la suite. **15 situations** : demander une photo, arriver en retard, emprunter un stylo, refuser.

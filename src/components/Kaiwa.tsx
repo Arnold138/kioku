@@ -10,6 +10,7 @@ import { buildVocab } from '../lib/kaiwa/vocab'
 import { activityOf } from '../lib/kaiwa/activities'
 import { buildPrompt, seedOf } from '../lib/kaiwa/prompt'
 import { chatStart, toldFrom } from '../lib/kaiwa/chat'
+import { splitPhrase } from '../lib/kaiwa/split'
 import { askFor, carnetLine, catchUp, daysAgo, daysOf, dayName, forget, livesOf, loadCarnet, newsFrom, syncCarnet, type Kind, type Page } from '../lib/kaiwa/carnet'
 import { asJlpt, cycleSpeed, JLPTS, LEVEL_OF, LS_PREFS, nextJlpt, RATE_OF, SPEEDS, speedName, type Jlpt, type Speed } from '../lib/kaiwa/level'
 import { evalJob, evOf, flushEvals, GOOD, isCounted, isJudged, lastJlpt, MIN_TURNS, notesFor, pendingPages, queueEval, soraTrophies, trendOf, trendText, verdict } from '../lib/kaiwa/estimate'
@@ -759,7 +760,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
           <b>⚠ {lastErr.type.charAt(0).toUpperCase() + lastErr.type.slice(1)}{lastErr.point ? ` · ${lastErr.point}` : ''}</b>
           <span>{lastErr.explain}</span>
           {reveal
-            ? <span className="jp kw-fix">{lastErr.correct}</span>
+            ? (splitPhrase(lastErr.correct) ?? [lastErr.correct]).map((part, i, all) => <span key={i} className="jp kw-fix">{all.length > 1 && <small>{i + 1}</small>}{part}</span>)
             : <button className="kw-link" onClick={() => setReveal(true)}>Voir la correction</button>}
         </div>
       )}

@@ -27,7 +27,9 @@ export class EchoGuard {
   private bar() { return Math.max(this.floor, this.echo * 2) }
 
   /** Les morceaux à envoyer, ou null : envoyer du silence à la place. */
-  feed(pcm: ArrayBuffer, peak: number, playing: boolean, now: number): ArrayBuffer[] | null {
+  /** `hold` : Sora explique une faute → rien ne la coupe, même une vraie voix (il se parle à lui-même, quelqu'un à côté). */
+  feed(pcm: ArrayBuffer, peak: number, playing: boolean, now: number, hold = false): ArrayBuffer[] | null {
+    if (hold) { this.open = false; this.lastPlay = now; this.kept = [...this.kept, { pcm, peak }].slice(-3); return null }
     if (playing) this.lastPlay = now
     const closed = playing || now - this.lastPlay < ECHO_TAIL
     if (!closed) {
