@@ -8,13 +8,31 @@ export class KaiwaError extends Error {
   }
 }
 
+/** La limite gratuite de Google est atteinte (message de la fonction « kaiwa »). */
+export const isQuota = (e: unknown) => e instanceof Error && /limite gratuite de Google/.test(e.message)
+
+// v1.74 : quand la limite est atteinte, les aides de l'écran (traduction, idées, mots) se taisent un moment. Le 31/12, elles ont
+// fait 200 demandes refusées en 11 minutes, et le correcteur n'avait plus rien. La pause double à chaque refus : 1 à 10 minutes.
+const AIDES = new Set(['translate', 'gloss', 'hints', 'reading'])
+let rest = { until: 0, ms: 0 }
+export const aidesResting = () => Date.now() < rest.until
+export const wakeAides = () => { rest = { until: 0, ms: 0 } }
+export const REST_MSG = 'Traduction en pause (limite gratuite de Google)'
+
 export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  const aide = AIDES.has(action)
+  if (aide && aidesResting()) throw new KaiwaError(REST_MSG)
   const t = Date.now()
   try {
     const r = await send<T>(action, body)
     count(action, true, Date.now() - t)
+    if (aide) wakeAides()
     return r
-  } catch (e) { count(action, false, Date.now() - t); throw e }
+  } catch (e) { count(action, false, Date.now() - t)
+    // plusieurs demandes parties ensemble : une seule pause
+    if (aide && isQuota(e) && !aidesResting()) { const ms = Math.min(600_000, rest.ms * 2 || 60_000); rest = { until: Date.now() + ms, ms } }
+    throw e
+  }
 }
 
 async function send<T>(action: string, body: Record<string, unknown>): Promise<T> {

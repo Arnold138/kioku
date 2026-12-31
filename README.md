@@ -4,6 +4,20 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.74 — Sora t'entend mieux, et tu as ta note
+
+- **Tes particules, telles que tu les dis.** Sur la ligne « Toi », une particule entendue dans ta voix mais oubliée par Google est **soulignée en orange** ; une particule écrite mais pas entendue est barrée. Si elle rend ta phrase fausse, un autre modèle réécoute, et Sora te reprend si la faute est confirmée.
+- **Un micro plus sensible.** Une voix basse est renforcée, et le bruit régulier de la route n'est plus pris pour ta voix, même sans le mode voiture.
+- **Ta note sur 20, à chaque conversation d'au moins 6 phrases.** Elle a maintenant sa propre réserve chez Google. Si la réserve est vide, la note reste en attente et repart toute seule. Les conversations des 7 derniers jours restées sans note sont relues.
+- **« Tes notes », sur l'écran de Sora** : chaque note, ce qui était bien, ce qu'il faut travailler.
+- **« 💡 idée de Kioku »** s'affiche quand ta phrase vient d'une idée proposée. La liste est au bilan.
+- **かな et rōmaji changent tout de suite**, pour Sora et pour toi, et pour toutes les phrases suivantes, même sans réseau. La lecture est trouvée sur le téléphone.
+- **Moins de demandes à Google.** Quand la limite est atteinte, les traductions se mettent en pause au lieu d'insister.
+
+**À savoir** : la réserve gratuite de Google reste limitée chaque jour et se remplit à 9 h. Un kanji que Kioku ne connaît pas reste en kanji, le temps que Google donne sa lecture.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.74` prise au premier lancement.
+
 ## Nouveautés de la version 1.73.1 — « Je n'ai pas dit ça »
 
 - **Une faute que tu n'as pas faite ne compte plus.** Quand Sora a mal entendu, dis-lui « je n'ai pas dit ça » ou « tu m'as mal entendu », juste après son explication : la faute disparaît de l'écran, du bilan, de tes cartes et de ton niveau.
