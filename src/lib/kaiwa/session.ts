@@ -16,7 +16,7 @@ import { backNote, threadNote, carCommand, carTalk, REVIEWING, UNHEARD, type Car
 import { CarEar } from './carear'
 import { tripNote, type Take } from './trip'
 import { cutAloud, aloudNote } from './aloud'
-import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, doubtful, broken, speaksFrench, type CheckResult } from './struggle'
+import { bare, needsPause, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, deniesFault, saidRight, doubtful, broken, speaksFrench, type CheckResult } from './struggle'
 
 
 /** v1.45.2 : la limite gratuite de Google (quota, 429) */
@@ -133,6 +133,8 @@ export interface Snapshot {
   asked?: number
   askedJa?: number
   doubts?: number
+  /** v1.73.1 : fautes retirées du bilan, car il ne les a pas faites (pour le journal) */
+  undone?: string[]
   reheard?: number
   /** Voiture : réseau perdu, Kioku se reconnecte tout seul */
   offline?: boolean
@@ -1098,6 +1100,7 @@ export class KaiwaSession {
         this.clearSilence()
         this.meTurnText += inp
         this.heardIn[this.turnNo] = (this.heardIn[this.turnNo] ?? '') + inp
+        if (deniesFault(this.meTurnText)) this.undoFault()
         this.onHeard(this.meTurnText)
       }
       if (sc.interrupted) {
@@ -1379,6 +1382,7 @@ export class KaiwaSession {
       const chk = chk0 && broken(chk0) ? null : chk0
       const wrong = !this.s.explaining && needsPause(chk)
       const heard = oral((r.heard ?? '').trim())
+      if (this.s.explaining && deniesFault(heard)) this.undoFault()
       if (this.s.explaining && heard && saysDone(heard) && !asksExplain(heard)) this.set({ explaining: false })
       if (!this.s.explaining && !t.note && heard && wantsHelp(heard)) {
         // v1.45.3 : il pose une question en français → Sora y répond vraiment, en français
@@ -1654,6 +1658,32 @@ export class KaiwaSession {
     return { question, sora, mine }
   }
 
+  /** v1.73.1 : les fautes du correcteur, avec le tour où il les a entendues */
+  private faults: Array<{ c: CheckResult; turn: number; at: number }> = []
+
+  /** v1.73.1 : « je n'ai pas dit ça » → la dernière faute expliquée ne compte plus (ni bilan, ni carte, ni niveau). */
+  private undoFault() {
+    const f = this.faults[this.faults.length - 1]
+    // seulement juste après l'explication : une minute plus tard, il parle d'autre chose
+    if (!f || !(this.s.explaining || this.turnNo - f.turn <= 3) || Date.now() - f.at > 90_000) return
+    this.drop(f, 'il ne l’a pas dit')
+  }
+
+  private drop(f: { c: CheckResult; turn: number }, why: string) {
+    this.faults = this.faults.filter((x) => x !== f)
+    if (this.lastCheck === f.c) this.lastCheck = null
+    if (!this.s.errors.some((e) => e.correct === f.c.correct)) return
+    const undone = [...(this.s.undone ?? []), `${why} : ${f.c.heard || f.c.said || ''} → ${f.c.correct} (Google : ${(this.heardIn[f.turn] ?? '').trim() || 'rien'})`]
+    const errors = this.s.errors.filter((e) => e.correct !== f.c.correct)
+    this.s = { ...this.s, errors, undone, ...(this.s.card?.correct === f.c.correct ? { card: undefined } : {}) }
+    if (!this.closed) this.o.onUpdate(this.s)
+  }
+
+  /** v1.73.1 : à la fin, la transcription est complète : les fautes que le correcteur avait mal entendues s'en vont. */
+  private sift() {
+    for (const f of [...this.faults]) if (saidRight(f.c, this.heardIn[f.turn] ?? '')) this.drop(f, 'mal entendu')
+  }
+
   /** v1.44.2 : le correcteur écoute sa dernière phrase (Direct) dès qu'il se tait. */
   private startCheck() {
     const p = { seq: ++this.checkSeq, done: false, result: null as CheckResult | null, sora: this.lastSora() }
@@ -1820,6 +1850,7 @@ export class KaiwaSession {
     if (!c || c.lang !== 'ja' || c.verdict === 'ok' || !c.correct || sameAsSaid(c)) { if (c) this.lastCheck = null; return }
     this.lastCheck = c
     if (this.s.errors.some((e) => e.correct === c.correct)) return
+    this.faults.push({ c, turn, at: Date.now() })
     const type = c.verdict === 'small' ? 'naturel' : c.type || 'autre'
     this.onTool('log_error', { type, point: c.point ?? '', said: c.said || c.heard || '', correct: c.correct, correct_kana: c.correct_kana ?? '', fr: c.fr ?? '', explain: c.explain ?? '' }, turn)
   }
@@ -1947,6 +1978,7 @@ export class KaiwaSession {
       if (rest > 0) void reportUsage(rest).catch(() => {})
     }
     const lines = this.s.lines.map((l) => (l.done ? l : closeLine(l)))
+    this.sift()
     this.s = dropped
       ? { ...this.s, lines, elapsed, status: 'error', error: dropped, errorKind: 'network', dropped: true, hearing: false, peak: 0 }
       : { ...this.s, lines, elapsed, status: 'ended', why, bye: undefined, hearing: false, peak: 0 }

@@ -73,6 +73,7 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   if (s.digs) out.push(`relances soufflées à Sora : ${s.digs}`)
   for (const l of s.lines) if (l.text.trim()) out.push(`${l.who === 'sora' ? (l.lang === 'fr' ? 'S(fr)' : 'S') : 'A'}: ${one(l.text)}`)
   for (const e of s.errors) out.push(`! ${one(`${e.type} ${e.point}`)} : ${one(e.said)} → ${one(e.correct)}${e.explain ? ` (${one(e.explain)})` : ''}`)
+  for (const u of s.undone ?? []) out.push(`faute retirée, ${one(u)}`)
   const hints = [...new Set((s.allHints ?? []).map((h) => one(h.full)))]
   if (hints.length) out.push(`idées montrées : ${hints.join(' / ')}`)
   if (s.goals.length) out.push(`objectifs atteints : ${s.goals.join(', ')}${s.mission ? ' · mission réussie' : ''}`)
