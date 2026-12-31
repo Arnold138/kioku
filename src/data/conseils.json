@@ -1,0 +1,16 @@
+{
+  "の+": ["の en trop après un adjectif", "Un adjectif en い se colle directement au nom, sans の.", "小さいの山", "小さい山"],
+  "する": ["Nom + する", "する suffit après un nom d'action : 運動しました ou 運動をしました. Un seul する par action.", "運動するをしました", "運動しました"],
+  "い": ["Les adjectifs en い", "Au passé, い devient かった, puis です, jamais でした. À la négation : くない. Exception : いい devient よかった, よくない.", "暑いでした", "暑かったです"],
+  "temps": ["Le bon temps", "Hier ou déjà fini : ました. Une habitude ou demain : ます.", "昨日、食べます", "昨日、食べました"],
+  "を": ["を, ce qui reçoit l'action", "を suit la chose que tu manges, regardes ou achètes.", "パンに食べます", "パンを食べます"],
+  "が": ["が avec aimer, vouloir, il y a", "Avec 好き, 欲しい, あります et います, ce que tu aimes, veux ou ce qu'il y a prend が, pas を.", "魚を好きです", "魚が好きです"],
+  "は": ["は, le thème : ce dont tu parles", "は annonce de quoi tu parles, puis tu dis quelque chose dessus.", "切符をいくらですか", "切符はいくらですか"],
+  "に": ["に, l'arrivée, l'heure, l'endroit où c'est", "に pour aller quelque part, pour une heure, et pour dire où se trouve une chose.", "海が行きます", "海に行きます"],
+  "で": ["で, le lieu de l'action", "で pour l'endroit où tu fais quelque chose, et pour le moyen utilisé.", "公園に遊びます", "公園で遊びます"],
+  "の": ["の, le lien entre deux noms", "Pour dire à qui ou de quoi, mets の entre les deux noms. Après un verbe, の en fait un nom.", "友達車", "友達の車"],
+  "と": ["と, avec quelqu'un", "と suit la personne avec qui tu fais l'action, et ce que tu penses avant 思います.", "友達を散歩しました", "友達と散歩しました"],
+  "へ": ["へ, la direction", "Avec aller, la destination prend へ ou に. Les deux sont justes.", "京都で行きます", "京都へ行きます"],
+  "から": ["から, le départ et la raison", "から pour d'où tu viens, et après une raison.", "フランスを来ました", "フランスから来ました"],
+  "まで": ["まで, jusqu'à", "まで suffit pour dire jusqu'où, sans に derrière. までに existe, mais pour un délai : 5時までに, au plus tard à 5 heures.", "東京までに行きます", "東京まで行きます"]
+}

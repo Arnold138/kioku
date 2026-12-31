@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.73 — Mon vrai niveau
+
+- **La barre du bas change d'ordre** : Révision, **Progrès**, Cartes, Réglages.
+- **« Mon vrai niveau », dans Progrès.** Ton niveau est celui de ton **point le plus faible**, pas une moyenne. Tu vois les mots reconnus et la parole sur le chemin N5, N4, N3.
+- **« Voir tout mon profil »** : ce qui progresse, ce qui ne bouge pas, ce qui recule ; **du mot vu au mot dit** ; l'oral ; les fautes que tu fais et **celles que tu ne fais plus** ; la mémoire ; la motivation, d'après tes jours de pratique ; et quoi faire pour monter.
+- **Le petit « i » sur la journée** : chaque conversation avec sa note, les fautes corrigées, les tournures et les mots sortis pour la première fois, les cartes à revoir. Touche un autre jour de la semaine pour voir le sien.
+- **Un « i » sur chaque partie** dit comment c'est calculé, et ce que le chiffre ne dit pas.
+- **Un compte de mots plus strict** : les oublis probables sont retirés, d'après tes vraies réponses du mois. Il est donc plus bas que « mots retenus ».
+
+**À savoir** : lire les kanji sans aide, écouter de vrais Japonais et écrire ne sont pas mesurés, donc pas notés. À la première ouverture, tes conversations sont relues une fois : il faut du réseau. Aucune demande à Google.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.73` prise au premier lancement. Rien de nouveau n'est gardé dans la progression.
+
 ## Nouveautés de la version 1.72 — Des traductions vérifiées, et « À ne pas confondre »
 
 - **はやい corrigé.** 速い veut dire **rapide**, 早い veut dire **tôt**. Les phrases sous la carte étaient mélangées entre les deux : chaque mot a maintenant seulement **ses phrases à lui**. Pareil pour tous les mots qui se prononcent de la même façon.

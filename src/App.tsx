@@ -20,8 +20,8 @@ import { configureVoice } from './lib/tts'
 type Tab = 'home' | 'library' | 'progress' | 'settings'
 const TABS: Array<{ id: Tab; label: string; icon: (a?: boolean) => JSX.Element }> = [
   { id: 'home', label: 'Révision', icon: Icon.book },
-  { id: 'library', label: 'Cartes', icon: Icon.cards },
   { id: 'progress', label: 'Progrès', icon: Icon.chart },
+  { id: 'library', label: 'Cartes', icon: Icon.cards },
   { id: 'settings', label: 'Réglages', icon: Icon.gear }
 ]
 

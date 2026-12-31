@@ -13,6 +13,56 @@ export interface TalkDigest {
   f?: string[]
   /** v1.61 : mots du deck dans ses phrases à lui, sans les idées lues ni les répétitions */
   own?: string[]
+  /** v1.73 : ce qu'il faut pour le profil (profile.ts) */
+  x?: TalkDetail
+}
+
+export interface TalkError { t: string; p: string; said: string; ok: string; why: string }
+export interface TalkDetail {
+  scene: string
+  /** phrases dites en japonais, et répliques en français */
+  jp: number; fr: number
+  /** longueur de ses phrases à lui, en signes : la médiane et la plus longue */
+  len: number; max: number
+  errs: TalkError[]
+  /** combien de fois chaque particule est sortie dans ses phrases à lui */
+  use: Record<string, number>
+}
+
+const JP = /[\u3040-\u30ff\u4e00-\u9fff]/
+/** Les particules, seulement là où on est sûr que c'en est une : après un kanji, un katakana ou un pronom. */
+const BEFORE = '(?<=[\\u4e00-\\u9fff\\u30a1-\\u30ffー]|[これそあ][れこ]|あなた|ぼく|わたし)'
+const USES: Array<[string, RegExp]> = ([
+  ['を', 'を'], ['が', '(?<![上下曲長])が(?!る|り|っ)'], ['は', 'は'], ['に', 'に(?!く)'], ['で', 'で(?!す|し[たょ])'],
+  ['の', 'の'], ['と', 'と'], ['へ', 'へ'], ['から', 'から'], ['まで', 'まで'],
+] as const).map(([p, re]) => [p, new RegExp(BEFORE + re, 'g')])
+
+export const usesOf = (lines: string[]): Record<string, number> => {
+  const text = lines.join('。')
+  return Object.fromEntries(USES.map(([p, re]) => [p, (text.match(re) ?? []).length] as const).filter(([, n]) => n > 0))
+}
+
+/** Une ligne « ! type point : dit → juste (pourquoi) » du journal. null = correction abîmée, ou phrase juste (« naturel »). */
+export function errorOf(line: string): TalkError | null {
+  const m = /^! (\S+)(?: (.*?))? : (.*?) → (.*?)(?: \((.*)\)?)?$/.exec(line)
+  if (!m || m[1] === 'naturel') return null
+  const ok = m[4].trim()
+  if (!JP.test(ok) || /[_{}<>|]|[a-z]{12,}|[么吗们这]/i.test(ok)) return null
+  return { t: m[1], p: (m[2] ?? '').trim(), said: m[3].trim(), ok, why: (m[5] ?? '').trim() }
+}
+
+const middle = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0 }
+
+export function detail(txt: string, scene: string, own: string[]): TalkDetail {
+  const lines = txt.split('\n')
+  const said = lines.filter((l) => l.startsWith('A: ')).map((l) => l.slice(3))
+  const jp = said.filter((l) => JP.test(l)).length
+  const errs: TalkError[] = []
+  // la même phrase corrigée deux fois compte une fois
+  for (const l of lines) { const e = errorOf(l); if (e && !errs.some((x) => x.ok === e.ok || (e.why && x.why === e.why))) errs.push(e) }
+  // sans point, la transcription colle parfois tout un tour : on ne garde pas ces longueurs-là
+  const sizes = own.map((l) => l.replace(/[、。！？!?\s]/g, '').length).filter((n) => n > 0 && n <= 45)
+  return { scene, jp, fr: said.length - jp, len: middle(sizes), max: Math.max(0, ...sizes), errs, use: usesOf(own) }
 }
 
 /** Les phrases dites par Arnold (lignes « A: »), sans les espaces que la reconnaissance vocale ajoute. */
@@ -43,12 +93,12 @@ export function saidWords(lines: string[], items: Item[]): string[] {
   return out.sort((a, b) => a.at - b.at).map((x) => x.id)
 }
 
-export interface TalkRow { id: string; started_at: string; sec: number; txt: string }
+export interface TalkRow { id: string; started_at: string; sec: number; txt: string; scene?: string }
 
 export const digest = (r: TalkRow, items: Item[]): TalkDigest => {
   const mine = mineOf(r.txt)
   const own = ownOf(r.txt)
-  return { id: r.id, at: Date.parse(r.started_at), sec: r.sec, turns: mine.length, words: saidWords(mine, items), f: own.forms, own: saidWords(own.lines, items) }
+  return { id: r.id, at: Date.parse(r.started_at), sec: r.sec, turns: mine.length, words: saidWords(mine, items), f: own.forms, own: saidWords(own.lines, items), x: detail(r.txt, r.scene ?? '', own.lines) }
 }
 
 // ───────── Copie sur l'appareil ─────────
@@ -69,8 +119,8 @@ export function kv<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   })
 }
 
-/** À augmenter quand la liste des tournures change : toutes les conversations sont alors relues. */
-const FORMS_V = 1
+/** À augmenter quand la liste des tournures ou le détail change : toutes les conversations sont alors relues. */
+const FORMS_V = 2
 interface Saved { uid: string; talks: TalkDigest[]; fv?: number }
 const empty = (): Saved => ({ uid: '', talks: [] })
 const read = async (): Promise<Saved> => { try { return (await kv<Saved | undefined>('readonly', (s) => s.get('talks'))) ?? empty() } catch { return empty() } }
@@ -93,7 +143,7 @@ export async function refreshTalks(items: Item[]): Promise<TalkDigest[] | null> 
     const last = cur.reduce((n, t) => Math.max(n, t.at), 0)
     const from = new Date(Math.max(0, last - 2 * 86_400_000)).toISOString()
     for (let page = 0; ; page++) {
-      const { data, error } = await sb.from('kaiwa_logs').select('id, started_at, sec, txt').gte('started_at', from).order('started_at').range(page * PAGE, page * PAGE + PAGE - 1)
+      const { data, error } = await sb.from('kaiwa_logs').select('id, started_at, sec, txt, scene').gte('started_at', from).order('started_at').range(page * PAGE, page * PAGE + PAGE - 1)
       if (error) return null
       for (const r of (data ?? []) as TalkRow[]) map.set(r.id, digest(r, items))
       if ((data ?? []).length < PAGE) break

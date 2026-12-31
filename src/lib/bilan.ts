@@ -17,7 +17,7 @@ import type { TalkDigest } from './talks'
 export const HORIZON = 90 // jours
 
 // ───────── Les conversations ─────────
-export interface Talk { at: number; sec: number; turns: number; words: string[]; ev: Evaluation | null }
+export interface Talk { at: number; sec: number; turns: number; words: string[]; ev: Evaluation | null; g?: TalkDigest; scene?: string }
 
 /**
  * Les conversations, sans doublon : la mémoire de Sora (80 dernières, avec les notes) complétée par les journaux
@@ -29,9 +29,9 @@ export function mergeTalks(m: KaiwaMemory, digests: TalkDigest[]): Talk[] {
     const at = s.d - s.sec * 1000
     const i = left.findIndex((g) => Math.abs(g.at - at) < 90_000)
     const g = i >= 0 ? left.splice(i, 1)[0] : null
-    return { at, sec: s.sec, turns: s.turns, words: g?.words ?? [], ev: evOf(s) }
+    return { at, sec: s.sec, turns: s.turns, words: g?.words ?? [], ev: evOf(s), g: g ?? undefined, scene: s.scene }
   })
-  for (const g of left) out.push({ at: g.at, sec: g.sec, turns: g.turns, words: g.words, ev: null })
+  for (const g of left) out.push({ at: g.at, sec: g.sec, turns: g.turns, words: g.words, ev: null, g, scene: g.x?.scene })
   return out.sort((a, b) => a.at - b.at)
 }
 
