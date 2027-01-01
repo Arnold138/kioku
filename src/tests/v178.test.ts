@@ -251,7 +251,7 @@ describe('v1.78 — la pause et la remarque vont au bout', () => {
     expect(snap.explaining).toBeFalsy()
     await s.stop()
   })
-  it('en voiture ou avec l’aide à voix haute, la pause se ferme aussi après la redite', async () => {
+  it('avec l’aide à voix haute, la pause se ferme aussi après la redite', async () => {
     const s = await open({ voiceHelp: true })
     await speak(BIG, big)
     await redo('Attends, petite pause. 「京都の有名な野菜」. Répète.')
