@@ -414,4 +414,14 @@ describe('v1.75 — rien ne se perd', () => {
     s.retry(); await wait()
     expect(strict().some((c) => String(c.b.text).includes('Plus simple'))).toBe(false)
   })
+  it('« plus difficile » monte d’un cran à chaque niveau ; une question en français ne change rien', async () => {
+    for (const [jlpt, level] of [['N5', 2], ['N4', 3], ['N3', 4]] as const) {
+      const s = new MessageSession(thread({ id: jlpt, jlpt, level, ceil: level }), opts())
+      s.start(); await wait()
+      s.send('comment on dit chat ?'); await wait()
+      expect(s.thread.level, jlpt).toBe(level)
+      s.send('plus difficile'); await wait()
+      expect(s.thread.level, jlpt).toBe(level + 1)
+    }
+  })
 })

@@ -378,7 +378,9 @@ export class MessageSession {
     const nl = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen })
     // un cran sous le palier 1 reste le palier 1 (nextLevel y revient à 3)
     const low = (isLost(heard) && this.lv.level <= 2) || (this.lv.level === 1 && nl.level > 2)
-    this.lv = low ? { level: 1, streak: 0, misses: 0 } : nl.level > this.t.ceil ? { ...nl, level: this.t.ceil } : nl
+    // par écrit, une question en français ou l'envie d'aller plus loin ne veut pas dire qu'il est perdu : le palier ne bouge pas
+    const asks = !JP.test(heard) || asksHarder(heard) || asksDeeper(heard)
+    this.lv = asks ? this.lv : low ? { level: 1, streak: 0, misses: 0 } : nl.level > this.t.ceil ? { ...nl, level: this.t.ceil } : nl
     const add = (n: string) => { this.note = this.note ? `${this.note} ${n}` : n }
     if (this.chat && asksDeeper(heard)) add(deeperWriteNote(lastTold(this.t.lines)))
     else if (asksHarder(heard)) {
