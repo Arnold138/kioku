@@ -1,11 +1,12 @@
 // v1.75 — 会話 par messages : l'écran des Messages de l'iPhone, avec Sora au bout du fil. Aucun son sans un toucher.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { newAudioContext, openMic, releaseMicStream, requestMicStream, toWav, type Mic } from '../lib/kaiwa/audio'
 import { REST_MSG, toFr } from '../lib/kaiwa/api'
 import type { MessageSession, Msg, View } from '../lib/kaiwa/messages'
 import { goalForYou, goalsFor, repOf, type Scene } from '../lib/kaiwa/scenes'
 import { hintKana, type Hint } from '../lib/kaiwa/session'
-import { toRomaji } from '../lib/romaji'
+import { compare, kanaWord, quoted, romajiOf, roWord, type Yomi } from '../lib/kaiwa/yomi'
+import { useGlossReady } from '../lib/gloss'
 import { canSpeak, setMicAudioSession, speak, stopSpeaking } from '../lib/tts'
 import { MeText, SoraText, type Display, type Prefs } from './Kaiwa'
 import { Sheet, useScrollLock, useVisibleHeight } from './ui'
@@ -40,6 +41,7 @@ export function Messages({ view, session, scene, prefs, setPrefs, back, end }: {
   useVisibleHeight(true)
   useScrollLock(true)
   const [info, setInfo] = useState(false)
+  const [fault, setFault] = useState<number | null>(null)
   const [ending, setEnding] = useState(false)
   const finish = () => { stick.current = true; setEnding(true); void end().finally(() => setEnding(false)) }
   const [draft, setDraft] = useState('')
@@ -93,7 +95,7 @@ export function Messages({ view, session, scene, prefs, setPrefs, back, end }: {
         {showsTime(l, prev) && <p className="smsg-time"><b>{dayLabel(l.at, Date.now())}</b> {hour(l.at)}</p>}
         {l.who === 'sora'
           ? <SoraBubble line={l} tail={tail} display={prefs.display} fr={fr} newWord={t.newWord?.word} />
-          : <MyBubble line={l} tail={tail} display={prefs.display} fr={fr} session={session} retry={() => session.retry()}
+          : <MyBubble line={l} tail={tail} display={prefs.display} fr={fr} open={() => { field.current?.blur(); setFault(l.id) }} session={session} retry={() => session.retry()}
               foot={old || l !== lastMine || l.state ? '' : seen ? 'Lu' : 'Distribué'} />}
       </div>
     )
@@ -103,12 +105,18 @@ export function Messages({ view, session, scene, prefs, setPrefs, back, end }: {
     <div className="smsg">
       <header className="smsg-top">
         <button className="smsg-back" onClick={back} aria-label="Retour. La conversation est gardée"><svg width="13" height="22" viewBox="0 0 13 22" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 2 2 11l9 9" /></svg></button>
-        <button className="smsg-who" onClick={() => setInfo(true)} aria-label="Sora : mission et affichage">
+        <button className="smsg-who" onClick={() => setInfo(true)} aria-label="Sora : tes objectifs">
           <Face size={46} />
           <span>Sora<svg width="7" height="11" viewBox="0 0 7 11" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m1.500 1 4 4.500-4 4.500" /></svg></span>
         </button>
         <button className="smsg-end" disabled={ending} onClick={finish}>{ending ? '…' : 'Terminer'}</button>
       </header>
+      <div className="smsg-view">
+        <div className="smsg-seg" role="radiogroup" aria-label="Écriture">
+          {(['romaji', 'kana', 'kanji'] as Display[]).map((d) => <button key={d} role="radio" aria-checked={prefs.display === d} className={prefs.display === d ? 'on' : ''} onClick={() => setPrefs({ display: d })}>{d === 'kanji' ? 'Kanji' : d === 'kana' ? 'Kana' : 'Rōmaji'}</button>)}
+        </div>
+        <button className={'smsg-frb' + (fr ? ' on' : '')} aria-pressed={fr} onClick={() => setPrefs({ fr: fr ? 'off' : 'screen' })}>Français</button>
+      </div>
 
       <div className="smsg-list" ref={list} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }}>
         <div className="smsg-in" role="log" aria-live="polite">
@@ -136,15 +144,13 @@ export function Messages({ view, session, scene, prefs, setPrefs, back, end }: {
         <Composer draft={draft} setDraft={setDraft} field={field} send={send} voice={(w, s, p) => { stick.current = true; void session.sendVoice(w, s, p) }} />
       </div>
 
+      <FaultSheet line={[...t.lines, ...t.past].find((l) => l.id === fault && l.fix)} display={prefs.display} close={() => setFault(null)} undo={fault != null && fault > 0 ? () => { session.undo(fault); setFault(null) } : undefined} />
       <Sheet open={info} onClose={() => setInfo(false)}>
         <div className="sp-sheet">
           <h2>{scene.title}</h2>
           <small>Niveau {t.jlpt}</small>
           <h3>Tes objectifs</h3>
           <ol>{goals.map((g, i) => <li key={i}><i>{t.goals.includes(i + 1) ? '✓' : i + 1}</i><span>{goalForYou(g)}</span></li>)}</ol>
-          <h3>Affichage</h3>
-          <div className="sp-opt"><span>Écriture</span><div className="kw-seg" role="radiogroup">{(['kanji', 'kana', 'romaji'] as Display[]).map((d) => <button key={d} role="radio" aria-checked={prefs.display === d} className={prefs.display === d ? 'on' : ''} onClick={() => setPrefs({ display: d })}>{d === 'kanji' ? '漢字' : d === 'kana' ? 'かな' : 'rōmaji'}</button>)}</div></div>
-          <div className="sp-opt"><span>Traduction</span><div className="kw-seg" role="radiogroup"><button role="radio" aria-checked={!fr} className={fr ? '' : 'on'} onClick={() => setPrefs({ fr: 'off' })}>Au toucher</button><button role="radio" aria-checked={fr} className={fr ? 'on' : ''} onClick={() => setPrefs({ fr: 'screen' })}>Toujours</button></div></div>
           <p className="sp-tip">La flèche garde la conversation pour plus tard. « Terminer » donne le bilan et la note.</p>
         </div>
       </Sheet>
@@ -167,7 +173,7 @@ function SoraBubble({ line, tail, display, fr, newWord }: { line: Msg; tail: boo
   return (
     <div className="smsg-row">
       <div className={'smsg-b sora' + (tail ? ' tail' : '')}>
-        <SoraText line={line} display={display} newWord={newWord} />
+        {ja ? <SoraText line={line} display={display} newWord={newWord} /> : <p className="kw-sora fr"><WithRomaji text={line.text} /></p>}
         {show && <p className="smsg-fr">{line.fr ?? asked ?? '…'}</p>}
       </div>
       {ja && (
@@ -180,27 +186,80 @@ function SoraBubble({ line, tail, display, fr, newWord }: { line: Msg; tail: boo
   )
 }
 
-function MyBubble({ line, tail, display, fr, foot, session, retry }: { line: Msg; tail: boolean; display: Display; fr: boolean; foot: string; session: MessageSession; retry: () => void }) {
+function MyBubble({ line, tail, display, fr, foot, session, retry, open }: { line: Msg; tail: boolean; display: Display; fr: boolean; foot: string; session: MessageSession; retry: () => void; open: () => void }) {
   const natural = line.fix?.type === 'naturel'
   return (
     <div className="smsg-row me">
       <div className={'smsg-b me' + (tail ? ' tail' : '') + (line.state === 'failed' || line.state === 'unheard' ? ' off' : '')}>
         {line.voice && <Voice line={line} session={session} />}
-        {line.text && <p className={line.voice ? 'smsg-said' : undefined}>{line.voice || display !== 'kanji' ? <MeText line={line} display={display} /> : <span className="jp">{line.text}</span>}</p>}
+        {line.text && <p className={line.voice ? 'smsg-said' : undefined}>{line.fix && !natural ? <FixText line={line} display={display} /> : line.voice || display !== 'kanji' ? <MeText line={tidyLine(line)} display={display} /> : <span className="jp">{line.text}</span>}</p>}
       </div>
       {line.state === 'failed' && <button className="smsg-foot bad" onClick={retry}>Non envoyé. Toucher pour renvoyer</button>}
       {line.state === 'unheard' && <small className="smsg-foot bad">Rien entendu. Refais ton vocal</small>}
-      {line.fix && (
-        <div className={'smsg-fix' + (natural ? ' nat' : '')}>
-          <small>{natural ? 'Plus naturel' : `${line.fix.light ? 'Petite faute' : 'À corriger'}${line.fix.point ? ' · ' : ''}`}{!natural && line.fix.point && <span className="jp">{line.fix.point}</span>}</small>
-          <b className="jp">{display === 'romaji' && line.fix.correct_kana ? toRomaji(line.fix.correct_kana) : display === 'kana' && line.fix.correct_kana ? line.fix.correct_kana : line.fix.correct}</b>
-          {line.fix.explain && <span>{line.fix.explain}</span>}
-          <button onClick={() => session.undo(line.id)}>{natural ? 'Garder ma phrase' : 'Ce n\'est pas une faute'}</button>
-        </div>
-      )}
+      {line.fix && <button className={'smsg-fault' + (natural ? ' soft' : '')} onClick={open}>{natural ? 'Plus naturel' : line.fix.light ? 'Petite faute' : 'Faute'}<svg width="6" height="10" viewBox="0 0 7 11" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m1.5 1 4 4.5-4 4.5" /></svg></button>}
       {fr && line.fr && !line.state && <small className="smsg-foot">{line.fr}</small>}
       {foot && <small className="smsg-foot">{foot}</small>}
     </div>
+  )
+}
+
+/** Ce qu'il a vraiment dit : pour un vocal, ce que le correcteur a entendu. */
+const heardOf = (l: Msg) => (l.voice && l.heard) || l.text
+/** Un texte dicté met des espaces au milieu des mots : on les enlève pour bien lire. */
+const tidyLine = (l: Msg): Msg => (l.heard ? l : { ...l, text: l.text.replace(/(?<=[\u3040-\u30ff\u4e00-\u9fff、。])[ \u3000]+(?=[\u3040-\u30ff\u4e00-\u9fff])/g, '') })
+const Words = ({ words, display, mark }: { words: Array<Yomi & { ok: boolean; gap?: boolean }>; display: Display; mark: string }) => (
+  <span className={display === 'romaji' ? 'ro' : 'jp'}>
+    {words.map((w, i) => {
+      const t = display === 'kanji' ? w.s : display === 'kana' ? kanaWord(w) : roWord(w, !i)
+      const pad = /^ /.test(t) ? ' ' : ''
+      return <Fragment key={i}>{w.gap && <>{pad}<i className="smsg-gap" aria-label="mot manquant" /></>}{pad}{w.ok ? t.slice(pad.length) : <mark className={mark}>{t.slice(pad.length)}</mark>}</Fragment>
+    })}
+  </span>
+)
+/** Sa phrase dans la bulle : ce qui est faux est souligné, un mot oublié laisse un trait. */
+function FixText({ line, display }: { line: Msg; display: Display }) {
+  const ready = useGlossReady()
+  const words = useMemo(() => compare(heardOf(line), line.fix!.correct, line.fix!.correct_kana).said, [line.text, line.fix, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  // phrase refaite de bout en bout : souligner presque tout n'aide pas
+  const n = words.filter((w) => !w.ok).length
+  return <Words words={n > words.length / 2 ? words.map((w) => ({ ...w, ok: true, gap: false })) : words} display={display} mark="bad" />
+}
+/** Du français qui cite du japonais : chaque mot japonais suivi de son rōmaji. */
+function WithRomaji({ text }: { text: string }) {
+  const ready = useGlossReady()
+  const bits = useMemo(() => quoted(text).map((b, i, l) => (b.ro ? b : { ...b, t: b.t.replace(l[i + 1]?.ro ? /「$/ : /$^/, '').replace(l[i - 1]?.ro ? /^」/ : /$^/, '') })), [text, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <>{bits.map((b, i) => (b.ro ? <Fragment key={i}><b className="smsg-ro">{b.ro}</b> <span className="jp smsg-jp">{b.t}</span></Fragment> : <Fragment key={i}>{b.t}</Fragment>))}</>
+}
+/** Ouvert en touchant « Faute » : sa phrase, la bonne, et pourquoi. Le japonais est toujours là en rōmaji et en écriture japonaise. */
+export function FaultSheet({ line, display, close, undo }: { line?: Msg; display: Display; close: () => void; undo?: () => void }) {
+  const kept = useRef(line)
+  if (line) kept.current = line // le panneau garde son texte pendant qu'il se ferme
+  const l = line ?? kept.current
+  const ready = useGlossReady()
+  const c = useMemo(() => (l?.fix ? compare(heardOf(l), l.fix.correct, l.fix.correct_kana) : null), [l, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fix = l?.fix
+  const natural = fix?.type === 'naturel'
+  const [why, trick] = (fix?.explain ?? '').split(/\s*Astuce\s*:\s*/)
+  const jp: Display = display === 'kana' ? 'kana' : 'kanji'
+  return (
+    <Sheet open={!!line} onClose={close}>
+      {fix && c && (
+        <div className="sp-sheet smsg-sheet">
+          <h2>{natural ? 'Plus naturel' : fix.light ? 'Petite faute' : 'Faute'}</h2>
+          <h3>{l.voice ? 'Tu as dit' : 'Tu as écrit'}</h3>
+          <p className="big"><Words words={c.said} display="romaji" mark="bad" /></p>
+          <p className="sub"><Words words={c.said} display={jp} mark="bad" /></p>
+          <h3>{natural ? 'Un Japonais dirait' : 'La bonne phrase'}</h3>
+          <p className="big"><Words words={c.correct} display="romaji" mark="good" /></p>
+          <p className="sub"><Words words={c.correct} display={jp} mark="good" /></p>
+          {fix.fr && <p className="fr">{fix.fr}</p>}
+          {canSpeak() && <button className="smsg-say" onClick={() => void speak(fix.correct, 0.8)}>Écouter</button>}
+          {why && <><h3>Pourquoi</h3><p className="why"><WithRomaji text={why} /></p></>}
+          {trick && <><h3>Astuce</h3><p className="why"><WithRomaji text={trick} /></p></>}
+          {undo && <button className="smsg-undo" onClick={undo}>{natural ? 'Garder ma phrase' : 'Ce n\'est pas une faute'}</button>}
+        </div>
+      )}
+    </Sheet>
   )
 }
 
@@ -238,7 +297,7 @@ function Ideas({ hints, state, display, close, retry, pick }: { hints?: Hint[]; 
       <div className="smsg-ideas-h"><small>{state === 'loading' ? 'Recherche d\'idées…' : state === 'error' ? 'Pas d\'idées pour l\'instant' : 'Touche une idée, puis change-la à ta façon'}</small>{state === 'error' && <button onClick={retry}>Réessayer</button>}<button onClick={close}>Fermer</button></div>
       {hints?.map((h) => (
         <button key={h.full} className="smsg-idea" onClick={() => pick(h)}>
-          <b className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? toRomaji(hintKana(h)) : display === 'kana' ? hintKana(h) : h.full}</b>
+          <b className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? romajiOf(h.full, h.kana) : display === 'kana' ? hintKana(h) : h.full}</b>
           <small>{h.fr}</small>
         </button>
       ))}
