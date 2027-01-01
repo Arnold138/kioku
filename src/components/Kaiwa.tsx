@@ -7,7 +7,7 @@ import { CarLive } from './KaiwaCar'
 import { aidesResting, REST_MSG, getStatus, toKana, toFr, toGloss, type GlossWord, type Status as ApiStatus, KaiwaError } from '../lib/kaiwa/api'
 import { GlossSheet } from './TapSentence'
 import { useGlossReady } from '../lib/gloss'
-import { localReading, roWord } from '../lib/kaiwa/yomi'
+import { kanaWord, localReading, roWord } from '../lib/kaiwa/yomi'
 import { bitsOf } from '../lib/kaiwa/hear'
 import { isCopy } from '../lib/kaiwa/oral'
 import { buildVocab } from '../lib/kaiwa/vocab'
@@ -1135,7 +1135,7 @@ export function MeText({ line, display }: { line: Line; display: Display }) {
   const read = (t: string) => {
     if (display === 'kanji' || !/[\u3040-\u30ff\u4e00-\u9fff]/.test(t)) return t
     const w = localReading(t).words
-    return w.map((x, i) => (display === 'romaji' ? roWord(x.r, !i) : x.r)).join('')
+    return w.map((x, i) => (display === 'romaji' ? roWord(x, !i) : kanaWord(x))).join('')
   }
   const shown = useMemo(() => bits.map((b) => ({ ...b, t: read(b.t) })), [bits, display, ready]) // eslint-disable-line react-hooks/exhaustive-deps
   const gap = display === 'romaji' ? ' ' : ''
@@ -1214,7 +1214,7 @@ export function SoraText({ line, display, newWord }: { line: Line; display: Disp
   const waiting = useMemo(() => (wait ? [{ s: segs[wait.i] ?? '', r: segs[wait.i] ?? '', fr: wait.note }] : []), [wait, segs])
   if (line.lang === 'fr') return <p className="kw-sora fr">{line.text}</p>
   if (words) {
-    const show = (w: GlossWord, i: number) => (display === 'kanji' ? w.s : display === 'romaji' ? roWord(w.r || w.s, !i) : w.r || w.s)
+    const show = (w: GlossWord, i: number) => (display === 'kanji' ? w.s : display === 'romaji' ? roWord({ s: w.s, r: w.r || w.s }, !i) : w.r || w.s)
     const tappable = (w: GlossWord) => !!(w.fr || w.g || w.base)
     return (
       <>
@@ -1228,7 +1228,7 @@ export function SoraText({ line, display, newWord }: { line: Line; display: Disp
     )
   }
   if (ready) {
-    const show = (i: number) => (display === 'romaji' ? roWord(toks[i].r, !i) : toks[i].r)
+    const show = (i: number) => (display === 'romaji' ? roWord(toks[i], !i) : kanaWord(toks[i]))
     return (
       <>
         <p className={'kw-sora tap-sent' + (display === 'romaji' ? ' ro' : ' jp')}>
@@ -1241,7 +1241,7 @@ export function SoraText({ line, display, newWord }: { line: Line; display: Disp
     )
   }
   if (display === 'kanji') return <p className="kw-sora jp">{marked(line.text, line.unknown ?? [], newWord)}</p>
-  return <p className={'kw-sora' + (display === 'romaji' ? ' ro' : ' jp')}>{toks.map((x, i) => (display === 'romaji' ? roWord(x.r, !i) : x.r)).join('')}</p>
+  return <p className={'kw-sora' + (display === 'romaji' ? ' ro' : ' jp')}>{toks.map((x, i) => (display === 'romaji' ? roWord(x, !i) : kanaWord(x))).join('')}</p>
 }
 
 /** Les mots trop difficiles sont soulignés (orange), le mot nouveau en violet. */

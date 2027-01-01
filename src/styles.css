@@ -2422,7 +2422,7 @@ a { color: var(--accent); }
 .smsg-foot.bad { color: #ff3b30; }
 button.smsg-foot { min-height: 44px; margin-top: -6px; }
 .smsg-fault { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin: -8px 2px -6px; padding: 0 4px; font-size: 14px; font-weight: 600; color: var(--ms-warn); }
-.smsg-fault.nat { color: var(--ms-blue); }
+.smsg-fault.soft { color: var(--ms-blue); }
 .smsg-b .bad { color: inherit; background: none; text-decoration: underline wavy #ffd60a 1.5px; text-underline-offset: 4px; }
 .smsg-gap { display: inline-block; width: 1.1em; border-bottom: 2.5px solid #ffd60a; }
 .smsg-view { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 12px; background: var(--ms-bar); border-bottom: 0.5px solid var(--ms-line); }
@@ -2443,8 +2443,8 @@ button.smsg-foot { min-height: 44px; margin-top: -6px; }
 .smsg-sheet mark.bad { color: #ff8a80; text-decoration: line-through 1.5px; }
 .smsg-sheet mark.good { color: #6ee7a0; }
 .smsg-sheet .smsg-gap { border-color: #ff8a80; }
-.smsg-say, .smsg-undo { display: block; margin-left: 0; padding: 0; min-height: 44px; font-size: 15px; color: #6cb6ff; }
-.smsg-undo { margin-top: 10px; color: inherit; opacity: 0.75; text-decoration: underline; text-underline-offset: 3px; }
+.sp-sheet .smsg-say, .sp-sheet .smsg-undo { display: block; width: auto; margin-left: 0; text-align: left; padding: 0; min-height: 44px; font-size: 15px; color: #6cb6ff; }
+.sp-sheet .smsg-undo { margin-top: 10px; color: inherit; opacity: 0.75; text-decoration: underline; text-underline-offset: 3px; }
 .smsg-dots { display: flex; gap: 5px; align-items: center; height: 38px; }
 .smsg-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ms-soft); animation: smsg-dot 1.2s ease-in-out infinite; }
 .smsg-dots i:nth-child(2) { animation-delay: 0.18s; }

@@ -14,7 +14,7 @@ import { newThread, type MessageSession, type Msg } from '../lib/kaiwa/messages'
 
 vi.mock('react-dom', async (orig) => ({ ...(await orig<object>()), createPortal: (x: unknown) => x }))
 vi.stubGlobal('document', { body: {} })
-import { Messages } from '../components/KaiwaMessages'
+import { FaultSheet, Messages } from '../components/KaiwaMessages'
 import { loadPrefs } from '../components/Kaiwa'
 
 beforeAll(() => glossLoaded)
@@ -41,8 +41,8 @@ describe('v1.79 — version et sauvegarde', () => {
 describe('v1.79 — un rōmaji lisible', () => {
   it('les phrases de sa capture : des espaces, は lu « wa », plus de kanji au milieu', () => {
     expect(romajiOf('起きていますよ。今日は何をしましたか。', 'きていますよきょうは何をしましたか。')).toBe('okite imasu yo. kyou wa nani o shimashita ka.')
-    expect(romajiOf('早いですね。朝ごはんは何を食べましたか。')).toBe('hayai desu ne. asa gohan wa nani o tabemashita ka.')
-    expect(romajiOf(GOOD)).toBe('kyou wa rokuji ni okimashita. soshite, asa gohan wa hachiji ni tabemashita.')
+    expect(romajiOf('早いですね。朝ごはんは何を食べましたか。')).toBe('hayai desu ne. asagohan wa nani o tabemashita ka.')
+    expect(romajiOf(GOOD)).toBe('kyou wa rokuji ni okimashita. soshite, asagohan wa hachiji ni tabemashita.')
   })
   it('une phrase écrite seulement en kana est coupée aux bons endroits', () => {
     for (const [jp, ro] of [
@@ -55,6 +55,41 @@ describe('v1.79 — un rōmaji lisible', () => {
     const r = localReading('新車です', 'しんしゃです')
     expect(r.sure).toBe(true)
     expect(r.words.map((w) => w.r).join('')).toBe('しんしゃです')
+  })
+  // liste écrite par le correcteur et le vérificateur : ce que la première version lisait mal
+  const LUES = [
+    '私はやったことない|watashi wa yatta koto nai', 'あにはいしゃです|ani wa isha desu', '八千円|hassen\'en',
+    'ともだちはいますか|tomodachi wa imasu ka', 'ペットはいますか|petto wa imasu ka', 'お兄さんはいますか|oniisan wa imasu ka', 'ねこはいません|neko wa imasen', '家にはいません|ie ni wa imasen',
+    'お金はいりません|okane wa irimasen', '袋はいらないです|fukuro wa iranai desu', '街はないと思う|machi wa nai to omou', 'おんせんにはいりました|onsen ni hairimashita',
+    '食べちゃった|tabechatta', '忘れちゃった|wasurechatta', '飲んじゃった|nonjatta', 'しちゃった|shichatta', '子どもが|kodomo ga',
+    '子どもたち|kodomo tachi', '友だちと|tomodachi to', '友だちがいます|tomodachi ga imasu', '学生ではありません|gakusei de wa arimasen', 'では、また明日|de wa, mata ashita',
+    '実は|jitsu wa', '雨が降ります|ame ga furimasu', '雪が降りませんでした|yuki ga furimasendeshita', '電車を降ります|densha o orimasu', 'ははははなしています|haha wa hanashite imasu',
+    'ははとかいものにいきました|haha to kaimono ni ikimashita', 'ねるまえにほんをよみます|neru mae ni hon o yomimasu', 'はいそうです|hai sou desu', 'なんにんですか|nannin desu ka', '食べればいい|tabereba ii',
+    '見ればわかる|mireba wakaru', '起きれば|okireba', '行かなくちゃ|ikanakucha', '来なくちゃ|konakucha', '来られません|koraremasen',
+    '行かせてください|ikasete kudasai', '待たされた|matasareta', 'わかんない|wakannai', 'そうなの？|sou na no', 'そっか|sokka',
+    '行ってらっしゃい|itterasshai', 'ううん|uun', '三名様|sanmeisama', '何名様ですか|nanmeisama desu ka', '仕事中|shigotochuu',
+    '土日|donichi', 'その方がいい|sono hou ga ii', 'お腹が空いた|onaka ga suita', '上手く|umaku', 'お姉ちゃんと|oneechan to',
+    'ご馳走様でした|gochisousama deshita', '七時に起きます|shichiji ni okimasu', '二時間かかります|nijikan kakarimasu', '一週間|isshuukan', '二週間後|nishuukan go',
+    '三日間|mikkakan', '一月|ichigatsu', '八月|hachigatsu', '十一月|juuichigatsu', '何月ですか|nangatsu desu ka',
+    '四月一日|shigatsu tsuitachi', '三百円|sanbyakuen', '二十分|nijuppun', '十時十分|juuji juppun',
+    '歩いて十分|aruite juppun', '1人|hitori', '2人で行きました|futari de ikimashita', '1つください|hitotsu kudasai', '3分|sanpun',
+    '1月1日|ichigatsu tsuitachi', '5月3日|gogatsu mikka', '一ヶ月|ikkagetsu', '一年|ichinen', '四回|yonkai',
+    '四十五分|yonjuugofun', '三本|sanbon', '三匹|sanbiki', '三階|sangai', '何歳ですか|nansai desu ka',
+    '十八歳|juuhassai', '何個|nanko', '７時に|shichiji ni', '20日|hatsuka', '10時半|juuji han',
+    '何ですか|nan desu ka', 'ようになりました|you ni narimashita', '好きな食べ物|suki na tabemono', '上手に|jouzu ni', '朝ごはん|asagohan',
+    'いらっしゃいませ|irasshaimase', '本当に|hontou ni', 'にわにはにわとりがいます|niwa ni wa niwatori ga imasu', 'もものジュース|momo no juusu', '歯が痛いです|ha ga itai desu',
+    '今日はいい天気ですね|kyou wa ii tenki desu ne', '明日は友達と会います|ashita wa tomodachi to aimasu', '日本へ行ったことがありますか|nihon e itta koto ga arimasu ka', 'もう食べましたか|mou tabemashita ka', 'どこで買いましたか|doko de kaimashita ka',
+    'それはよかったですね|sore wa yokatta desu ne', 'いっしょに行きませんか|issho ni ikimasen ka', 'きのうはやくねました|kinou hayaku nemashita', '昨日話しました|kinou hanashimashita', 'まいにちはしります|mainichi hashirimasu',
+    'へえ、すごい！|hee, sugoi', 'わたしはにほんがすきです|watashi wa nihon ga suki desu', 'ビールを二杯飲みました|biiru o nihai nomimashita', 'にほんにいったことがあります|nihon ni itta koto ga arimasu', 'かぞくはごにんです|kazoku wa gonin desu',
+    'さんぽにいきます|sanpo ni ikimasu', '一緒に行きましょう|issho ni ikimashou',
+  ]
+  it.each(LUES)('%s', (x) => {
+    const [jp, ro] = x.split('|')
+    expect(romajiOf(jp).replace(/[.?!]$/, '')).toBe(ro)
+  })
+  it('une lecture fournie corrige aussi un mot que l’on croyait sûr', () => {
+    expect(romajiOf('1日に会います', 'ついたちにあいます')).toBe('tsuitachi ni aimasu')
+    expect(romajiOf('新車と家', 'しんしゃといえ')).toBe('shinsha to ie')
   })
   it('sur les phrases de Kioku, presque toutes les lectures sont justes', () => {
     const flat = (x: string) => katakanaToHiragana(x).replace(/[^ぁ-ゖ]/g, '')
@@ -82,6 +117,9 @@ describe('v1.79 — voir sa faute', () => {
     expect(quoted('il lui faut を, et 「八時」').filter((x) => x.ro)).toEqual([{ t: 'を', ro: 'o' }, { t: '八時', ro: 'hachiji' }])
     expect(quoted('Rien de japonais ici.')).toEqual([{ t: 'Rien de japonais ici.' }])
   })
+  it('dans une explication, un nombre reste avec son compteur', () => {
+    expect(quoted('On dit « 3時に » ou 「2人で」.').filter((x) => x.ro).map((x) => x.ro)).toEqual(['sanji ni', 'futari de'])
+  })
   it('un mot illisible reste en japonais, sans faux rōmaji', () => {
     expect(quoted('le mot 「薔薇」')[1]).toEqual({ t: '薔薇', ro: undefined })
   })
@@ -99,6 +137,17 @@ describe('v1.79 — l’écran', () => {
     expect(h).toContain('>Faute<')
     expect(h).not.toContain('deux particules')
     expect(h).toContain('<mark class="bad">jiji</mark>')
+  })
+  const sheet = (l: Msg) => renderToStaticMarkup(createElement(FaultSheet, { line: l, display: 'romaji', close: () => {} }))
+  it('le panneau ouvert : sa phrase, la bonne en rōmaji et en japonais, le pourquoi et l’astuce', () => {
+    const h = sheet(line)
+    for (const x of ['Tu as écrit', '<mark class="good">hachiji</mark>', '<mark class="good">八時</mark>', 'deux particules', 'Astuce', '>ni o</b>']) expect(h, x).toContain(x)
+  })
+  it('un vocal : la bulle et le panneau montrent ce qui a été entendu', () => {
+    const v: Msg = { ...line, voice: { sec: 2, peaks: [0.3] }, text: '東京に行きました', heard: '東京を行きました', fix: { ...line.fix!, correct: '東京に行きました' } }
+    expect(html(v)).toContain('<mark class="bad">o</mark>')
+    expect(sheet(v)).toContain('<mark class="bad">o</mark>')
+    expect(sheet(v)).toContain('Tu as dit')
   })
   it('une petite faute et une phrase à rendre plus naturelle gardent leur nom', () => {
     expect(html({ ...line, fix: { ...line.fix!, light: true } })).toContain('>Petite faute<')

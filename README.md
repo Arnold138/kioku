@@ -7,10 +7,10 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 ## Nouveautés de la version 1.79 — Messages : des corrections qu'on comprend
 
 - **Rōmaji, Kana, Kanji et Français, toujours visibles en haut des messages.** Un toucher change toute la conversation.
-- **Une correction ne prend plus qu'un mot.** Sous ta bulle, il y a juste « Faute ». Touche-le : ta phrase, la bonne et pourquoi s'ouvrent dans un panneau.
+- **Une correction ne prend plus qu'un mot.** Sous ta bulle, il y a juste « Faute ». Touche-le : un panneau s'ouvre avec ta phrase, la bonne phrase et l'explication.
 - **Tu vois où est ta faute.** Le mot faux est souligné dans ta bulle, et un mot oublié laisse un trait à sa place.
 - **Plus de japonais sans rōmaji dans les explications.** Chaque mot japonais cité est écrit en rōmaji, avec l'écriture japonaise à côté.
-- **Un rōmaji lisible.** Les mots sont séparés (« kyou wa rokuji ni okimashita ») et は se lit « wa » quand c'est la particule. Cela vaut aussi quand tu parles avec Sora à voix haute.
+- **Un rōmaji lisible.** Les mots sont séparés (« kyou wa rokuji ni okimashita »), les heures et les nombres sont lus en entier, et は se lit « wa » quand c'est la particule. Cela vaut aussi quand tu parles avec Sora à voix haute.
 - **Une longue phrase ne sort plus de l'écran.**
 
 **À savoir** : un kanji rare ou un prénom peut encore rester en japonais au milieu du rōmaji.

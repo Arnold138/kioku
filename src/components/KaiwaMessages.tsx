@@ -5,7 +5,7 @@ import { REST_MSG, toFr } from '../lib/kaiwa/api'
 import type { MessageSession, Msg, View } from '../lib/kaiwa/messages'
 import { goalForYou, goalsFor, repOf, type Scene } from '../lib/kaiwa/scenes'
 import { hintKana, type Hint } from '../lib/kaiwa/session'
-import { compare, quoted, romajiOf, roWord, type Yomi } from '../lib/kaiwa/yomi'
+import { compare, kanaWord, quoted, romajiOf, roWord, type Yomi } from '../lib/kaiwa/yomi'
 import { useGlossReady } from '../lib/gloss'
 import { canSpeak, setMicAudioSession, speak, stopSpeaking } from '../lib/tts'
 import { MeText, SoraText, type Display, type Prefs } from './Kaiwa'
@@ -196,19 +196,21 @@ function MyBubble({ line, tail, display, fr, foot, session, retry, open }: { lin
       </div>
       {line.state === 'failed' && <button className="smsg-foot bad" onClick={retry}>Non envoyé. Toucher pour renvoyer</button>}
       {line.state === 'unheard' && <small className="smsg-foot bad">Rien entendu. Refais ton vocal</small>}
-      {line.fix && <button className={'smsg-fault' + (natural ? ' nat' : '')} onClick={open}>{natural ? 'Plus naturel' : line.fix.light ? 'Petite faute' : 'Faute'}<svg width="6" height="10" viewBox="0 0 7 11" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m1.5 1 4 4.5-4 4.5" /></svg></button>}
+      {line.fix && <button className={'smsg-fault' + (natural ? ' soft' : '')} onClick={open}>{natural ? 'Plus naturel' : line.fix.light ? 'Petite faute' : 'Faute'}<svg width="6" height="10" viewBox="0 0 7 11" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m1.5 1 4 4.5-4 4.5" /></svg></button>}
       {fr && line.fr && !line.state && <small className="smsg-foot">{line.fr}</small>}
       {foot && <small className="smsg-foot">{foot}</small>}
     </div>
   )
 }
 
+/** Ce qu'il a vraiment dit : pour un vocal, ce que le correcteur a entendu. */
+const heardOf = (l: Msg) => (l.voice && l.heard) || l.text
 /** Un texte dicté met des espaces au milieu des mots : on les enlève pour bien lire. */
 const tidyLine = (l: Msg): Msg => (l.heard ? l : { ...l, text: l.text.replace(/(?<=[\u3040-\u30ff\u4e00-\u9fff、。])[ \u3000]+(?=[\u3040-\u30ff\u4e00-\u9fff])/g, '') })
 const Words = ({ words, display, mark }: { words: Array<Yomi & { ok: boolean; gap?: boolean }>; display: Display; mark: string }) => (
   <span className={display === 'romaji' ? 'ro' : 'jp'}>
     {words.map((w, i) => {
-      const t = display === 'kanji' ? w.s : display === 'kana' ? w.r : roWord(w.r, !i)
+      const t = display === 'kanji' ? w.s : display === 'kana' ? kanaWord(w) : roWord(w, !i)
       const pad = /^ /.test(t) ? ' ' : ''
       return <Fragment key={i}>{w.gap && <>{pad}<i className="smsg-gap" aria-label="mot manquant" /></>}{pad}{w.ok ? t.slice(pad.length) : <mark className={mark}>{t.slice(pad.length)}</mark>}</Fragment>
     })}
@@ -217,7 +219,7 @@ const Words = ({ words, display, mark }: { words: Array<Yomi & { ok: boolean; ga
 /** Sa phrase dans la bulle : ce qui est faux est souligné, un mot oublié laisse un trait. */
 function FixText({ line, display }: { line: Msg; display: Display }) {
   const ready = useGlossReady()
-  const words = useMemo(() => compare(line.text, line.fix!.correct, line.fix!.correct_kana).said, [line.text, line.fix, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  const words = useMemo(() => compare(heardOf(line), line.fix!.correct, line.fix!.correct_kana).said, [line.text, line.fix, ready]) // eslint-disable-line react-hooks/exhaustive-deps
   // phrase refaite de bout en bout : souligner presque tout n'aide pas
   const n = words.filter((w) => !w.ok).length
   return <Words words={n > words.length / 2 ? words.map((w) => ({ ...w, ok: true, gap: false })) : words} display={display} mark="bad" />
@@ -229,12 +231,12 @@ function WithRomaji({ text }: { text: string }) {
   return <>{bits.map((b, i) => (b.ro ? <Fragment key={i}><b className="smsg-ro">{b.ro}</b> <span className="jp smsg-jp">{b.t}</span></Fragment> : <Fragment key={i}>{b.t}</Fragment>))}</>
 }
 /** Ouvert en touchant « Faute » : sa phrase, la bonne, et pourquoi. Le japonais est toujours là en rōmaji et en écriture japonaise. */
-function FaultSheet({ line, display, close, undo }: { line?: Msg; display: Display; close: () => void; undo?: () => void }) {
+export function FaultSheet({ line, display, close, undo }: { line?: Msg; display: Display; close: () => void; undo?: () => void }) {
   const kept = useRef(line)
   if (line) kept.current = line // le panneau garde son texte pendant qu'il se ferme
   const l = line ?? kept.current
   const ready = useGlossReady()
-  const c = useMemo(() => (l?.fix ? compare(l.fix.said && l.voice ? l.heard ?? l.text : l.text, l.fix.correct, l.fix.correct_kana) : null), [l, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  const c = useMemo(() => (l?.fix ? compare(heardOf(l), l.fix.correct, l.fix.correct_kana) : null), [l, ready]) // eslint-disable-line react-hooks/exhaustive-deps
   const fix = l?.fix
   const natural = fix?.type === 'naturel'
   const [why, trick] = (fix?.explain ?? '').split(/\s*Astuce\s*:\s*/)
@@ -244,10 +246,10 @@ function FaultSheet({ line, display, close, undo }: { line?: Msg; display: Displ
       {fix && c && (
         <div className="sp-sheet smsg-sheet">
           <h2>{natural ? 'Plus naturel' : fix.light ? 'Petite faute' : 'Faute'}</h2>
-          <h3>Tu as écrit</h3>
+          <h3>{l.voice ? 'Tu as dit' : 'Tu as écrit'}</h3>
           <p className="big"><Words words={c.said} display="romaji" mark="bad" /></p>
           <p className="sub"><Words words={c.said} display={jp} mark="bad" /></p>
-          <h3>{natural ? 'Un Japonais dirait' : 'Il faut écrire'}</h3>
+          <h3>{natural ? 'Un Japonais dirait' : 'La bonne phrase'}</h3>
           <p className="big"><Words words={c.correct} display="romaji" mark="good" /></p>
           <p className="sub"><Words words={c.correct} display={jp} mark="good" /></p>
           {fix.fr && <p className="fr">{fix.fr}</p>}
