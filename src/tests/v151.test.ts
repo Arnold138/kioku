@@ -99,7 +99,7 @@ describe('v1.51 — les consignes de la discussion libre', () => {
     const p = prompt('libre')
     expect(p).toContain('Le N5 permet déjà de comparer')
     expect(p).toContain("c'est la pause en français (§4 bis)")
-    expect(p).toContain('dès qu\'il y a une erreur')
+    expect(p).toContain('Adapte-toi à la gravité')
     expect(p.split('### 10.')[1]).toContain('creuse CE sujet')
   })
   it('les autres séances gardent leurs consignes', () => {

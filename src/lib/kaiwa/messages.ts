@@ -13,7 +13,7 @@ import { askedAgain, asksRepeat, GoalTracker, isBye } from './mission'
 import { closeNote, deeperWriteNote, explainLastNote, harderWriteNote, nextGoalNote, repeatNote, simplerNote, startNote, textNote, tooHardNote, voiceNote } from './prompt'
 import { isChat, needFor, sceneById } from './scenes'
 import type { ErrorRec, Hint, Line, NewWord, Snapshot } from './session'
-import { asksEasier, asksHarder, broken, doubtful, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
+import { asksEasier, asksHarder, broken, doubtful, graveErrors, isSlip, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
 import { checkReply, jpLength, maxLen } from './vocab'
 
 /** Une bulle. `state` absent = envoyée. */
@@ -96,7 +96,7 @@ export const pastOf = (t: Thread): Msg[] =>
 export function fixOf(c: CheckResult | null, text: string, sora: string, voice: boolean): ErrorRec | null {
   if (!c || c.lang !== 'ja' || !c.verdict || c.verdict === 'ok' || !c.correct?.trim() || broken(c) || sameAsSaid(c) || sameAsSaid({ said: text, correct: c.correct })) return null
   if (!voice && doubtful(c, text, sora)) return null
-  return { type: c.verdict === 'small' ? 'naturel' : c.type || 'autre', point: c.point ?? '', said: c.said || text, correct: c.correct.trim(), correct_kana: c.correct_kana || undefined, natural: c.verdict === 'small' ? c.correct.trim() : undefined, fr: c.fr ?? '', explain: c.explain ?? '' }
+  return { type: c.verdict === 'small' ? 'naturel' : c.type || 'autre', point: c.point ?? '', said: c.said || text, correct: c.correct.trim(), correct_kana: c.correct_kana || undefined, natural: c.verdict === 'small' ? c.correct.trim() : undefined, fr: c.fr ?? '', explain: c.explain ?? '', ...(isSlip(c) ? { light: true } : {}) }
 }
 
 /** Le même résumé qu'une séance à voix haute : bilan, note, carnet et cartes s'en servent tel quel. */
@@ -375,7 +375,7 @@ export class MessageSession {
   /** Le palier suit ses réponses, comme à voix haute, sans jamais dépasser son niveau tout seul. */
   private react(heard: string, before: Msg[], r: Reply) {
     const soraLen = [...before].reverse().find((l) => l.who === 'sora')?.text.length ?? 0
-    const nl = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen })
+    const nl = nextLevel(this.lv, { heard, errors: graveErrors(r.errors ?? []), soraLen })
     // un cran sous le palier 1 reste le palier 1 (nextLevel y revient à 3)
     const low = (isLost(heard) && this.lv.level <= 2) || (this.lv.level === 1 && nl.level > 2)
     // par écrit, une question en français ou l'envie d'aller plus loin ne veut pas dire qu'il est perdu : le palier ne bouge pas

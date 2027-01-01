@@ -51,11 +51,13 @@ export function errorsToCards(errors: ErrorRec[], custom: Record<string, CustomC
   return out
 }
 
+/** v1.77 : ce que coûte une petite faute : le quart d'une phrase fausse. */
+export const SLIP_COST = 0.25
 /** % de tes répliques sans erreur (les versions « plus naturelles » ne comptent pas comme des erreurs). */
 export function accuracy(lines: Line[], errors: ErrorRec[]): number | null {
   const mine = lines.filter((l) => l.who === 'me' && l.text.trim()).length
   if (!mine) return null
-  const bad = errors.filter((e) => e.type !== 'naturel').length
+  const bad = errors.filter((e) => e.type !== 'naturel').reduce((n, e) => n + (e.light ? SLIP_COST : 1), 0)
   return Math.max(0, Math.round(((mine - Math.min(bad, mine)) / mine) * 100))
 }
 

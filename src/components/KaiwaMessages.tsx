@@ -192,7 +192,7 @@ function MyBubble({ line, tail, display, fr, foot, session, retry }: { line: Msg
       {line.state === 'unheard' && <small className="smsg-foot bad">Rien entendu. Refais ton vocal</small>}
       {line.fix && (
         <div className={'smsg-fix' + (natural ? ' nat' : '')}>
-          <small>{natural ? 'Plus naturel' : `À corriger${line.fix.point ? ' · ' : ''}`}{!natural && line.fix.point && <span className="jp">{line.fix.point}</span>}</small>
+          <small>{natural ? 'Plus naturel' : `${line.fix.light ? 'Petite faute' : 'À corriger'}${line.fix.point ? ' · ' : ''}`}{!natural && line.fix.point && <span className="jp">{line.fix.point}</span>}</small>
           <b className="jp">{display === 'romaji' && line.fix.correct_kana ? toRomaji(line.fix.correct_kana) : display === 'kana' && line.fix.correct_kana ? line.fix.correct_kana : line.fix.correct}</b>
           {line.fix.explain && <span>{line.fix.explain}</span>}
           <button onClick={() => session.undo(line.id)}>{natural ? 'Garder ma phrase' : 'Ce n\'est pas une faute'}</button>

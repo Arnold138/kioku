@@ -26,6 +26,9 @@ export class StruggleWatch {
   }
 }
 
+/** v1.77 : ce qui fait baisser le palier : ni une phrase juste mais raide, ni une simple particule. */
+export const graveErrors = (errs: Array<{ type?: string }>) => errs.filter((e) => e.type !== 'naturel' && e.type !== 'particule').length
+
 /** Nombre de vraies erreurs dans une liste (les phrases justes mais raides, type « naturel », ne comptent pas). */
 export const realErrors = (errs: Array<{ type?: string }>) => errs.filter((e) => e.type !== 'naturel').length
 
@@ -81,6 +84,10 @@ export interface CheckResult {
   sure?: boolean
   /** v1.53.1 : entendu seulement à la deuxième écoute */
   again?: boolean
+  /** v1.77 : petite faute (une remarque en passant) ou vraie faute (pause). Absent = vraie faute, comme avant. */
+  gravity?: 'none' | 'light' | 'heavy'
+  /** v1.77 : la remarque à dire pour une petite faute, en une phrase */
+  tip?: string
   /** v1.48.1 : objectifs servis par cette phrase (n = numéro, k = nombre de phrases) */
   goals?: Array<{ n: number; k?: number }>
 }
@@ -129,6 +136,36 @@ export function doubtful(c: CheckResult, transcript: string, sora = ''): boolean
 /** Une vraie erreur, petite ou grosse, à expliquer tout de suite (v1.50.1 : Arnold veut être repris à chaque erreur) : phrase en japonais, jugée incorrecte, avec une correction. */
 export const needsPause = (c: CheckResult | null | undefined): c is CheckResult =>
   !!c && c.lang === 'ja' && c.verdict === 'big' && !!c.correct && !sameAsSaid(c)
+
+/**
+ * v1.77 : petite faute (Arnold, 01/01 : « quand c'est juste une particule, il ne faut pas me compter toute la phrase de faux »).
+ * Sora la dit en une phrase et continue, sans rien faire redire.
+ */
+export const isSlip = (c: CheckResult | null | undefined): c is CheckResult => needsPause(c) && c.gravity === 'light'
+
+/** v1.77 : la partie de la correction qu'il n'a pas dite. De trois phrases dont une fausse, il ne redit que celle-là. */
+export function wrongPart(c: { heard?: string; correct?: string }): string {
+  const all = (c.correct ?? '').match(/[^。！？!?]+[。！？!?]*/g) ?? []
+  const said = bare(c.heard)
+  const bad = all.filter((p) => bare(p) && !said.includes(bare(p)))
+  return said && bad.length && bad.length < all.length ? bad.join('').trim() : (c.correct ?? '').trim()
+}
+
+/** v1.77 : la remarque pour une petite faute : celle du correcteur, sinon la bonne phrase. */
+export function slipTip(c: CheckResult): string {
+  const t = (c.tip ?? '').replace(/^\[Kioku\]/, '').trim()
+  const ok = /[a-zà-ÿ]{2}/i.test(t) && t.length <= 160 && !/[_{}<>\\|]/.test(t)
+  return ok ? t : `On dit plutôt : 「${wrongPart(c)}」.`
+}
+
+/**
+ * v1.77 : « N'oublie pas を : 「寿司を食べた」. いいですね！どこで？ » → la remarque en français, puis la réplique en japonais.
+ * null si on ne trouve pas où l'une finit.
+ */
+export function splitSlip(text: string): [string, string] | null {
+  const m = /^([\s\S]*[a-zà-ÿ][^a-zà-ÿ.!?。]*[.!?。]+[\s»"”」]*)([^a-zà-ÿ]+)$/i.exec(text.trim())
+  return m && (m[2].match(/[\u3040-\u30ff\u4e00-\u9fff]/g) ?? []).length >= 2 ? [m[1].trim(), m[2].trim()] : null
+}
 
 /** v1.44.1 : « on va un peu plus loin » → il veut que ça monte d'un cran. */
 export const asksHarder = (t: string) =>

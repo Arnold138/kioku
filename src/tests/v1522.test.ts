@@ -127,7 +127,7 @@ describe('v1.52.2 — toucher un mot, journal, version', () => {
     resetTally()
   })
   it('serveur : le correcteur donne toujours le français', () => {
-    expect(server).toContain("required: ['heard', 'lang', 'verdict', 'fr']")
+    expect(server).toContain("required: ['heard', 'lang', 'verdict', 'fr', 'gravity']")
   })
   it('version et copie de sécurité', () => {
     expect(APP_VERSION).toBe(pkg.version)

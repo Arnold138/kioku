@@ -291,7 +291,7 @@ export function Kaiwa() {
     // v1.47.2 : les objectifs sont revérifiés dans la même relecture, même si la conversation est trop courte pour une note
     const judged = isJudged(sn)
     awardSora(soraTrophies(m.sessions, sn, scene.id))
-    if (judged) queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(done), sn.jlpt), logId && isChat(scene.kind) ? { id: logId, scene: scene.id, ...askFor(pages, now) } : undefined))
+    if (judged) queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(done), sn.jlpt), logId && isChat(scene.kind) ? { id: logId, scene: scene.id, ...askFor(pages, now) } : undefined, m.sessions))
     return { cards, judged }
   }
 
@@ -775,6 +775,7 @@ export function Notes({ list }: { list: ReturnType<typeof notesOf> }) {
         <section key={l.d}>
           <h3>{sceneById(l.scene)?.title ?? 'Conversation'}<b className="tnum">{ev ? `${ev.n}/20` : 'en attente'}</b></h3>
           <small>{new Date(l.d).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}{ev ? ` · ${verdict(ev.n)}` : ''}</small>
+          {ev?.up && <p><small>En progrès</small>{ev.up}</p>}
           {ev?.good && <p><small>Bien</small>{ev.good}</p>}
           {ev?.work && <p><small>À travailler</small>{ev.work}</p>}
         </section>
@@ -984,7 +985,7 @@ export function Live({ snap, scene, played, prefs, setPrefs, session, end, known
       )}
       {lastErr && (
         <div className="kw-err">
-          <b>⚠ {lastErr.type.charAt(0).toUpperCase() + lastErr.type.slice(1)}{lastErr.point ? ` · ${lastErr.point}` : ''}</b>
+          <b>{lastErr.light ? 'Petite faute' : `⚠ ${lastErr.type.charAt(0).toUpperCase() + lastErr.type.slice(1)}`}{lastErr.point ? ` · ${lastErr.point}` : ''}</b>
           <span>{lastErr.explain}</span>
           {reveal
             ? (splitPhrase(lastErr.correct) ?? [lastErr.correct]).map((part, i, all) => <span key={i} className="jp kw-fix">{all.length > 1 && <small>{i + 1}</small>}{part}</span>)
@@ -1273,6 +1274,7 @@ export function LevelCard({ snap, sessions, level, was, ended, jlpt, setJlpt }: 
           <p className="kw-est-v"><b>{verdict(ev.n)}</b><span>{ev.n}/20</span></p>
           <p>{trendText(trendOf(sessions, ended.d), ev.n)}</p>
           {ev.aid && <p><small>Idées lues</small>{ev.aid.c} de tes {ev.aid.t} phrases {ev.aid.c > 1 ? 'reprenaient' : 'reprenait'} une idée affichée{ev.aid.lost ? ` : −${ev.aid.lost} point${ev.aid.lost > 1 ? 's' : ''}` : ''}. Avec tes mots à toi, tu gagnes tout.</p>}
+          {ev.up && <p><small>En progrès</small>{ev.up}</p>}
           {ev.good && <p><small>Bien</small>{ev.good}</p>}
           {ev.work && <p><small>À travailler</small>{ev.work}</p>}
         </>

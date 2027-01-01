@@ -16,6 +16,7 @@ import { KW_PREFIX, keyToDay } from './recap'
 import type { TalkDetail, TalkError } from './talks'
 import { GOOD, type Evaluation } from './kaiwa/estimate'
 import { FORM_TALKS, type OralLevel } from './kaiwa/oralLevel'
+import { SLIP_COST } from './kaiwa/result'
 import { bare } from './kaiwa/struggle'
 import { JLPTS, type Jlpt } from './kaiwa/level'
 import { FORMS, type Form } from './kaiwa/forms'
@@ -127,7 +128,7 @@ export function talkStats(list: Talk[]): TalkStats | null {
   return {
     talks: xs.length,
     jp,
-    right: Math.max(0, 1 - sum(xs.map((t) => Math.min(t.g.x.jp, t.g.x.errs.length))) / jp),
+    right: Math.max(0, 1 - sum(xs.map((t) => Math.min(t.g.x.jp, t.g.x.errs.length - (1 - SLIP_COST) * (t.g.x.light ?? 0)))) / jp),
     len: sized.length ? sum(sized.map((t) => t.g.x.len * t.g.x.jp)) / sum(sized.map((t) => t.g.x.jp)) : 0,
     fr: fr / (fr + jp),
     pace: jp / Math.max(1, sum(xs.map((t) => t.sec)) / 60),
