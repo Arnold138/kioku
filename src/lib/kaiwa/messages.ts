@@ -6,11 +6,11 @@ import { kv } from '../talks'
 import { stayNote, STAY_EVERY, watchOf, type Game, type Lies, type Watch } from './activities'
 import { call, KaiwaError } from './api'
 import { toBase64 } from './audio'
-import { asksDeeper, deeperNote, DepthCoach, lastTold } from './chat'
+import { asksDeeper, DepthCoach, lastTold } from './chat'
 import { ideaTexts, isCopy } from './oral'
-import { clampLevel, nextLevel, type Jlpt, type Level, type LevelState, type Speed } from './level'
+import { clampLevel, isLost, nextLevel, type Jlpt, type Level, type LevelState, type Speed } from './level'
 import { askedAgain, asksRepeat, GoalTracker, isBye } from './mission'
-import { closeNote, explainLastNote, harderNote, nextGoalNote, repeatNote, simplerNote, startNote, textNote, tooHardNote, voiceNote } from './prompt'
+import { closeNote, deeperWriteNote, explainLastNote, harderWriteNote, nextGoalNote, repeatNote, simplerNote, startNote, textNote, tooHardNote, voiceNote } from './prompt'
 import { isChat, needFor, sceneById } from './scenes'
 import type { ErrorRec, Hint, Line, NewWord, Snapshot } from './session'
 import { asksEasier, asksHarder, broken, doubtful, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
@@ -285,8 +285,8 @@ export class MessageSession {
     this.error = undefined
     this.redo = undefined
     this.warned = false
+    let todo = note
     try {
-      let todo = note
       for (;;) {
         const mine = todo ? [] : this.batch()
         if (!todo && !mine.length && this.t.lines.length) break
@@ -298,7 +298,7 @@ export class MessageSession {
       }
     } catch (e) {
       const err = e instanceof KaiwaError ? e : new KaiwaError('Sora n\'a pas pu répondre.')
-      this.redo = note
+      this.redo = todo // seulement ce que Sora n'a pas encore suivi
       this.error = { text: err.message, kind: err.kind, again: true }
       this.emit({ lines: this.t.lines.map((l) => (l.state === 'wait' ? { ...l, state: 'failed' as const } : l)) })
     } finally {
@@ -376,14 +376,16 @@ export class MessageSession {
   private react(heard: string, before: Msg[], r: Reply) {
     const soraLen = [...before].reverse().find((l) => l.who === 'sora')?.text.length ?? 0
     const nl = nextLevel(this.lv, { heard, errors: (r.errors ?? []).filter((e) => e.type !== 'naturel').length, soraLen })
-    this.lv = nl.level > this.t.ceil ? { ...nl, level: this.t.ceil } : nl
+    // un cran sous le palier 1 reste le palier 1 (nextLevel y revient à 3)
+    const low = (isLost(heard) && this.lv.level <= 2) || (this.lv.level === 1 && nl.level > 2)
+    this.lv = low ? { level: 1, streak: 0, misses: 0 } : nl.level > this.t.ceil ? { ...nl, level: this.t.ceil } : nl
     const add = (n: string) => { this.note = this.note ? `${this.note} ${n}` : n }
-    if (this.chat && asksDeeper(heard)) add(deeperNote(lastTold(this.t.lines)))
+    if (this.chat && asksDeeper(heard)) add(deeperWriteNote(lastTold(this.t.lines)))
     else if (asksHarder(heard)) {
       const level = clampLevel(this.lv.level + 1)
       this.lv = { level, streak: 0, misses: 0 }
       this.emit({ ceil: clampLevel(Math.max(this.t.ceil, level)) })
-      add(harderNote(level))
+      add(harderWriteNote(level))
     } else if (asksEasier(heard)) this.lv = { level: clampLevel(Math.max(1, this.lv.level - 1)), streak: 0, misses: 0 }
     this.emit({ level: this.lv.level })
   }

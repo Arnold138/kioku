@@ -394,4 +394,24 @@ describe('v1.75 — rien ne se perd', () => {
     b.start()
     expect(b.thread.lines).toHaveLength(1)
   })
+  it('perdu au palier 1 ou 2 : Sora descend au plus simple, jamais plus dur', async () => {
+    for (const level of [1, 2] as const) {
+      const s = new MessageSession(thread({ id: `p${level}`, level, ceil: 3, jlpt: 'N4' }), opts())
+      s.start(); await wait()
+      s.send('わからない'); await wait()
+      expect(s.thread.level, String(level)).toBe(1)
+    }
+  })
+  it('« Plus simple » déjà suivi n’est pas redemandé quand c’est le message d’après qui échoue', async () => {
+    const s = new MessageSession(thread(), opts())
+    s.start(); await wait()
+    const good = h.strict
+    h.strict = (b) => { if (String(b.text).includes("Message d'Arnold")) throw new KaiwaError('Pas de réseau.', 'network'); return good(b) }
+    s.simpler(); s.send('昨日です'); await wait()
+    expect(mine(s)[0].state).toBe('failed')
+    h.strict = good
+    h.calls.length = 0
+    s.retry(); await wait()
+    expect(strict().some((c) => String(c.b.text).includes('Plus simple'))).toBe(false)
+  })
 })

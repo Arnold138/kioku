@@ -173,7 +173,7 @@ function SoraBubble({ line, tail, display, fr, newWord }: { line: Msg; tail: boo
       {ja && (
         <div className="smsg-act">
           {!fr && <button onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Masquer' : 'Traduire'}</button>}
-          {canSpeak() && <button onClick={() => void speak(line.text.replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, ''), 0.8)}>Écouter</button>}
+          {canSpeak() && <button onClick={() => void speak(line.text.replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f]/gu, ''), 0.8)}>Écouter</button>}
         </div>
       )}
     </div>
