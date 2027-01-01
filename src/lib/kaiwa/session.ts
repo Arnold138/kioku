@@ -1470,7 +1470,7 @@ export class KaiwaSession {
       const lvlNote = `[Kioku] Palier à utiliser pour ta réplique : ${this.lv.level}.`
       const base = t.silent ? `[Kioku] Arnold n'a rien dit depuis 10 secondes. ${lvlNote}` : t.note ? `${t.note} ${lvlNote}` : lvlNote
       const explaining = this.s.explaining && this.fixing && !t.note
-        ? "[Kioku] PAUSE en cours : Arnold vient de redire la phrase, ou te pose une question. Une question : réponds en français. Il reste une deuxième partie à lui faire dire : donne-la, en français. Sinon, bien dite ou non, reprends la scène en japonais : toute ta réplique est en japonais. "
+        ? "[Kioku] PAUSE en cours : Arnold vient de redire la phrase, ou te pose une question. Une question : réponds en français. S'il reste une deuxième partie à lui faire dire : donne-la, avec son explication en français. Sinon, bien dite ou non, reprends la scène en japonais : toute ta réplique est en japonais. "
         : this.s.explaining ? "[Kioku] MODE EXPLICATION en cours : réponds en français. Si Arnold dit « c'est bon » (ou « j'ai compris », « on reprend »), repasse en japonais et reprends la scène là où elle s'était arrêtée. " : ''
       const text = explaining + (this.strictNote ? `${this.strictNote} ${base}` : base)
       this.strictNote = ''

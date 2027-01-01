@@ -274,6 +274,12 @@ describe('v1.78 — le correcteur (serveur)', () => {
     for (const t of [0, 99, 'inventée', undefined]) expect(run({ ...short, trick: t }).out).not.toHaveProperty('trick')
     expect(run({ verdict: 'ok', correct: short.correct, trick: n }).out).not.toHaveProperty('trick')
   })
+  it('le garde-fou laisse passer les bons cas', () => {
+    const fits = (when: string, correct: string) => TRICKS.find((t) => t.when.includes(when))!.if.test(correct)
+    for (const [w, c] of [['pour le passé', '寿司を食べた。'], ['pour le passé', '海で泳いだ。'], ['知る', 'しりません。'], ['une heure ou une date', '明日行きます。'], ['confondus pour un lieu', '椅子に座ります。'], ['貸す', '本をかす。']]) expect([w, c, fits(w, c)]).toEqual([w, c, true])
+    expect(fits('pour le passé', '友達に会いたいです。')).toBe(false)
+    expect(fits('en cours ou qui dure', '学生です。')).toBe(false)
+  })
   it('chaque astuce est courte et peut être dite par l’app', () => {
     for (const t of TRICKS) expect(trickOf(as({ ...short, trick: t.say }))).toBe(t.say)
   })
