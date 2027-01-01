@@ -154,8 +154,11 @@ describe('v1.54 — les nouvelles rencontres', () => {
     for (const id of ['train', 'auberge', 'famille', 'ecoliers', 'langue', 'parc', 'karaoke', 'cours-cuisine', 'voisin', 'coiffeur', 'bureau']) expect(prompt(id), id).toContain("C'est une rencontre")
     expect(PLACES.pruniers.facts).toContain('1 500 yens')
   })
-  it('l’écran montre les sujets entre la discussion libre et les voyages', () => {
-    const at = ['<b>Discussion libre</b>', "Discuter d\\'un sujet", 'Thèmes de voyage', 'Autres possibilités'].map((t) => kaiwa.replace(/d'un sujet/g, "d\\'un sujet").lastIndexOf(t))
+  // v1.76 : Arnold a choisi trois boutons, dans l'ordre Voyage, Discuter, Jouer
+  it('l’écran montre les sujets sous la discussion libre, entre les voyages et les jeux', () => {
+    const at = ['<b>Discussion libre</b>', "['voyage', 'Voyage'], ['sujets', 'Discuter'], ['jeux', 'Jouer']"].map((t) => kaiwa.indexOf(t))
+    expect(at[1]).toBeGreaterThan(0)
+    at.splice(0, 2, ...['<b>Discussion libre</b>', "family === 'voyage' && <div", "family === 'sujets' && <div", "family === 'jeux' && <div"].map((t) => kaiwa.lastIndexOf(t)))
     expect(at[0]).toBeGreaterThan(0)
     expect(at).toEqual([...at].sort((a, b) => a - b))
   })

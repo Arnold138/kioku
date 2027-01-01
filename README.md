@@ -4,6 +4,18 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.76 — Les thèmes de Sora en dessins
+
+- **Fini la longue liste de textes.** Sous « Discussion libre », trois boutons : **Voyage**, **Discuter** et **Jouer**. C'est pareil à voix haute et en Messages.
+- **Un petit dessin par situation** : un bol de ramen pour manger, un train pour se déplacer, un torii pour vivre le Japon.
+- **Touche un dessin** pour voir ses thèmes, chacun avec son icône et un nom court. Touche un thème, et ta mission s'ouvre comme avant.
+- **Une conversation écrite en cours** se repère au point bleu, sur le bouton, sur le dessin et sur le thème.
+- **Le carnet et tes notes** sont deux petits boutons, avec ta dernière note.
+
+**Ce qui ne change pas** : les 39 thèmes de voyage, les 14 sujets, les jeux, les missions et tes répétitions déjà faites. Les dessins pèsent environ 20 Ko, se chargent seulement avec l'écran de Sora et marchent sans réseau.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.76` prise au premier lancement.
+
 ## Nouveautés de la version 1.75 — Sora par messages
 
 - **« À voix haute » ou « Messages », en haut de l'écran de Sora.** En mode Messages, tu écris à Sora sans un bruit, sur un écran qui ressemble aux Messages de l'iPhone. Ton choix est gardé pour la prochaine fois.

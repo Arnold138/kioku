@@ -47,8 +47,9 @@ describe("v1.48 — l'accueil", () => {
 })
 
 describe("v1.48 — l'écran Sora", () => {
-  it('discuter, puis les thèmes, puis les autres possibilités', () => {
-    const at = ['<b>Discussion libre</b>', 'Thèmes de voyage', 'Autres possibilités'].map((t) => kaiwa.lastIndexOf(t))
+  // v1.76 : Arnold a choisi trois boutons (Voyage, Discuter, Jouer) à la place des trois titres
+  it('discuter, puis les thèmes', () => {
+    const at = ['<b>Discussion libre</b>', 'className="sp-fam"', "family === 'voyage' && <div", "family === 'jeux' && <div"].map((t) => kaiwa.lastIndexOf(t))
     expect(at[0]).toBeGreaterThan(0)
     expect(at).toEqual([...at].sort((a, b) => a - b))
   })

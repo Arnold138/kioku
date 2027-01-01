@@ -1653,7 +1653,6 @@ a { color: var(--accent); }
 .sp-talk b { display: block; font-size: 21px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em; }
 .sp-talk small { display: block; text-wrap: balance; margin-top: 4px; font-size: 15px; line-height: 1.3; font-weight: 500; color: #3f4a55; }
 .sp-talk svg { flex: none; }
-.sp-sec { margin: 24px 4px 2px; font-size: 15px; font-weight: 600; color: var(--muted); }
 .sp-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 0 4px; text-align: left; color: inherit; font-family: inherit; border-bottom: 1px solid #ffffff14; flex: none; }
 .sp-row:active { background: #ffffff0a; }
 .sp-row > span:first-child { flex: 1; min-width: 0; }
@@ -1672,11 +1671,6 @@ a { color: var(--accent); }
 .sp-sheet li i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1.5px #7f8fa0; }
 .sp-alt { width: 100%; height: 48px; margin-top: 6px; font-family: inherit; font-size: 16px; font-weight: 600; color: #fff; }
 /* v1.50 : thèmes rangés par moment du voyage, et la fiche d'un lieu */
-.sp-group > .sp-row > svg { flex: none; color: var(--muted); transition: transform 0.2s; }
-.sp-group.on > .sp-row > svg { transform: rotate(180deg); }
-.sp-group > .sp-row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sp-group { flex: none; }
-.sp-in { margin: 0 0 14px; padding-left: 16px; }
 .sp-sheet h3 { margin: 22px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }
 .sp-sheet h3 + ol { margin: 12px 0 0; }
 .sp-here { margin: 14px 0 0; font-size: 16.5px; line-height: 1.5; color: #e6edf3; }
@@ -2472,3 +2466,38 @@ button.smsg-foot { min-height: 44px; margin-top: -6px; }
 .smsg-idea { display: block; width: 100%; padding: 9px 0; text-align: left; border-top: 0.5px solid var(--ms-line); color: var(--ms-ink); }
 .smsg-idea b { display: block; font-size: 16.5px; font-weight: 500; }
 .smsg-idea small { font-size: 14px; color: var(--ms-soft); }
+
+/* ───────── v1.76 : les thèmes de Sora en dessins ───────── */
+.sp-two { display: flex; gap: 10px; flex: none; margin-top: 10px; }
+.sp-two button { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 16px; background: #12283a; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; }
+.sp-two svg { flex: none; color: var(--muted); }
+.sp-two small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.sp-fam { display: flex; gap: 8px; flex: none; margin: 20px 0 14px; }
+.sp-fam button { min-height: 44px; padding: 0 15px; border-radius: 22px; background: #12283a; color: #cfd8e0; white-space: nowrap; font-family: inherit; font-size: 15px; font-weight: 600; }
+.sp-fam .on { background: #f5f5f7; color: #0b0b14; }
+.sp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; flex: none; }
+.sp-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: #12283a; color: #fff; font-family: inherit; text-align: left; transition: transform 0.15s; }
+.sp-card:active, .sp-tile:active { transform: scale(0.97); }
+.sp-art { display: block; flex: none; width: 100%; height: 84px; }
+.sp-card b { padding: 9px 12px 11px; font-size: 14px; line-height: 1.25; font-weight: 600; }
+.sp-tiles { --ic: #ffb27a; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px; flex: none; }
+.sp-tile { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; color: #fff; font-family: inherit; text-align: center; transition: transform 0.15s; }
+.sp-ic { position: relative; width: 68px; height: 68px; border-radius: 21px; display: grid; place-items: center; background: #1b3850; color: var(--ic); }
+.sp-tile b { max-width: 100%; font-size: 14px; line-height: 1.2; font-weight: 500; overflow-wrap: anywhere; }
+.sp-tile small { font-size: 13px; line-height: 1.2; color: var(--muted); }
+.sp-talks { --ic: #8fd0ff; }
+.sp-play { --ic: #8fe0ae; }
+.sp-play .sp-ic { background: #12283a; }
+.sp-wait { display: inline-block; width: 9px; height: 9px; margin-left: 7px; border-radius: 50%; background: #0a84ff; }
+/* sur un dessin ou une icône, le point est dans le coin */
+.sp-card .sp-wait { position: absolute; top: 9px; right: 9px; width: 14px; height: 14px; margin: 0; box-shadow: 0 0 0 3px #12283a; }
+.sp-ic .sp-wait { position: absolute; top: -2px; right: -2px; width: 14px; height: 14px; margin: 0; box-shadow: 0 0 0 3px #10263a; }
+.sp-play .sp-ic .sp-wait { box-shadow: 0 0 0 3px #071624; }
+.sheet:has(.sp-themes) .sheet-head { position: absolute; top: 0; left: 0; right: 0; z-index: 1; }
+.sheet:has(.sp-themes) .grab { background: #ffffff99; }
+.sheet:has(.sp-themes) .sheet-x { background: #071624b3; }
+.sheet:has(.sp-themes) .sheet-body { padding-top: 0; }
+.sp-themes .sp-art { width: calc(100% + 36px); height: auto; aspect-ratio: 172 / 84; max-height: 200px; margin: 0 -18px 18px; }
+.sp-themes h2 { margin: 0 0 20px; }
+.sp-themes .kw-dots i { width: 7px; height: 7px; }
+.sp-themes .kw-dots i.on, .sp-themes .kw-dots i.full, .kw-pick .sp-tile .kw-dots i.on { background: #fff; box-shadow: none; }

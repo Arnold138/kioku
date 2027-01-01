@@ -32,6 +32,7 @@ import { digest, loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
 import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
 import { Icon, Sheet } from './ui'
 import { Messages } from './KaiwaMessages'
+import { ART, ICON_BOOK, ICON_NOTES, ICONS, SHORT } from './soraArt'
 import { dropThread, isLive, isStale, loadThreads, newThread, STALE, openMessages, pastOf, spoken, toSnapshot, type MessageSession, type Thread, type View } from '../lib/kaiwa/messages'
 
 export type Display = 'kanji' | 'kana' | 'romaji'
@@ -502,6 +503,25 @@ export function Kaiwa() {
 /** Dans l'ordre de places.ts : du plus courant au plus rare. */
 const scenesOf = (g: string): Scene[] => Object.keys(PLACES).filter((id) => PLACES[id].group === g).flatMap((id) => sceneById(id) ?? [])
 
+/** v1.76 : les trois familles de l'écran Sora. */
+type Family = 'voyage' | 'sujets' | 'jeux'
+const FAMILIES: Array<[Family, string]> = [['voyage', 'Voyage'], ['sujets', 'Discuter'], ['jeux', 'Jouer']]
+export const scenesIn = (f: Family): Scene[] =>
+  f === 'voyage' ? GROUPS.flatMap((g) => scenesOf(g.id)) : f === 'sujets' ? TOPIC_GROUPS.flatMap((g) => sujetsOf(g.id)) : [...POUR_TOI, ...PLAISIR].filter((s) => s.kind !== 'libre')
+
+export function tileName(id: string): string {
+  const s = SHORT[id] ?? placeOf(id)?.short ?? topicOf(id)?.short ?? sceneById(id)?.title ?? ''
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+const Stroke = ({ d, size }: { d: string; size: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+)
+/** Le dessin d'un groupe : un texte fixe de soraArt.ts, jamais rien qui vienne de la conversation. */
+const Art = ({ id }: { id: string }) => (
+  <svg className="sp-art" viewBox="0 0 172 84" preserveAspectRatio="xMidYMid slice" style={{ background: ART[id][0] }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: ART[id][1] }} />
+)
+
 /** v1.48 : tout Sora au même endroit. Discuter d'abord, puis les thèmes, puis les autres possibilités. */
 export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
@@ -511,7 +531,8 @@ export function Setup(p: {
 }) {
   const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | 'notes' | 'niveau' | 'trajet' | null>(p.reopen ? 'mission' : null)
   const [more, setMore] = useState(false)
-  // v1.50 : les thèmes rangés par moment du voyage ; un seul groupe ouvert à la fois
+  // v1.76 : trois familles, un dessin par groupe ; un groupe ouvert montre ses thèmes dans une feuille
+  const [family, setFamily] = useState<Family>(p.scene.kind === 'sujet' ? 'sujets' : p.scene.kind === 'voyage' || p.scene.kind === 'libre' ? 'voyage' : 'jeux')
   const [group, setGroup] = useState<string | null>(null)
   const place = p.scene.kind === 'voyage' ? placeOf(p.scene.id) : undefined
   const topic = p.scene.kind === 'sujet' ? topicOf(p.scene.id) : undefined
@@ -536,26 +557,28 @@ export function Setup(p: {
   const notes = notesOf(p.sessions ?? [], p.waitNotes ?? [])
   const lastNote = notes.find((x) => x.ev)?.ev
   const nbWait = notes.filter((x) => !x.ev).length
-  /** la conversation écrite en cours : ses derniers mots, comme dans une liste de messages */
-  const row = (s: Scene, sub: ReactNode) => (
-    <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
-      <span><b>{s.title}</b><small>{(write && lastOf(s.id)) || sub}</small></span>
-      {(s.kind === 'voyage' || s.kind === 'sujet') && <Dots n={p.reps[s.id] ?? 0} />}
+  /** une conversation écrite attend sa suite */
+  const waiting = (x: Scene) => write && !!lastOf(x.id)
+  const mark = <i className="sp-wait" aria-hidden="true" />
+  /** un groupe : son dessin et son nom */
+  const card = (id: string, title: string, list: Scene[]) => (
+    <button key={id} className="sp-card" onClick={() => setGroup(id)} aria-label={title + (list.some(waiting) ? ', conversation en cours' : '')}>
+      <Art id={id} />
+      <b>{title}</b>
+      {list.some(waiting) && mark}
     </button>
   )
-  /** un groupe qui s'ouvre au toucher ; un seul ouvert à la fois */
-  const fold = (id: string, title: string, list: Scene[], short: (id: string) => string) => {
-    const on = group === id
-    return (
-      <div key={id} className={'sp-group' + (on ? ' on' : '')}>
-        <button className="sp-row" onClick={() => setGroup(on ? null : id)} aria-expanded={on}>
-          <span><b>{title}</b><small>{list.map((s) => short(s.id)).join(', ')}</small></span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6" /></svg>
-        </button>
-        {on && <div className="sp-in">{list.map((s) => row(s, s.sub))}</div>}
-      </div>
-    )
-  }
+  /** un thème : son icône, son nom court, et où tu en es */
+  const tile = (x: Scene) => (
+    <button key={x.id} className="sp-tile" onClick={() => { p.pick(x.id); setSheet('mission') }} aria-label={x.title + (waiting(x) ? ', conversation en cours' : '')}>
+      <span className="sp-ic"><Stroke d={ICONS[x.id]} size={31} />{waiting(x) && mark}</span>
+      <b>{tileName(x.id)}</b>
+      {waiting(x) ? <small>En cours</small>
+        : x.kind === 'particules' && p.errs.length > 0 ? <small className="jp">{p.errs.join(' · ')}</small>
+          : (p.reps[x.id] ?? 0) > 0 && (x.kind === 'voyage' || x.kind === 'sujet') ? <Dots n={p.reps[x.id]} /> : null}
+    </button>
+  )
+  const opened = group ? [...TOPIC_GROUPS, ...GROUPS].find((g) => g.id === group) : undefined
   /** des phrases à écouter : japonais, lecture, sens */
   const phrases = (list: Heard[]) => (
     <div className="sp-hear">
@@ -596,15 +619,16 @@ export function Setup(p: {
         {/* v1.44.2 : les minutes ne s'affichent que quand il en reste moins de 30 */}
         {p.status && !empty && p.left < 1800 && <p className="kw-fine tnum">Il reste {mins(p.left)} min ce mois-ci.</p>}
 
-        <button className="sp-row" onClick={() => setSheet('carnet')}>
-          <span><b>Carnet de Sora</b><small>{nbDays ? `Il se souvient de ${nbDays} jour${nbDays > 1 ? 's' : ''} avec toi` : 'Ce qu\'il retiendra de vos discussions'}</small></span>
-        </button>
-
-        {notes.length > 0 && (
-          <button className="sp-row" onClick={() => setSheet('notes')}>
-            <span><b>Tes notes</b><small>{[lastNote ? `Dernière : ${lastNote.n}/20` : '', nbWait ? `${nbWait} en attente` : ''].filter(Boolean).join(' · ')}</small></span>
+        <div className="sp-two">
+          <button onClick={() => setSheet('carnet')} aria-label={`Carnet de Sora : ${nbDays ? `il se souvient de ${nbDays} jour${nbDays > 1 ? 's' : ''} avec toi` : 'encore vide'}`}>
+            <Stroke d={ICON_BOOK} size={20} />Carnet
           </button>
-        )}
+          {notes.length > 0 && (
+            <button onClick={() => setSheet('notes')} aria-label={`Tes notes : ${[lastNote ? `dernière ${lastNote.n}/20` : '', nbWait ? `${nbWait} en attente` : ''].filter(Boolean).join(', ')}`}>
+              <Stroke d={ICON_NOTES} size={20} />Tes notes{lastNote && <small className="tnum">{lastNote.n}/20</small>}
+            </button>
+          )}
+        </div>
 
         {!!p.takes?.length && (
           <button className="sp-row" onClick={() => setSheet('trajet')}>
@@ -612,14 +636,26 @@ export function Setup(p: {
           </button>
         )}
 
-        <p className="sp-sec">Discuter d'un sujet</p>
-        {TOPIC_GROUPS.map((g) => fold(g.id, g.title, sujetsOf(g.id), (id) => topicOf(id)!.short))}
-        <p className="sp-sec">Thèmes de voyage</p>
-        {GROUPS.map((g) => fold(g.id, g.title, scenesOf(g.id), (id) => placeOf(id)!.short))}
-        <p className="sp-sec">Autres possibilités</p>
-        {[...POUR_TOI, ...PLAISIR].filter((s) => s.kind !== 'libre').map((s) => row(s, s.kind === 'particules' && p.errs.length ? <span className="jp">{p.errs.join(' · ')}</span> : s.sub))}
+        <div className="sp-fam" role="radiogroup" aria-label="Choisir un thème">
+          {FAMILIES.map(([id, label]) => (
+            <button key={id} role="radio" aria-checked={family === id} aria-label={label + (scenesIn(id).some(waiting) ? ', conversation en cours' : '')} className={family === id ? 'on' : ''} onClick={() => setFamily(id)}>{label}{scenesIn(id).some(waiting) && mark}</button>
+          ))}
+        </div>
+        {family === 'voyage' && <div className="sp-cards">{GROUPS.map((g) => card(g.id, g.title, scenesOf(g.id)))}</div>}
+        {family === 'sujets' && <div className="sp-cards">{TOPIC_GROUPS.map((g) => card(g.id, g.title, sujetsOf(g.id)))}</div>}
+        {family === 'jeux' && <div className="sp-tiles sp-play">{scenesIn('jeux').map(tile)}</div>}
         <p className="kw-fine" style={{ marginTop: 18 }}>Sora connaît tes {p.nbWords} mots, tes erreurs fréquentes et ce que tu lui as raconté.</p>
       </div>
+
+      <Sheet open={!!opened} onClose={() => setGroup(null)}>
+        {opened && (
+          <div className="sp-sheet sp-themes">
+            <Art id={opened.id} />
+            <h2>{opened.title}</h2>
+            <div className={'sp-tiles' + (family === 'sujets' ? ' sp-talks' : '')}>{[...TOPIC_GROUPS.filter((g) => g.id === opened.id).flatMap((g) => sujetsOf(g.id)), ...scenesOf(opened.id)].map(tile)}</div>
+          </div>
+        )}
+      </Sheet>
 
       <Sheet open={sheet === 'mission'} onClose={closeMission} footer={
         <div className="sp-foot">
