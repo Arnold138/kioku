@@ -1155,7 +1155,7 @@ export class KaiwaSession {
       if (out && !this.s.paused && !(this.slip && this.dropOld) && !this.selfTalk && !this.aloud) { this.appendTo('sora', out); this.hushAloud() }
       const inp = (sc.inputTranscription as { text?: string } | undefined)?.text
       // le bruit qui vient de couper l'explication, transcrit après coup : ce n'est pas une phrase à lui
-      if (inp && !(this.lesson?.again && !this.lesson.on) && !(this.remark?.again && !this.remark.until)) {
+      if (inp && !(this.lesson?.again && !this.lesson.on) && !(this.remark?.again && !this.remark.until && this.slip && Date.now() - this.slip.at < LESSON_WAIT)) {
         this.selfTalk = false
         this.appendTo('me', inp)
         this.clearSilence()
@@ -1277,6 +1277,7 @@ export class KaiwaSession {
     const own = this.s.explaining && !redone ? undefined : [...this.s.lines].reverse().find((x) => x.who === 'sora' && !this.checked.has(x.id))
     const slip = !!this.slip || (!!own && !PAUSE_WORDS.test(own.text) && !/(redis|r[ée]p[èe]te)/i.test(own.text) && !(this.fixing && stillTeaching(own.text, this.fix.correct)) && !!splitSlip(own.text))
     this.slip = null
+    if (this.remark && !this.remark.until && !this.gated) this.remark = null // elle n'a rien dit
     if (slip) {
       // la remarque et la réponse deviennent deux répliques : la traduction et les mots à toucher marchent sur la réponse
       const l = [...this.s.lines].reverse().find((x) => x.who === 'sora' && !this.checked.has(x.id))
@@ -1298,7 +1299,7 @@ export class KaiwaSession {
       // v1.63 : en voiture, chaque réplique est suivie de sa traduction. Elle passait pour une explication, et le
       // correcteur restait éteint pendant tout le trajet.
       // v1.78 : hors voiture aussi, avec l'aide à voix haute
-      const scene = (ja && !(this.fixing && stillTeaching(text, this.fix.correct))) || slip || ((!!this.o.car || !!this.o.voiceHelp) && !this.fixing && carTalk(text))
+      const scene = (ja && !(this.fixing && stillTeaching(text, this.fix.correct))) || slip || ((!!this.o.car || !!this.o.voiceHelp) && (!this.fixing || (redone && !stillTeaching(text, this.fix.correct))) && carTalk(text))
       if (text && !this.reviewing && Date.now() - this.explainAt > 4000 && !!this.s.explaining === scene) this.set({ explaining: !scene })
       this.countSaid(text)
       const prior = lines[lines.findIndex((l) => l.id === last.id) - 1]
@@ -2012,6 +2013,7 @@ export class KaiwaSession {
     this.gated = null
     if (!g?.length) return
     for (const x of g) this.player.push(x.buf, x.rate)
+    if (this.remark && !this.remark.until) this.remark.until = Date.now() + this.remark.ms
     this.noteWait()
     this.expectUntil = 0
     // la réplique était déjà complète. v1.78 : c'est à lui de parler ; l'écran restait sur « parle » et sa phrase suivante n'était pas vérifiée
