@@ -86,5 +86,6 @@ export const ART: Record<string, [bg: string, shapes: string]> = {
 
 /** Le nom court sous l'icône, quand celui du lieu ou du sujet ne suffit pas. */
 export const SHORT: Record<string, string> = {
-  'famille-amis': 'Famille et amis', particules: 'Particules', mensonge: 'Mensonge', debat: 'Débat', histoire: 'Histoire', jeux: 'Jeux',
+  'famille-amis': 'Famille et amis', particules: 'Particules', mensonge: 'Mensonge', debat: 'Débat', histoire: 'Histoire', jeux: 'Devinettes',
+  'chemin-kyoto': 'Trouver ton chemin', the: 'Cérémonie du thé', train: 'Voisin de train', famille: 'Dîner en famille', 'mon-quartier': 'Ton quartier', 'cuisine-maison': 'Repas chez toi',
 }

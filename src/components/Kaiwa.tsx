@@ -624,7 +624,7 @@ export function Setup(p: {
             <Stroke d={ICON_BOOK} size={20} />Carnet
           </button>
           {notes.length > 0 && (
-            <button onClick={() => setSheet('notes')} aria-label={`Tes notes : ${[lastNote ? `dernière ${lastNote.n}/20` : '', nbWait ? `${nbWait} en attente` : ''].filter(Boolean).join(', ')}`}>
+            <button onClick={() => setSheet('notes')} aria-label={`Tes notes : ${[lastNote ? `dernière : ${lastNote.n}/20` : '', nbWait ? `${nbWait} en attente` : ''].filter(Boolean).join(', ')}`}>
               <Stroke d={ICON_NOTES} size={20} />Tes notes{lastNote && <small className="tnum">{lastNote.n}/20</small>}
             </button>
           )}
