@@ -33,7 +33,7 @@ export function bars(peaks: number[], n = 28): number[] {
   })
 }
 
-const Face = ({ size }: { size: number }) => <span className="ms-face jp" style={{ width: size, height: size, fontSize: size * 0.46 }} aria-hidden="true">空</span>
+const Face = ({ size }: { size: number }) => <span className="smsg-face jp" style={{ width: size, height: size, fontSize: size * 0.46 }} aria-hidden="true">空</span>
 
 export function Messages({ view, session, scene, prefs, setPrefs, back, end }: { view: View; session: MessageSession; scene: Scene; prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void; back: () => void; end: () => void }) {
   const t = view.thread
@@ -88,8 +88,8 @@ export function Messages({ view, session, scene, prefs, setPrefs, back, end }: {
     const prev = lines[i - 1], next = lines[i + 1]
     const tail = !next || next.who !== l.who || showsTime(next, l)
     return (
-      <div key={l.id} className={old ? 'ms-old' : undefined}>
-        {showsTime(l, prev) && <p className="ms-time"><b>{dayLabel(l.at, Date.now())}</b> {hour(l.at)}</p>}
+      <div key={l.id} className={old ? 'smsg-old' : undefined}>
+        {showsTime(l, prev) && <p className="smsg-time"><b>{dayLabel(l.at, Date.now())}</b> {hour(l.at)}</p>}
         {l.who === 'sora'
           ? <SoraBubble line={l} tail={tail} display={prefs.display} fr={fr} newWord={t.newWord?.word} />
           : <MyBubble line={l} tail={tail} display={prefs.display} fr={fr} session={session} retry={() => session.retry()}
@@ -99,34 +99,34 @@ export function Messages({ view, session, scene, prefs, setPrefs, back, end }: {
   })
 
   return (
-    <div className="ms">
-      <header className="ms-top">
-        <button className="ms-back" onClick={back} aria-label="Retour. La conversation est gardée"><svg width="13" height="22" viewBox="0 0 13 22" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 2 2 11l9 9" /></svg></button>
-        <button className="ms-who" onClick={() => setInfo(true)} aria-label="Sora : mission et affichage">
+    <div className="smsg">
+      <header className="smsg-top">
+        <button className="smsg-back" onClick={back} aria-label="Retour. La conversation est gardée"><svg width="13" height="22" viewBox="0 0 13 22" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 2 2 11l9 9" /></svg></button>
+        <button className="smsg-who" onClick={() => setInfo(true)} aria-label="Sora : mission et affichage">
           <Face size={46} />
           <span>Sora<svg width="7" height="11" viewBox="0 0 7 11" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m1.500 1 4 4.500-4 4.500" /></svg></span>
         </button>
-        <button className="ms-end" disabled={ending} onClick={() => { setEnding(true); end() }}>{ending ? '…' : 'Terminer'}</button>
+        <button className="smsg-end" disabled={ending} onClick={() => { setEnding(true); end() }}>{ending ? '…' : 'Terminer'}</button>
       </header>
 
-      <div className="ms-list" ref={list} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }}>
-        <div className="ms-in" role="log" aria-live="polite">
-          {t.past.length > 0 && (all ? bubbles(t.past, true) : <button className="ms-more" onClick={() => { stick.current = false; setAll(true) }}>Voir les messages d'avant</button>)}
-          <p className="ms-scene">{scene.title}</p>
+      <div className="smsg-list" ref={list} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }}>
+        <div className="smsg-in" role="log" aria-live="polite">
+          {t.past.length > 0 && (all ? bubbles(t.past, true) : <button className="smsg-more" onClick={() => { stick.current = false; setAll(true) }}>Voir les messages d'avant</button>)}
+          <p className="smsg-scene">{scene.title}</p>
           {bubbles(t.lines)}
-          {view.typing && <div className="ms-row"><div className="ms-b sora tail ms-dots" role="status" aria-label="Sora écrit"><i /><i /><i /></div></div>}
-          {t.bye && !view.typing && last?.who === 'sora' && <button className="ms-more" onClick={() => { setEnding(true); end() }} disabled={ending}>Voir le bilan</button>}
+          {view.typing && <div className="smsg-row"><div className="smsg-b sora tail smsg-dots" role="status" aria-label="Sora écrit"><i /><i /><i /></div></div>}
+          {t.bye && !view.typing && last?.who === 'sora' && <button className="smsg-more" onClick={() => { setEnding(true); end() }} disabled={ending}>Voir le bilan</button>}
           {view.error && !view.typing && (
-            <div className="ms-err" role="alert"><p>{view.error.text}</p>{(failed || !hasSora) && <button onClick={() => session.retry()}>Réessayer</button>}</div>
+            <div className="smsg-err" role="alert"><p>{view.error.text}</p>{(failed || !hasSora) && <button onClick={() => session.retry()}>Réessayer</button>}</div>
           )}
         </div>
       </div>
 
       {(view.hints || view.hintsState) && <Ideas hints={view.hints} state={view.hintsState} display={prefs.display} close={() => session.hideHints()} retry={() => { session.hideHints(); void session.hints() }} pick={(h) => { setDraft(h.full); field.current?.focus() }} />}
 
-      <div className="ms-bar">
+      <div className="smsg-bar">
         {hasSora && !view.hints && !view.hintsState && (
-          <div className="ms-help">
+          <div className="smsg-help">
             <button onClick={() => void session.hints()} disabled={view.typing}>Idées</button>
             <button onClick={() => { stick.current = true; session.simpler() }} disabled={view.typing}>Plus simple</button>
             <button onClick={() => { stick.current = true; session.explain() }} disabled={view.typing}>Explique</button>
@@ -164,13 +164,13 @@ function SoraBubble({ line, tail, display, fr, newWord }: { line: Msg; tail: boo
     return () => { on = false }
   }, [show, line.fr, line.text])
   return (
-    <div className="ms-row">
-      <div className={'ms-b sora' + (tail ? ' tail' : '')}>
+    <div className="smsg-row">
+      <div className={'smsg-b sora' + (tail ? ' tail' : '')}>
         <SoraText line={line} display={display} newWord={newWord} />
-        {show && <p className="ms-fr">{line.fr ?? asked ?? '…'}</p>}
+        {show && <p className="smsg-fr">{line.fr ?? asked ?? '…'}</p>}
       </div>
       {ja && (
-        <div className="ms-act">
+        <div className="smsg-act">
           {!fr && <button onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Masquer' : 'Traduire'}</button>}
           {canSpeak() && <button onClick={() => void speak(line.text, 0.8)}>Écouter</button>}
         </div>
@@ -182,23 +182,23 @@ function SoraBubble({ line, tail, display, fr, newWord }: { line: Msg; tail: boo
 function MyBubble({ line, tail, display, fr, foot, session, retry }: { line: Msg; tail: boolean; display: Display; fr: boolean; foot: string; session: MessageSession; retry: () => void }) {
   const natural = line.fix?.type === 'naturel'
   return (
-    <div className="ms-row me">
-      <div className={'ms-b me' + (tail ? ' tail' : '') + (line.state === 'failed' || line.state === 'unheard' ? ' off' : '')}>
+    <div className="smsg-row me">
+      <div className={'smsg-b me' + (tail ? ' tail' : '') + (line.state === 'failed' || line.state === 'unheard' ? ' off' : '')}>
         {line.voice && <Voice line={line} session={session} />}
-        {line.text && <p className={line.voice ? 'ms-said' : undefined}>{line.voice || display !== 'kanji' ? <MeText line={line} display={display} /> : <span className="jp">{line.text}</span>}</p>}
+        {line.text && <p className={line.voice ? 'smsg-said' : undefined}>{line.voice || display !== 'kanji' ? <MeText line={line} display={display} /> : <span className="jp">{line.text}</span>}</p>}
       </div>
-      {line.state === 'failed' && <button className="ms-foot bad" onClick={retry}>Non envoyé. Toucher pour renvoyer</button>}
-      {line.state === 'unheard' && <small className="ms-foot bad">Rien entendu. Refais ton vocal</small>}
+      {line.state === 'failed' && <button className="smsg-foot bad" onClick={retry}>Non envoyé. Toucher pour renvoyer</button>}
+      {line.state === 'unheard' && <small className="smsg-foot bad">Rien entendu. Refais ton vocal</small>}
       {line.fix && (
-        <div className={'ms-fix' + (natural ? ' nat' : '')}>
+        <div className={'smsg-fix' + (natural ? ' nat' : '')}>
           <small>{natural ? 'Plus naturel' : `À corriger${line.fix.point ? ' · ' : ''}`}{!natural && line.fix.point && <span className="jp">{line.fix.point}</span>}</small>
           <b className="jp">{display === 'romaji' && line.fix.correct_kana ? toRomaji(line.fix.correct_kana) : display === 'kana' && line.fix.correct_kana ? line.fix.correct_kana : line.fix.correct}</b>
           {line.fix.explain && <span>{line.fix.explain}</span>}
           <button onClick={() => session.undo(line.id)}>Ce n'est pas une faute</button>
         </div>
       )}
-      {fr && line.fr && !line.state && <small className="ms-foot">{line.fr}</small>}
-      {foot && <small className="ms-foot">{foot}</small>}
+      {fr && line.fr && !line.state && <small className="smsg-foot">{line.fr}</small>}
+      {foot && <small className="smsg-foot">{foot}</small>}
     </div>
   )
 }
@@ -223,9 +223,9 @@ function Voice({ line, session }: { line: Msg; session: MessageSession }) {
     await a.play().catch(stop)
   }
   return (
-    <button className="ms-voice" onClick={() => void play()} aria-label={on ? 'Arrêter ton vocal' : `Réécouter ton vocal, ${clock(line.voice!.sec)}`}>
+    <button className="smsg-voice" onClick={() => void play()} aria-label={on ? 'Arrêter ton vocal' : `Réécouter ton vocal, ${clock(line.voice!.sec)}`}>
       <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">{on ? <path d="M4 3h3.500v12H4zM10.500 3H14v12h-3.500z" /> : <path d="M4.500 2.500v13l11-6.500z" />}</svg>
-      <span className="ms-wave">{bars(line.voice!.peaks).map((h, i) => <i key={i} style={{ height: `${Math.round(h * 22)}px` }} />)}</span>
+      <span className="smsg-wave">{bars(line.voice!.peaks).map((h, i) => <i key={i} style={{ height: `${Math.round(h * 22)}px` }} />)}</span>
       <small className="tnum">{clock(line.voice!.sec)}</small>
     </button>
   )
@@ -233,10 +233,10 @@ function Voice({ line, session }: { line: Msg; session: MessageSession }) {
 
 function Ideas({ hints, state, display, close, retry, pick }: { hints?: Hint[]; state?: 'loading' | 'error'; display: Display; close: () => void; retry: () => void; pick: (h: Hint) => void }) {
   return (
-    <div className="ms-ideas">
-      <div className="ms-ideas-h"><small>{state === 'loading' ? 'Je cherche des idées…' : state === 'error' ? 'Pas d\'idées pour l\'instant' : 'Touche une idée, puis change-la à ta façon'}</small>{state === 'error' && <button onClick={retry}>Réessayer</button>}<button onClick={close}>Fermer</button></div>
+    <div className="smsg-ideas">
+      <div className="smsg-ideas-h"><small>{state === 'loading' ? 'Je cherche des idées…' : state === 'error' ? 'Pas d\'idées pour l\'instant' : 'Touche une idée, puis change-la à ta façon'}</small>{state === 'error' && <button onClick={retry}>Réessayer</button>}<button onClick={close}>Fermer</button></div>
       {hints?.map((h) => (
-        <button key={h.full} className="ms-idea" onClick={() => pick(h)}>
+        <button key={h.full} className="smsg-idea" onClick={() => pick(h)}>
           <b className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? toRomaji(hintKana(h)) : display === 'kana' ? hintKana(h) : h.full}</b>
           <small>{h.fr}</small>
         </button>
@@ -302,18 +302,18 @@ function Composer({ draft, setDraft, field, send, voice }: { draft: string; setD
   const arrow = <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" strokeWidth="2.600" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 15V3.500M4 8l5-5 5 5" /></svg>
   if (rec) {
     return (
-      <div className="ms-field rec">
-        <button className="ms-x" onClick={() => close()} aria-label="Annuler le vocal"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12" /></svg></button>
-        <span className="ms-wave live">{[...Array(Math.max(0, 34 - rec.peaks.length)).fill(0), ...rec.peaks.slice(-34)].map((h: number, i) => <i key={i} style={{ height: `${Math.round(3 + Math.min(1, h * 2.5) * 21)}px` }} />)}</span>
+      <div className="smsg-field rec">
+        <button className="smsg-x" onClick={() => close()} aria-label="Annuler le vocal"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" aria-hidden="true"><path d="m2 2 10 10M12 2 2 12" /></svg></button>
+        <span className="smsg-wave live">{[...Array(Math.max(0, 34 - rec.peaks.length)).fill(0), ...rec.peaks.slice(-34)].map((h: number, i) => <i key={i} style={{ height: `${Math.round(3 + Math.min(1, h * 2.5) * 21)}px` }} />)}</span>
         <small className="tnum" role="timer">{rec.full && rec.peaks.length >= MAX_VOICE * 10 ? '1 min max' : clock(rec.peaks.length / 10)}</small>
-        <button className="ms-send" onClick={ship} aria-label="Envoyer le vocal">{arrow}</button>
+        <button className="smsg-send" onClick={ship} aria-label="Envoyer le vocal">{arrow}</button>
       </div>
     )
   }
   return (
     <>
-      {note && <p className="ms-note" role="alert">{note}</p>}
-      <div className="ms-field">
+      {note && <p className="smsg-note" role="alert">{note}</p>}
+      <div className="smsg-field">
         <textarea ref={field} rows={1} value={draft} placeholder="Message" aria-label="Message" maxLength={300} autoComplete="off" enterKeyHint="send"
           onChange={(e) => { setDraft(e.target.value); if (note) setNote('') }}
           onKeyDown={(e) => {
@@ -323,8 +323,8 @@ function Composer({ draft, setDraft, field, send, voice }: { draft: string; setD
             send()
           }} />
         {draft.trim()
-          ? <button className="ms-send" onPointerDown={(e) => e.preventDefault()} onClick={send} aria-label="Envoyer">{arrow}</button>
-          : <button className="ms-mic" onClick={() => void start()} aria-label="Enregistrer un vocal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></svg></button>}
+          ? <button className="smsg-send" onPointerDown={(e) => e.preventDefault()} onClick={send} aria-label="Envoyer">{arrow}</button>
+          : <button className="smsg-mic" onClick={() => void start()} aria-label="Enregistrer un vocal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></svg></button>}
       </div>
     </>
   )

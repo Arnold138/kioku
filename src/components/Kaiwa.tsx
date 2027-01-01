@@ -273,10 +273,11 @@ export function Kaiwa() {
   const memNow = useRef(mem)
   memNow.current = mem
   /** Range une conversation finie : fautes, cartes, souvenirs, journal, et demande sa note en arrière-plan. */
-  const record = (sn: Snapshot, sc: Scene, done: number, m0: KaiwaMode, ctx: LogCtx | null, now: number, pages = carnet) => {
+  const record = (sn: Snapshot, scene: Scene, done: number, m0: KaiwaMode, ctx: LogCtx | null, now: number, pages = carnet) => {
+    const logId = ctx?.id
     const cards = errorsToCards(sn.errors, useStore.getState().state.custom)
     cards.forEach((c) => addCustom(c))
-    const m = applyToMemory(memNow.current, sn, sc.id, m0, now)
+    const m = applyToMemory(memNow.current, sn, scene.id, m0, now)
     memNow.current = m
     setWas(levelOf(sn.jlpt))
     setMem(m)
@@ -288,8 +289,8 @@ export function Kaiwa() {
     // v1.47 : la note se calcule en arrière-plan, le bilan s'affiche tout de suite
     // v1.47.2 : les objectifs sont revérifiés dans la même relecture, même si la conversation est trop courte pour une note
     const judged = isJudged(sn)
-    awardSora(soraTrophies(m.sessions, sn, sc.id))
-    if (judged) queueEval(evalJob(sn, now, sc.title, goalsFor(sc, repOf(done), sn.jlpt), ctx && isChat(sc.kind) ? { id: ctx.id, scene: sc.id, ...askFor(pages, now) } : undefined))
+    awardSora(soraTrophies(m.sessions, sn, scene.id))
+    if (judged) queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(done), sn.jlpt), logId && isChat(scene.kind) ? { id: logId, scene: scene.id, ...askFor(pages, now) } : undefined))
     return { cards, judged }
   }
 
