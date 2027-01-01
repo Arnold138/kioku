@@ -10,7 +10,7 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 - **Un petit dessin par situation** : un bol de ramen pour manger, un train pour se déplacer, un torii pour vivre le Japon.
 - **Touche un dessin** pour voir ses thèmes, chacun avec son icône et un nom court. Touche un thème, et ta mission s'ouvre comme avant.
 - **Une conversation écrite en cours** se repère au point bleu (en mode Messages), sur le bouton, sur le dessin et sur le thème.
-- **Le carnet et tes notes** sont deux petits boutons ; celui des notes montre la dernière.
+- **Le carnet et tes notes** sont deux petits boutons ; celui des notes montre la dernière et celles en attente.
 
 **Ce qui ne change pas** : les 39 thèmes de voyage, les 14 sujets, les jeux, les missions et tes répétitions déjà faites. Les dessins pèsent environ 20 Ko, se chargent seulement avec l'écran de Sora et marchent sans réseau.
 

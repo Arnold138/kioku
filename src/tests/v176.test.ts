@@ -82,3 +82,10 @@ describe("v1.76 — l'écran Sora", () => {
     expect(show('debat', { errs: ['は', 'を'] })).toContain('は · を')
   })
 })
+
+describe('v1.76 — le bouton « Tes notes »', () => {
+  it('une note en attente se voit sans ouvrir la feuille', () => {
+    expect(show('libre', { sessions: [{ d: 2, scene: 'ramen', title: 'x' }], waitNotes: [2] })).toContain('1 en attente</small>')
+    expect(show('libre')).not.toContain('Tes notes')
+  })
+})

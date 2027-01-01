@@ -625,7 +625,7 @@ export function Setup(p: {
           </button>
           {notes.length > 0 && (
             <button onClick={() => setSheet('notes')} aria-label={`Tes notes : ${[lastNote ? `dernière : ${lastNote.n}/20` : '', nbWait ? `${nbWait} en attente` : ''].filter(Boolean).join(', ')}`}>
-              <Stroke d={ICON_NOTES} size={20} />Tes notes{lastNote && <small className="tnum">{lastNote.n}/20</small>}
+              <Stroke d={ICON_NOTES} size={20} /><span>Tes notes<small className="tnum">{[lastNote ? `${lastNote.n}/20` : '', nbWait ? `${nbWait} en attente` : ''].filter(Boolean).join(' · ')}</small></span>
             </button>
           )}
         </div>

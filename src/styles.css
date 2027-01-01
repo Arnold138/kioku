@@ -2469,9 +2469,10 @@ button.smsg-foot { min-height: 44px; margin-top: -6px; }
 
 /* ───────── v1.76 : les thèmes de Sora en dessins ───────── */
 .sp-two { display: flex; gap: 10px; flex: none; margin-top: 10px; }
-.sp-two button { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 16px; background: #12283a; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; }
+.sp-two button { flex: 1; min-width: 0; min-height: 50px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 16px; background: #12283a; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600; }
 .sp-two svg { flex: none; color: var(--muted); }
-.sp-two small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.sp-two span { min-width: 0; text-align: left; line-height: 1.2; white-space: nowrap; }
+.sp-two small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 500; color: var(--muted); }
 .sp-fam { display: flex; gap: 6px; flex: none; margin: 20px 0 14px; }
 .sp-fam button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: #12283a; color: #cfd8e0; white-space: nowrap; font-family: inherit; font-size: 15px; font-weight: 600; }
 .sp-fam .on { background: #f5f5f7; color: #0b0b14; }
