@@ -17,6 +17,8 @@ export interface LogCtx {
   version: string
   /** v1.63 : trajet en voiture */
   car?: boolean
+  /** v1.75 : conversation écrite, par messages */
+  msg?: boolean
 }
 
 export interface LogRow {
@@ -46,7 +48,7 @@ export function newLogId(): string {
 /** La séance en texte : une ligne par réplique (S = Sora, A = Arnold), puis fautes, idées montrées et temps de réponse. */
 export function toLogText(c: LogCtx, s: Snapshot): string {
   const mine = s.lines.filter((l) => l.who === 'me' && l.text.trim()).length
-  const out = [`# ${c.title} · répétition ${c.rep} · ${c.mode === 'fluide' ? 'Direct' : 'Pas à pas'} · palier ${s.level} · ${s.elapsed} s · ${mine} répliques · v${c.version}`]
+  const out = [`# ${c.title} · répétition ${c.rep} · ${c.msg ? 'Messages' : c.mode === 'fluide' ? 'Direct' : 'Pas à pas'} · palier ${s.level} · ${s.elapsed} s · ${mine} répliques · v${c.version}`]
   if (s.waits?.length) {
     const w = [...s.waits].sort((a, b) => a - b)
     const sec = (ms: number) => (ms / 1000).toFixed(1)
