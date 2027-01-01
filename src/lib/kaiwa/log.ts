@@ -68,7 +68,7 @@ export function toLogText(c: LogCtx, s: Snapshot): string {
   }
   if (s.said) out.push(`niveau ${s.jlpt} · vitesse ${s.speed} · répliques trop longues : ${s.said.long} sur ${s.said.n}${s.eased ? ` · « Plus simple » : ${s.eased}` : ''}`)
   if (s.pauses) out.push(`pauses demandées par l'app : ${s.pauses}`)
-  if (s.slips) out.push(`petites fautes dites en passant : ${s.slips}`)
+  if (s.slips) out.push(`fautes dites en passant : ${s.slips}`)
   const light = s.errors.filter((e) => e.light).length
   if (light) out.push(`petites fautes : ${light}`)
   if (s.saved) out.push(`explications coupées puis reprises : ${s.saved}`)

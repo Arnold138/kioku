@@ -86,8 +86,10 @@ export interface CheckResult {
   again?: boolean
   /** v1.77 : petite faute (une remarque en passant) ou vraie faute (pause). Absent = vraie faute, comme avant. */
   gravity?: 'none' | 'light' | 'heavy'
-  /** v1.77 : la remarque à dire pour une petite faute, en une phrase */
+  /** v1.77 : la remarque à dire en passant. v1.78 : elle dit aussi pourquoi, et existe pour toute faute. */
   tip?: string
+  /** v1.78 : une astuce pour retenir la règle, prise par le serveur dans une liste relue */
+  trick?: string
   /** v1.48.1 : objectifs servis par cette phrase (n = numéro, k = nombre de phrases) */
   goals?: Array<{ n: number; k?: number }>
 }
@@ -137,11 +139,18 @@ export function doubtful(c: CheckResult, transcript: string, sora = ''): boolean
 export const needsPause = (c: CheckResult | null | undefined): c is CheckResult =>
   !!c && c.lang === 'ja' && c.verdict === 'big' && !!c.correct && !sameAsSaid(c)
 
+/** v1.77 : petite faute (Arnold, 01/01 : « quand c'est juste une particule, il ne faut pas me compter toute la phrase de faux »). */
+export const isLight = (c: CheckResult | null | undefined): c is CheckResult => needsPause(c) && c.gravity === 'light'
+
+/** v1.78 : à partir de cette longueur, une vraie faute mérite de redire la phrase (Arnold, 01/01 : « à part quand c'est des grandes phrases »). */
+export const BIG_PHRASE = 18
+
 /**
- * v1.77 : petite faute (Arnold, 01/01 : « quand c'est juste une particule, il ne faut pas me compter toute la phrase de faux »).
- * Sora la dit en une phrase et continue, sans rien faire redire.
+ * Faute dite en passant : Sora explique en deux ou trois phrases et continue, sans rien faire redire.
+ * v1.78 : une vraie faute aussi, si la phrase est courte. Sans gravité (serveur d'avant) : pause, comme avant.
  */
-export const isSlip = (c: CheckResult | null | undefined): c is CheckResult => needsPause(c) && c.gravity === 'light'
+export const isSlip = (c: CheckResult | null | undefined): c is CheckResult =>
+  needsPause(c) && (c.gravity === 'light' || (c.gravity === 'heavy' && bare(wrongPart(c)).length < BIG_PHRASE))
 
 /** v1.77 : la partie de la correction qu'il n'a pas dite. De trois phrases dont une fausse, il ne redit que celle-là. */
 export function wrongPart(c: { heard?: string; correct?: string }): string {
@@ -151,12 +160,29 @@ export function wrongPart(c: { heard?: string; correct?: string }): string {
   return said && bad.length && bad.length < all.length ? bad.join('').trim() : (c.correct ?? '').trim()
 }
 
-/** v1.77 : la remarque pour une petite faute : celle du correcteur, sinon la bonne phrase. */
-export function slipTip(c: CheckResult): string {
-  const t = (c.tip ?? '').replace(/^\[Kioku\]/, '').trim()
-  const ok = /[a-zà-ÿ]{2}/i.test(t) && t.length <= 160 && !/[_{}<>\\|]/.test(t)
-  return ok ? t : `On dit : 「${wrongPart(c).replace(/。$/, '')}」.`
+/** Un texte du correcteur que Sora peut dire : en français, pas trop long, pas abîmé. */
+const sayable = (x: string | undefined, max: number) => {
+  const t = (x ?? '').replace(/^\[Kioku\]/, '').replace(/\s+/g, ' ').trim()
+  return /[a-zà-ÿ]{2}/i.test(t) && t.length <= max && !/[_{}<>\\|]/.test(t) ? t : ''
 }
+const closed = (t: string) => (/[.!?。！？]$/.test(t) ? t : `${t}.`)
+
+/** La remarque à dire : celle du correcteur ; sinon le pourquoi (v1.78), puis la bonne phrase. */
+export function slipTip(c: CheckResult): string {
+  const t = sayable(c.tip, 280)
+  if (t) return closed(t)
+  const why = sayable(c.explain, 200)
+  return `${why ? `${closed(why)} ` : ''}On dit : 「${wrongPart(c).replace(/。$/, '')}」.`
+}
+
+/** v1.78 : l'astuce pour retenir, ou rien. */
+export const trickOf = (c: CheckResult | null | undefined) => {
+  const t = needsPause(c) ? sayable(c.trick, 180) : ''
+  return t && closed(t)
+}
+
+/** v1.78 : l'explication gardée à l'écran, dans le bilan et sous la bulle, avec l'astuce. */
+export const explainOf = (c: CheckResult) => [(c.explain ?? '').trim(), trickOf(c) && `Astuce : ${trickOf(c)}`].filter(Boolean).join(' ')
 
 /**
  * v1.77 : « N'oublie pas を : 「寿司を食べた」. いいですね！どこで？ » → la remarque en français, puis la réplique en japonais.
@@ -167,6 +193,13 @@ export function splitSlip(text: string): [string, string] | null {
   // on ne coupe jamais entre 「 et 」, et un exemple cité n'est pas sa réponse
   const m = /^([\s\S]*[a-zà-ÿ][^a-zà-ÿ.!?。]*[.!?。]+[\s»"”]*)([^a-zà-ÿ]+)$/i.exec(t.replace(/「[^」]*」/g, (q) => '_'.repeat(q.length)))
   return m && (m[2].match(/[\u3040-\u30ff\u4e00-\u9fff]/g) ?? []).length >= 2 ? [t.slice(0, m[1].length).trim(), t.slice(m[1].length).trim()] : null
+}
+
+/** v1.78 : pendant une pause, Sora donne (ou redonne) un bout de la phrase à redire : la scène n'a pas repris. */
+export function stillTeaching(text: string, correct = ''): boolean {
+  if (/(redi[st]|redire|r[ée]p[èe]t|essaie|essaye|à toi|(premi[èe]re|deuxi[èe]me|seconde) partie)/i.test(text)) return true
+  const jp = bare(text.replace(/「[^」]*」|«[^»]*»/g, '').replace(/^[\s\S]*[a-zà-ÿ]/i, '')).replace(/[:;»"'’]/g, '')
+  return jp.length >= 2 && bare(correct).includes(jp)
 }
 
 /** v1.44.1 : « on va un peu plus loin » → il veut que ça monte d'un cran. */

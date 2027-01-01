@@ -13,7 +13,7 @@ import { askedAgain, asksRepeat, GoalTracker, isBye } from './mission'
 import { closeNote, deeperWriteNote, explainLastNote, harderWriteNote, nextGoalNote, repeatNote, simplerNote, startNote, textNote, tooHardNote, voiceNote } from './prompt'
 import { isChat, needFor, sceneById } from './scenes'
 import type { ErrorRec, Hint, Line, NewWord, Snapshot } from './session'
-import { asksEasier, asksHarder, broken, doubtful, graveErrors, isSlip, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
+import { asksEasier, asksHarder, broken, doubtful, explainOf, graveErrors, isLight, sameAsSaid, wantsHelp, type CheckResult } from './struggle'
 import { checkReply, jpLength, maxLen } from './vocab'
 
 /** Une bulle. `state` absent = envoyée. */
@@ -96,7 +96,7 @@ export const pastOf = (t: Thread): Msg[] =>
 export function fixOf(c: CheckResult | null, text: string, sora: string, voice: boolean): ErrorRec | null {
   if (!c || c.lang !== 'ja' || !c.verdict || c.verdict === 'ok' || !c.correct?.trim() || broken(c) || sameAsSaid(c) || sameAsSaid({ said: text, correct: c.correct })) return null
   if (!voice && doubtful(c, text, sora)) return null
-  return { type: c.verdict === 'small' ? 'naturel' : c.type || 'autre', point: c.point ?? '', said: c.said || text, correct: c.correct.trim(), correct_kana: c.correct_kana || undefined, natural: c.verdict === 'small' ? c.correct.trim() : undefined, fr: c.fr ?? '', explain: c.explain ?? '', ...(isSlip(c) ? { light: true } : {}) }
+  return { type: c.verdict === 'small' ? 'naturel' : c.type || 'autre', point: c.point ?? '', said: c.said || text, correct: c.correct.trim(), correct_kana: c.correct_kana || undefined, natural: c.verdict === 'small' ? c.correct.trim() : undefined, fr: c.fr ?? '', explain: explainOf(c), ...(isLight(c) ? { light: true } : {}) }
 }
 
 /** Le même résumé qu'une séance à voix haute : bilan, note, carnet et cartes s'en servent tel quel. */

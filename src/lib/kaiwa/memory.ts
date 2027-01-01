@@ -76,7 +76,8 @@ export function precisePoint(e: { type?: string; point?: string; correct?: strin
   if (/poli/i.test(p)) return 'です/ます'
   if (/verbe [êe]tre/i.test(p)) return 'です'
   const good = `${e.correct ?? ''} ${e.correct_kana ?? ''}`
-  return runs(e.explain).filter((w) => w.length <= 8 && good.includes(w)).pop() ?? ''
+  // v1.78 : l'astuce cite d'autres mots que celui de la faute
+  return runs((e.explain ?? '').split('Astuce :')[0]).filter((w) => w.length <= 8 && good.includes(w)).pop() ?? ''
 }
 
 /** « に/で » et « で/に » sont le même point. */
