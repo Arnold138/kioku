@@ -169,7 +169,7 @@ describe('v1.47.1 — règles et textes', () => {
     expect(needsPause(null)).toBe(false)
     expect(server).toContain('même petite et facile à comprendre')
   })
-  it('consignes : en Direct, c’est l’app qui lance les pauses, à chaque faute (v1.50.1)', () => {
+  it('consignes : en Direct, c’est l’app qui décide entre remarque et pause (v1.77)', () => {
     const ctx = (mode: 'fluide' | 'strict'): PromptCtx => ({ scene: VOYAGE[0], rep: 1, level: 2, nbWords: 790, known: ['水'], targets: [], errors: [], facts: [], mode, now: Date.UTC(2026, 11, 25) })
     expect(buildPrompt(ctx('fluide'))).toContain("C'est elle qui décide : remarque, pause ou rien")
     expect(buildPrompt(ctx('strict'))).not.toContain("C'est elle qui décide : remarque, pause ou rien")

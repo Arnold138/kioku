@@ -363,7 +363,7 @@ export class MessageSession {
     if (mine.length === 1) void judged[0]?.then(() => {
       if (done.get(mine[0].id) || this.closed) return
       const e = (r.errors ?? []).find((x) => x.type !== 'naturel')
-      const fix = e && fixOf({ lang: 'ja', verdict: 'big', heard, ...e }, heard, sora, !!voice)
+      const fix = e && fixOf({ lang: 'ja', verdict: 'big', gravity: e.type === 'particule' ? 'light' : 'heavy', heard, ...e }, heard, sora, !!voice)
       if (fix) this.addFix(mine[0].id, fix)
       for (const n of r.objectives_done ?? []) if (needFor(this.o.goals[n - 1] ?? '') === 1) this.reach([n])
       this.save()

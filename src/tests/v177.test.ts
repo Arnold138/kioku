@@ -188,6 +188,47 @@ describe('v1.77 — petite faute à voix haute', () => {
     expect(snap.explaining).toBeFalsy()
     await s.stop()
   })
+  it('petites fautes jugées tard, trois fois de suite : jamais la pause « il galère »', async () => {
+    const s = await open()
+    h.wait = 4500
+    for (let i = 0; i < 4; i++) {
+      await speak(LONG, { ...slip, correct: RIGHT + i })
+      content({ outputTranscription: { text: 'へえ、いいですね。' } })
+      content({ turnComplete: true })
+      await go(4600)
+    }
+    expect(snap.errors).toHaveLength(4)
+    expect(sent('il galère')).toBe(0)
+    await s.stop()
+  })
+  it('Sora fait la remarque d’elle-même : ce n’est pas une explication ; une vraie pause en reste une', async () => {
+    const s = await open()
+    await speak(LONG, { verdict: 'ok' })
+    content({ ...audio, outputTranscription: { text: "N'oublie pas la particule を : 「寿司を」. いいですね！どこで食べましたか？" } })
+    await go(50)
+    content({ turnComplete: true })
+    await go(50)
+    expect(snap.explaining).toBeFalsy()
+    expect(snap.lines.slice(-1)[0]).toMatchObject({ lang: 'ja', text: 'いいですね！どこで食べましたか？' })
+    await speak(LONG, { verdict: 'ok' })
+    content({ ...audio, outputTranscription: { text: 'Attends, petite pause. Redis-la. 寿司を食べました。' } })
+    await go(50)
+    content({ turnComplete: true })
+    await go(50)
+    expect(snap.explaining).toBe(true)
+    await s.stop()
+  })
+  it('l’ancienne réponse arrive encore après la consigne : la remarque reste reconnue', async () => {
+    const s = await open()
+    await speak(LONG, slip)
+    await go(400)
+    content({ ...audio, outputTranscription: { text: 'へえ、いいですね。' } })
+    await redo("N'oublie pas la particule を. どこで食べましたか？")
+    expect(snap.explaining).toBeFalsy()
+    expect(snap.lines.some((l) => l.text.includes('へえ'))).toBe(false)
+    expect(snap.lines.slice(-1)[0].text).toBe('どこで食べましたか？')
+    await s.stop()
+  })
   it('vraie faute : Sora s’arrête comme avant', async () => {
     const s = await open()
     await speak('本をかします', grave)
@@ -220,8 +261,8 @@ describe('v1.77 — reconnaître la gravité', () => {
   })
   it('la remarque : celle du correcteur, sinon la bonne phrase', () => {
     expect(slipTip(as(slip))).toBe(slip.tip)
-    expect(slipTip(as({ ...slip, heard: LONG, tip: '' }))).toBe('On dit plutôt : 「昨日友達と寿司を食べました。」.')
-    expect(slipTip(as({ ...slip, heard: LONG, tip: 'a_b{' }))).toContain('On dit plutôt')
+    expect(slipTip(as({ ...slip, heard: LONG, tip: '' }))).toBe('On dit : 「昨日友達と寿司を食べました」.')
+    expect(slipTip(as({ ...slip, heard: LONG, tip: 'a_b{' }))).toContain('On dit :')
     expect(slipNote(as(slip))).toContain('Ne lui fais RIEN redire')
   })
   it('remarque et réponse séparées, sans couper une particule en deux', () => {
@@ -229,6 +270,9 @@ describe('v1.77 — reconnaître la gravité', () => {
     expect(splitSlip("Ici, c'est で, pas に : 「公園で」. だれと？")).toEqual(["Ici, c'est で, pas に : 「公園で」.", 'だれと？'])
     expect(splitSlip('いいですね。どこ？')).toBeNull()
     expect(splitSlip("N'oublie pas la particule を.")).toBeNull()
+    expect(splitSlip('On dit : 「食べました。」. いいですね！')).toEqual(['On dit : 「食べました。」.', 'いいですね！'])
+    expect(splitSlip('On dit : 「食べました。とても」.')).toBeNull()
+    expect(splitSlip('Pour dire ça, tu dis ceci. 「食べました」')).toBeNull()
   })
 })
 
@@ -280,6 +324,8 @@ describe('v1.77 — Pas à pas', () => {
     h.reply = { heard: '', reply: 'こんにちは', lang: 'ja', kana: '', level: 2, errors: [], objectives_done: [], scene_end: false }
     void s.start(); await go(100)
     h.reply = { heard: LONG, reply: 'どこで？', lang: 'ja', kana: '', level: 2, errors: [], objectives_done: [], scene_end: false }
+    // Sora a noté la même faute, écrite autrement
+    h.reply = { ...(h.reply as object), errors: [{ type: 'particule', point: 'を', said: '寿司食べました', correct: '友達と寿司を食べた', fr: 'x', explain: 'y' }] }
     h.check = { lang: 'ja', heard: LONG, ...slip }
     const n = h.strict.length
     h.said = []
@@ -290,6 +336,8 @@ describe('v1.77 — Pas à pas', () => {
     expect(snap.explaining).toBeFalsy()
     expect(snap.slips).toBe(1)
     expect(snap.lines.slice(-2).map((l) => l.lang)).toEqual(['fr', 'ja'])
+    expect(snap.errors).toMatchObject([{ light: true }])
+    expect(accuracy(snap.lines, snap.errors)).toBe(75)
     await s.stop()
   })
 })

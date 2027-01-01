@@ -222,6 +222,10 @@ const closeLine = (l: Line): Line => ({ ...l, done: true, ...(l.who === 'me' ? {
 const DEFAULT_MAX = 14 * 60
 /** le temps laissé à Sora pour commencer son explication, micro fermé */
 const LESSON_WAIT = 8000
+/** les mots d'une vraie pause */
+const PAUSE_WORDS = /(petite pause|attends|presque|je t'arr[êe]te|il faut dire|si tu veux dire)/i
+/** v1.77 : après la consigne, Google met jusqu'à ce temps-là pour couper l'ancienne réplique */
+const SLIP_CUT = 1500
 export const CUT_NOTE = "[Kioku] Un bruit t'a coupé au milieu de ton explication : Arnold n'a rien dit et il ne l'a pas entendue en entier. Reprends-la maintenant depuis le début, en français, avec la phrase japonaise à redire, sans mentionner cette note."
 /** La conversation continue d'une connexion à l'autre, 1 h au plus (v1.46 en voiture, v1.61.1 partout) */
 const LONG_MAX = 60 * 60
@@ -1147,6 +1151,11 @@ export class KaiwaSession {
         this.turnChecked = false
         this.turnActed = false
         this.endModelTurn()
+        if (this.slip && Date.now() - this.slip.at < SLIP_CUT) {
+          // c'était encore l'ancienne réplique : la remarque n'a pas commencé
+          this.slip.on = false
+          if (last && last.who === 'sora' && !this.checked.has(last.id)) this.set({ lines: this.s.lines.filter((l) => l.id !== last.id) })
+        }
         if (this.resumeLesson()) return
       }
       if (sc.turnComplete) {
@@ -1218,7 +1227,9 @@ export class KaiwaSession {
       this.set({ status: 'thinking' })
       return
     }
-    const slip = !!this.slip
+    // une remarque dite d'elle-même compte pareil, sauf si elle fait redire (là, c'est une vraie pause)
+    const own = this.s.explaining ? undefined : [...this.s.lines].reverse().find((x) => x.who === 'sora' && !this.checked.has(x.id))
+    const slip = !!this.slip || (!!own && !PAUSE_WORDS.test(own.text) && !/(redis|r[ée]p[èe]te)/i.test(own.text) && !!splitSlip(own.text))
     this.slip = null
     if (slip) {
       // la remarque et la réponse deviennent deux répliques : la traduction et les mots à toucher marchent sur la réponse
@@ -1252,7 +1263,7 @@ export class KaiwaSession {
       if (c && !c.ok) this.sendText(tooHardNote(c.unknown, c.tooLong, c.questions, this.s.level, false, this.o.chat), false)
       // v1.41.1 : erreurs notées par Sora pendant ce tour ; deux tours ratés de suite → pause en français tout de suite
       // v1.47.1 : si le correcteur a jugé cette phrase, c'est lui qui décide ; sinon (réseau, quota) ce filet reste là
-      const errs = this.judged ? 0 : realErrors(this.s.errors.slice(this.errsAtTurn))
+      const errs = this.judged ? 0 : realErrors(this.s.errors.slice(this.errsAtTurn).filter((e) => !e.light))
       this.errsAtTurn = this.s.errors.length
       const heardMe = lines.some((l) => l.who === 'me' && l.id > (this.lastMeTurn ?? -1))
       if (heardMe) {
@@ -1471,6 +1482,8 @@ export class KaiwaSession {
         this.noteCheck(chk)
         this.set({ slips: (this.s.slips ?? 0) + 1 })
         remark = slipTip(chk)
+        // le correcteur a jugé toute sa réponse : la même faute notée par Sora ne compte pas une deuxième fois
+        r = { ...r, errors: (r.errors ?? []).filter((e) => e.type === 'naturel') }
       } else if (chk && wrong && r.lang !== 'fr') {
         // phrase fausse que Sora allait laisser passer → elle s'arrête et explique en français
         this.noteCheck(chk)
@@ -1535,7 +1548,7 @@ export class KaiwaSession {
   }
 
   private applyStrict(r: StrictReply, unknown: string[]) {
-    for (const e of r.errors ?? []) this.onTool('log_error', e as unknown as Record<string, unknown>)
+    for (const e of r.errors ?? []) this.onTool('log_error', { ...e, light: e.type === 'particule' })
     for (const p of r.successes ?? []) this.onTool('success', { point: p })
     for (const n of r.objectives_done ?? []) this.onTool('objective_done', { n })
     if (r.new_word?.word) this.onTool('new_word', r.new_word as unknown as Record<string, unknown>)
@@ -1934,7 +1947,7 @@ export class KaiwaSession {
     const last = this.s.lines[this.s.lines.length - 1]
     // une réplique d'avant sa phrase ne compte pas ; en voiture, une réplique japonaise suivie de sa traduction non plus
     if (!last || last.who !== 'sora' || (turn === this.turnNo && this.checked.has(last.id))) return false
-    return /^\s*[a-zà-ÿ]/i.test(last.text) && /(petite pause|attends|presque|je t'arr[êe]te|il faut dire|si tu veux dire)/i.test(last.text)
+    return /^\s*[a-zà-ÿ]/i.test(last.text) && PAUSE_WORDS.test(last.text)
   }
 
   private releaseGate() {

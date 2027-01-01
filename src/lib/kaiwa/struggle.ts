@@ -133,7 +133,7 @@ export function doubtful(c: CheckResult, transcript: string, sora = ''): boolean
   return !!a && !!b && a !== b
 }
 
-/** Une vraie erreur, petite ou grosse, à expliquer tout de suite (v1.50.1 : Arnold veut être repris à chaque erreur) : phrase en japonais, jugée incorrecte, avec une correction. */
+/** Une vraie erreur, petite ou grosse (depuis la v1.77, isSlip met les petites à part) : phrase en japonais, jugée incorrecte, avec une correction. */
 export const needsPause = (c: CheckResult | null | undefined): c is CheckResult =>
   !!c && c.lang === 'ja' && c.verdict === 'big' && !!c.correct && !sameAsSaid(c)
 
@@ -155,7 +155,7 @@ export function wrongPart(c: { heard?: string; correct?: string }): string {
 export function slipTip(c: CheckResult): string {
   const t = (c.tip ?? '').replace(/^\[Kioku\]/, '').trim()
   const ok = /[a-zà-ÿ]{2}/i.test(t) && t.length <= 160 && !/[_{}<>\\|]/.test(t)
-  return ok ? t : `On dit plutôt : 「${wrongPart(c)}」.`
+  return ok ? t : `On dit : 「${wrongPart(c).replace(/。$/, '')}」.`
 }
 
 /**
@@ -163,8 +163,10 @@ export function slipTip(c: CheckResult): string {
  * null si on ne trouve pas où l'une finit.
  */
 export function splitSlip(text: string): [string, string] | null {
-  const m = /^([\s\S]*[a-zà-ÿ][^a-zà-ÿ.!?。]*[.!?。]+[\s»"”」]*)([^a-zà-ÿ]+)$/i.exec(text.trim())
-  return m && (m[2].match(/[\u3040-\u30ff\u4e00-\u9fff]/g) ?? []).length >= 2 ? [m[1].trim(), m[2].trim()] : null
+  const t = text.trim()
+  // on ne coupe jamais entre 「 et 」, et un exemple cité n'est pas sa réponse
+  const m = /^([\s\S]*[a-zà-ÿ][^a-zà-ÿ.!?。]*[.!?。]+[\s»"”]*)([^a-zà-ÿ]+)$/i.exec(t.replace(/「[^」]*」/g, (q) => '_'.repeat(q.length)))
+  return m && (m[2].match(/[\u3040-\u30ff\u4e00-\u9fff]/g) ?? []).length >= 2 ? [t.slice(0, m[1].length).trim(), t.slice(m[1].length).trim()] : null
 }
 
 /** v1.44.1 : « on va un peu plus loin » → il veut que ça monte d'un cran. */
