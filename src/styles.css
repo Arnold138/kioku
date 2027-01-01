@@ -2388,7 +2388,7 @@ a { color: var(--accent); }
 .smsg-face { display: grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 600; background: linear-gradient(#a5adbd, #7e8799); }
 .smsg-end { justify-self: end; min-height: 44px; padding: 0 10px; font-size: 17px; color: var(--ms-blue); }
 .smsg-end:disabled { color: var(--ms-soft); }
-.smsg-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.smsg-list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .smsg-in { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding: 10px 16px 12px; }
 .smsg-time, .smsg-scene { margin: 14px 0 8px; text-align: center; font-size: 12px; color: var(--ms-soft); }
 .smsg-scene { margin: 6px 0 -6px; font-weight: 600; }
@@ -2421,13 +2421,30 @@ a { color: var(--accent); }
 .smsg-foot { margin: 0 4px 3px; font-size: 12px; line-height: 1.35; color: var(--ms-soft); max-width: 78%; text-align: right; }
 .smsg-foot.bad { color: #ff3b30; }
 button.smsg-foot { min-height: 44px; margin-top: -6px; }
-.smsg-fix { max-width: 84%; margin: 2px 0 8px; padding-right: 10px; border-right: 3px solid var(--ms-warn); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
-.smsg-fix.nat { border-right-color: var(--ms-blue); }
-.smsg-fix small { font-size: 12px; font-weight: 600; color: var(--ms-warn); }
-.smsg-fix.nat small { color: var(--ms-blue); }
-.smsg-fix b { font-size: 16px; font-weight: 600; line-height: 1.4; }
-.smsg-fix > span { font-size: 14px; line-height: 1.4; color: var(--ms-soft); }
-.smsg-fix button { min-height: 44px; margin: -6px 0 -8px; font-size: 12px; color: var(--ms-soft); text-decoration: underline; text-underline-offset: 2px; }
+.smsg-fault { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; margin: -8px 2px -6px; padding: 0 4px; font-size: 14px; font-weight: 600; color: var(--ms-warn); }
+.smsg-fault.nat { color: var(--ms-blue); }
+.smsg-b .bad { color: inherit; background: none; text-decoration: underline wavy #ffd60a 1.5px; text-underline-offset: 4px; }
+.smsg-gap { display: inline-block; width: 1.1em; border-bottom: 2.5px solid #ffd60a; }
+.smsg-view { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 12px; background: var(--ms-bar); border-bottom: 0.5px solid var(--ms-line); }
+.smsg-seg { display: flex; flex: 1; max-width: 300px; padding: 2px; border-radius: 10px; background: var(--ms-gray); }
+.smsg-seg button { flex: 1; min-height: 34px; border-radius: 8px; font-size: 14px; color: var(--ms-ink); }
+.smsg-seg button.on { font-weight: 600; background: var(--ms-bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+:root[data-theme='dark'] .smsg-seg button.on { background: #636366; }
+.smsg-frb { flex: none; min-height: 38px; padding: 0 13px; border-radius: 10px; font-size: 14px; color: var(--ms-ink); background: var(--ms-gray); }
+.smsg-frb.on { font-weight: 600; color: #fff; background: var(--ms-me); }
+.smsg-ro { font-weight: 600; }
+.smsg-jp { opacity: 0.7; }
+.smsg-sheet p { margin: 0; overflow-wrap: anywhere; }
+.smsg-sheet .big { font-size: 19px; font-weight: 600; line-height: 1.45; }
+.smsg-sheet .sub { margin-top: 2px; font-size: 16px; line-height: 1.5; opacity: 0.75; }
+.smsg-sheet .fr { margin-top: 6px; font-size: 15px; opacity: 0.75; }
+.smsg-sheet .why { font-size: 16px; line-height: 1.5; }
+.smsg-sheet mark { color: inherit; background: none; }
+.smsg-sheet mark.bad { color: #ff8a80; text-decoration: line-through 1.5px; }
+.smsg-sheet mark.good { color: #6ee7a0; }
+.smsg-sheet .smsg-gap { border-color: #ff8a80; }
+.smsg-say, .smsg-undo { display: block; margin-left: 0; padding: 0; min-height: 44px; font-size: 15px; color: #6cb6ff; }
+.smsg-undo { margin-top: 10px; color: inherit; opacity: 0.75; text-decoration: underline; text-underline-offset: 3px; }
 .smsg-dots { display: flex; gap: 5px; align-items: center; height: 38px; }
 .smsg-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ms-soft); animation: smsg-dot 1.2s ease-in-out infinite; }
 .smsg-dots i:nth-child(2) { animation-delay: 0.18s; }

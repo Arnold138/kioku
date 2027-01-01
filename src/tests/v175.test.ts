@@ -282,7 +282,7 @@ describe('v1.75 — l’écran', () => {
       { id: 2, who: 'me', text: '寿司が食べました', at: now, fix: { type: 'particule', point: 'を', said: 'x', correct: '寿司を食べました', fr: 'x', explain: 'Parce que.' } },
     ] })
     const html = renderToStaticMarkup(createElement(Messages, { view: { thread: t, typing: true }, session: {} as MessageSession, scene: sceneById('libre')!, prefs: loadPrefs(), setPrefs: () => {}, back: () => {}, end: async () => {} }))
-    for (const x of ['Sora', 'Et hier ?', 'À corriger', '寿司を食べました', 'Distribué', 'Sora écrit', 'placeholder="Message"', 'Enregistrer un vocal', 'Terminer']) expect(html, x).toContain(x)
+    for (const x of ['Sora', 'Et hier ?', 'Faute', 'Distribué', 'Sora écrit', 'placeholder="Message"', 'Enregistrer un vocal', 'Terminer']) expect(html, x).toContain(x)
   })
   it('le choix Vocal / Messages, et la reprise visible dans la liste', () => {
     const t = thread({ lines: [{ id: 1, who: 'sora', text: 'きのうは？', at: 1 }] })
