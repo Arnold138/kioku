@@ -31,18 +31,20 @@ import { ACQUIRED, acquired, FORM_TALKS, FULL_GOOD, FULL_SAID, FULL_SCENES, next
 import { digest, loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
 import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
 import { Icon, Sheet } from './ui'
+import { Messages } from './KaiwaMessages'
+import { dropThread, isLive, isStale, loadThreads, newThread, STALE, openMessages, pastOf, spoken, toSnapshot, type MessageSession, type Thread, type View } from '../lib/kaiwa/messages'
 
-type Display = 'kanji' | 'kana' | 'romaji'
+export type Display = 'kanji' | 'kana' | 'romaji'
 type Fr = 'off' | 'screen' | 'voice'
 /** v1.38 : fr = traduction française (à l'écran, ou dite à voix haute pour la voiture) ; v1.47 : speed = vitesse de la voix, jlpt = niveau choisi (absent = celui de la dernière conversation, sinon N5) */
-interface Prefs { mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; speed: Speed; jlpt?: Jlpt; v40?: boolean }
+export interface Prefs { /** v1.75 : par messages (true) ou à voix haute */ write?: boolean; mode: KaiwaMode; ptt: boolean; display: Display; show: boolean; fr: Fr; speed: Speed; jlpt?: Jlpt; v40?: boolean }
 export { LS_PREFS }
 export function loadPrefs(): Prefs {
   // v1.40 : le mode Direct (voix en temps réel, façon ChatGPT) devient le mode par défaut, une fois pour toutes
   const d: Prefs = { mode: 'fluide', ptt: false, display: 'kanji', show: false, fr: 'screen', speed: 'lent', v40: true }
   try {
     const p = JSON.parse(localStorage.getItem(LS_PREFS) ?? '{}') as Partial<Prefs>
-    return { v40: true, mode: !p.v40 || p.mode !== 'strict' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', speed: p.speed && p.speed in RATE_OF ? p.speed : 'lent', jlpt: asJlpt(p.jlpt) ?? undefined }
+    return { v40: true, ...(p.write === true ? { write: true } : {}), mode: !p.v40 || p.mode !== 'strict' ? 'fluide' : 'strict', ptt: !!p.ptt, display: p.display === 'kana' || p.display === 'romaji' ? p.display : 'kanji', show: !!p.show, fr: p.fr === 'off' || p.fr === 'voice' ? p.fr : 'screen', speed: p.speed && p.speed in RATE_OF ? p.speed : 'lent', jlpt: asJlpt(p.jlpt) ?? undefined }
   } catch {
     return d
   }
@@ -58,7 +60,7 @@ const mins = (sec: number) => Math.max(0, Math.floor(sec / 60))
  */
 export function Kaiwa() {
   const { state, items, setKaiwa, addCustom, awardSora } = useStore()
-  const [phase, setPhase] = useState<'setup' | 'live' | 'bilan'>('setup')
+  const [phase, setPhase] = useState<'setup' | 'live' | 'text' | 'bilan'>('setup')
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs)
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((cur) => { const n = { ...cur, ...p }; savePrefs(n); return n })
   const [mem, setMem] = useState<KaiwaMemory>(() => loadLocal())
@@ -131,9 +133,11 @@ export function Kaiwa() {
   useEffect(() => {
     let alive = true
     void flushLogs() // une conversation restée en attente (hors ligne, app fermée) part maintenant
-    void loadMemory().then((m) => {
+    ready.current = loadMemory().then((m) => {
       if (!alive) return
       setMem(m)
+      memNow.current = m
+      tidy()
       if (!picked.current) setSceneIdState(sceneOfDay(m.reps).id)
       void catchNotes(m).then(() => estimate()) // une note restée en attente (hors ligne, app fermée) arrive maintenant
     })
@@ -156,6 +160,7 @@ export function Kaiwa() {
     getStatus().then((s) => alive && setStatus(s)).catch((e) => alive && setStatusErr(e instanceof KaiwaError ? e : new KaiwaError(String(e))))
     return () => {
       alive = false
+      msg.current?.leave()
       void session.current?.stop()
       logSession(session.current)
       void flushLogs()
@@ -264,6 +269,146 @@ export function Kaiwa() {
     }
   }
 
+  // toujours la dernière mémoire : deux conversations écrites peuvent se ranger l'une après l'autre
+  const memNow = useRef(mem)
+  memNow.current = mem
+  /** Range une conversation finie : fautes, cartes, souvenirs, journal, et demande sa note en arrière-plan. */
+  const record = (sn: Snapshot, scene: Scene, done: number, m0: KaiwaMode, ctx: LogCtx | null, now: number, pages = carnet) => {
+    const logId = ctx?.id
+    const cards = errorsToCards(sn.errors, useStore.getState().state.custom)
+    cards.forEach((c) => addCustom(c))
+    const m = applyToMemory(memNow.current, sn, scene.id, m0, now)
+    memNow.current = m
+    setWas(levelOf(sn.jlpt))
+    setMem(m)
+    if (ctx) {
+      const d = digest({ id: ctx.id, started_at: new Date(ctx.at).toISOString(), sec: sn.elapsed, txt: toLogText(ctx, sn) }, items)
+      setTalks((cur) => [...(cur ?? []).filter((x) => x.id !== d.id), d])
+    }
+    void saveMemory(m)
+    // v1.47 : la note se calcule en arrière-plan, le bilan s'affiche tout de suite
+    // v1.47.2 : les objectifs sont revérifiés dans la même relecture, même si la conversation est trop courte pour une note
+    const judged = isJudged(sn)
+    awardSora(soraTrophies(m.sessions, sn, scene.id))
+    if (judged) queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(done), sn.jlpt), logId && isChat(scene.kind) ? { id: logId, scene: scene.id, ...askFor(pages, now) } : undefined))
+    return { cards, judged }
+  }
+
+  // ───────── v1.75 : les messages ─────────
+  const [threads, setThreads] = useState<Thread[]>([])
+  const msg = useRef<MessageSession | null>(null)
+  const [view, setView] = useState<View | null>(null)
+  /** Une conversation écrite est finie : même rangement que la voix, sans ses bulles « non envoyées ». */
+  const closeThread = (t: Thread, now: number, pages = carnet) => {
+    const sc = sceneById(t.scene)!
+    const sn = toSnapshot(t, goalsFor(sc, repOf(t.played), t.jlpt), prefs.speed)
+    // le début est recalé sur le temps passé : une conversation étalée sur la journée ne compte que ses vraies minutes
+    const ctx: LogCtx = { id: t.id, at: now - sn.elapsed * 1000, scene: sc.id, title: sc.title, rep: repOf(t.played), mode: 'strict', version: APP_VERSION, msg: true }
+    keepLog(ctx, sn)
+    void flushLogs()
+    const r = record(sn, sc, t.played, 'strict', ctx, now, pages)
+    return { sn, ...r }
+  }
+  const opening = useRef(false)
+  // la mémoire des autres appareils arrive après l'ouverture : rien n'est rangé avant elle, sinon elle effacerait ce qu'on vient d'ajouter
+  const ready = useRef<Promise<unknown>>(Promise.resolve())
+  const memoryIn = (ms: number) => Promise.race([ready.current.then(() => true, () => true), new Promise<boolean>((ok) => setTimeout(() => ok(false), ms))])
+  const tidying = useRef<Promise<unknown>>(Promise.resolve())
+  const write = async (sc: Scene = scene) => {
+    if (opening.current) return
+    opening.current = true
+    try {
+      if (sc.id !== sceneId) setSceneId(sc.id)
+      stopSpeaking()
+      await tidying.current
+      const now = Date.now()
+      let t = (await loadThreads()).find((x) => x.scene === sc.id)
+      if (t && isStale(t, now) && (await memoryIn(3000))) t = await tidyOne(t)
+      // pas encore commencée (ou rangée) : elle part d'aujourd'hui, sous les anciennes bulles
+      if (!t || (!t.lines.length && !(isLive(t) && now - t.started < STALE))) t = newThread({ id: newLogId(), scene: sc.id, played: memNow.current.reps[sc.id] ?? 0, jlpt, level: LEVEL_OF[jlpt], now, past: t?.past })
+      // il a changé de niveau entre-temps : Sora suit
+      else if (t.jlpt !== jlpt) t = { ...t, jlpt, level: LEVEL_OF[jlpt], ceil: LEVEL_OF[jlpt] }
+      const done = t.played
+      const m = memNow.current
+      const rp = repOf(done)
+      const act = activityOf(sc, { rep: rp, jlpt: t.jlpt, errors: errs, seed: seedOf(t.started) })
+      const noted = carnet[carnet.length - 1]?.at ?? 0
+      const told = toldFrom(m.sessions.filter((l) => l.d > noted + 60_000))
+      const system = buildPrompt({ scene: sc, rep: rp, played: done, level: t.level, nbWords: vocab.known.length, known: vocab.known, targets: vocab.targets, errors: errs, facts: m.facts, mode: 'strict', write: true, now: t.started, jlpt: t.jlpt, notes: notesFor(m.sessions), told, ...(isChat(sc.kind) ? { carnet: carnetLine(carnet, now) } : {}) })
+      const s: MessageSession = openMessages(t, {
+        system, runs: withPlace(vocab.runs, sc.id), weak: errs.map((e) => e.point), goals: goalsFor(sc, rp, t.jlpt), stay: act?.stay, game: act?.game, known: vocab.known.slice(0, 400).join('、'),
+        start: sc.kind === 'libre' ? chatStart({ now, seed: seedOf(now), facts: carnet.length ? livesOf(carnet).map((x) => x.text) : m.facts, told, news: newsFrom(carnet, now, seedOf(now)), again: m.sessions.some((l) => l.scene === 'libre' && daysAgo(l.d, now) === 0) }) : act?.start,
+        onUpdate: (v) => { if (msg.current === s || !msg.current) setView(v) },
+      })
+      msg.current = s
+      setView(s.view)
+      setPhase('text')
+      s.start()
+    } finally { opening.current = false }
+  }
+  /** Retour à la liste : la conversation attend. Vide, elle ne laisse rien. */
+  const leaveText = () => {
+    msg.current?.leave()
+    msg.current = null
+    setView(null)
+    setPhase('setup')
+    void loadThreads().then((l) => { if (alive.current) setThreads(l) })
+  }
+  const finishText = async () => {
+    const s = msg.current
+    if (!s || finishing.current) return
+    // rien écrit : la discussion se vide, mais les anciennes bulles restent à relire
+    if (!s.thread.lines.some((l) => l.who === 'me')) {
+      const t = s.stop()
+      await dropThread(t, t.past.length ? { ...t, lines: [] } : undefined)
+      return leaveText()
+    }
+    finishing.current = true
+    try {
+      const still = () => msg.current === s
+      const sent = await s.settle(still)
+      await memoryIn(8000)
+      // revenu à la liste entre-temps : la conversation l'attend
+      if (!still() || (!sent && s.warn())) return
+      if (!spoken(s.thread)) return leaveText() // aucun message n'est parti : ils restent là
+      const t = s.stop()
+      const now = Date.now()
+      const r = closeThread(t, now)
+      setCar(false)
+      setPlaying(t.played)
+      setSnap(r.sn)
+      setCards(r.cards)
+      setFinalAcc(accuracy(r.sn.lines, r.sn.errors))
+      setEnded({ d: now, counted: isCounted(r.sn), pending: r.judged })
+      if (r.judged) void estimate()
+      setPhase('bilan')
+      msg.current = null
+      setView(null)
+      await dropThread(t, afterOf(t, now))
+      const l = await loadThreads()
+      if (alive.current) setThreads(l)
+    } finally { finishing.current = false }
+  }
+  /** Après une discussion, la suivante attend, vide, sous ses anciennes bulles. */
+  const afterOf = (t: Thread, now: number) => (isChat(sceneById(t.scene)!.kind) ? newThread({ id: newLogId(), scene: t.scene, played: 0, jlpt: t.jlpt, level: t.level, now, past: pastOf(t) }) : undefined)
+  /** Une discussion laissée depuis plus de 6 h : rangée comme si tu avais touché « Terminer ». Ses bulles restent à relire. */
+  const tidyOne = async (t: Thread): Promise<Thread> => {
+    const r = closeThread(t, t.last, await loadCarnet())
+    const next = afterOf(t, Date.now())!
+    await dropThread(t, next)
+    if (r.judged) void estimate()
+    return next
+  }
+  const tidy = () => {
+    if (opening.current || msg.current) return
+    // un toucher pendant le rangement attend sa fin, il n'est pas perdu
+    tidying.current = (async () => {
+      for (const t of await loadThreads()) if (isStale(t, Date.now())) await tidyOne(t)
+      const l = await loadThreads()
+      if (alive.current) setThreads(l)
+    })().catch(() => {})
+  }
+
   const finishing = useRef(false)
   const finish = async () => {
     const s = session.current
@@ -274,31 +419,16 @@ export function Kaiwa() {
     releaseMic()
     logSession(s)
     const ctx = logCtx.current
-    const logId = ctx?.id
     logCtx.current = null
     void flushLogs()
     const sn = s.snapshot
     const now = Date.now()
     if (sn.elapsed >= 20 && sn.lines.some((l) => l.who === 'me')) {
-      const add = errorsToCards(sn.errors, state.custom)
-      add.forEach((c) => addCustom(c))
-      setCards(add)
+      const r = record(sn, scene, playing, usedMode, ctx, now)
+      setCards(r.cards)
       setFinalAcc(accuracy(sn.lines, sn.errors))
-      const m = applyToMemory(mem, sn, scene.id, usedMode, now)
-      setWas(levelOf(sn.jlpt))
-      setMem(m)
-      if (ctx) {
-        const d = digest({ id: ctx.id, started_at: new Date(ctx.at).toISOString(), sec: sn.elapsed, txt: toLogText(ctx, sn) }, items)
-        setTalks((cur) => [...(cur ?? []).filter((x) => x.id !== d.id), d])
-      }
-      void saveMemory(m)
-      // v1.47 : la note se calcule en arrière-plan, le bilan s'affiche tout de suite
-      const counted = isCounted(sn)
-      // v1.47.2 : les objectifs sont revérifiés dans la même relecture, même si la conversation est trop courte pour une note
-      const judged = isJudged(sn)
-      setEnded({ d: now, counted, pending: judged })
-      awardSora(soraTrophies(m.sessions, sn, scene.id))
-      if (judged) { queueEval(evalJob(sn, now, scene.title, goalsFor(scene, repOf(playing), sn.jlpt), logId && isChat(scene.kind) ? { id: logId, scene: scene.id, ...askFor(carnet, now) } : undefined)); void estimate() }
+      setEnded({ d: now, counted: isCounted(sn), pending: r.judged })
+      if (r.judged) void estimate()
       setPhase('bilan')
       if (car) void speakFr('C\'est enregistré. À bientôt !')
       getStatus().then(setStatus).catch(() => {})
@@ -328,7 +458,7 @@ export function Kaiwa() {
   }
 
   return (
-    <motion.div className={'study neon kaiwa' + (phase === 'live' ? ' kw-live' : phase === 'setup' ? ' kw-pick' : '')} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.div className={'study neon kaiwa' + (phase === 'live' ? ' kw-live' : phase === 'setup' ? ' kw-pick' : phase === 'text' ? ' kw-text' : '')} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
       {phase === 'setup' && (
         <Setup
           close={() => setKaiwa(false)}
@@ -351,10 +481,12 @@ export function Kaiwa() {
           setPrefs={setPrefs}
           nbWords={vocab.known.length}
           reopen={reopen}
-          go={(inCar) => void start(inCar)}
-          talk={(inCar) => void start(inCar, sceneById('libre'))}
+          threads={threads}
+          go={(inCar) => void (prefs.write && !inCar ? write() : start(inCar))}
+          talk={(inCar) => void (prefs.write && !inCar ? write(sceneById('libre')) : start(inCar, sceneById('libre')))}
         />
       )}
+      {phase === 'text' && view && msg.current && <Messages view={view} session={msg.current} scene={scene} prefs={prefs} setPrefs={setPrefs} back={leaveText} end={finishText} />}
       {phase === 'live' && snap && car && <CarLive snap={snap} sceneId={scene.id} session={session.current} end={() => void finish()} retry={() => void start(true)} />}
       {phase === 'live' && snap && !car && (
         <Live snap={snap} scene={scene} played={playing} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
@@ -375,7 +507,7 @@ export function Setup(p: {
   close: () => void; status: ApiStatus | null; statusErr: KaiwaError | null; left: number; scene: Scene; rep: Rep; reps: Record<string, number>
   errs: string[]; jlpt?: Jlpt; levelOf?: (j: Jlpt) => OralLevel | null; pick: (id: string) => void; prefs: Prefs; setPrefs: (x: Partial<Prefs>) => void; nbWords: number
   sessions?: SessionLog[]; waitNotes?: number[]; takes?: Take[]; carnet?: Page[]; erase?: (kind: Kind, text: string, page?: string) => void
-  reopen?: boolean; go: (inCar?: boolean) => void; talk: (inCar?: boolean) => void
+  reopen?: boolean; threads?: Thread[]; go: (inCar?: boolean) => void; talk: (inCar?: boolean) => void
 }) {
   const [sheet, setSheet] = useState<'mission' | 'options' | 'carnet' | 'notes' | 'niveau' | 'trajet' | null>(p.reopen ? 'mission' : null)
   const [more, setMore] = useState(false)
@@ -393,7 +525,10 @@ export function Setup(p: {
   const up = acquired(lvl) ? nextJlpt(jlpt) : null
   const empty = !!p.status && p.left < 60
   // v1.49.1 : la discussion libre se lance sans attendre la réponse du serveur (le bouton restait gris sur un réseau lent)
-  const canTalk = canGo || (!p.status && !p.statusErr)
+  const lastOf = (id: string) => p.threads?.find((t) => t.scene === id)?.lines.filter((l) => l.text.trim()).pop()?.text
+  const write = !!p.prefs.write
+  // une conversation commencée se relit même sans réseau
+  const canTalk = canGo || (!p.status && !p.statusErr) || !!(write && lastOf('libre'))
   // v1.63 : en voiture, on peut partir sans réseau (Sora arrive quand il revient)
   const canCar = (canGo && !noLive) || (!p.status && (!p.statusErr || p.statusErr.kind === 'network'))
   const go = (inCar = false) => { closeMission(); p.go(inCar) }
@@ -401,9 +536,10 @@ export function Setup(p: {
   const notes = notesOf(p.sessions ?? [], p.waitNotes ?? [])
   const lastNote = notes.find((x) => x.ev)?.ev
   const nbWait = notes.filter((x) => !x.ev).length
+  /** la conversation écrite en cours : ses derniers mots, comme dans une liste de messages */
   const row = (s: Scene, sub: ReactNode) => (
     <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
-      <span><b>{s.title}</b><small>{sub}</small></span>
+      <span><b>{s.title}</b><small>{(write && lastOf(s.id)) || sub}</small></span>
       {(s.kind === 'voyage' || s.kind === 'sujet') && <Dots n={p.reps[s.id] ?? 0} />}
     </button>
   )
@@ -447,9 +583,15 @@ export function Setup(p: {
         </div>
         {up && <button className="kw-link" onClick={() => p.setPrefs({ jlpt: up })}>{jlpt} acquis : passer en {up}</button>}
         {blocked && <SetupHelp err={p.statusErr} status={p.status} />}
+        {/* v1.75 : la même chose, à voix haute ou en silence */}
+        <div className="sp-way" role="radiogroup" aria-label="Comment parler avec Sora">
+          <button role="radio" aria-checked={!write} className={write ? '' : 'on'} onClick={() => p.setPrefs({ write: false })}>À voix haute</button>
+          <button role="radio" aria-checked={write} className={write ? 'on' : ''} onClick={() => p.setPrefs({ write: true })}>Messages</button>
+        </div>
         <button className="sp-cta sp-talk" onClick={() => p.talk()} disabled={!canTalk}>
-          <span><b>Discussion libre</b><small>{empty ? 'Plus de minutes ce mois-ci' : 'Raconte ta journée, parle de tout et de rien'}</small></span>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></svg>
+          <span><b>Discussion libre</b><small>{write && lastOf('libre') ? lastOf('libre') : empty ? 'Plus de minutes ce mois-ci' : write ? 'Écris à Sora, sans un bruit' : 'Raconte ta journée, parle de tout et de rien'}</small></span>
+          {write ? <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4c5 0 9 3.300 9 7.500S17 19 12 19c-1 0-2-.130-2.900-.380L4.500 20.500l1.100-3.600C4 15.500 3 13.600 3 11.500 3 7.300 7 4 12 4z" /></svg> :
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></svg>}
         </button>
         {/* v1.44.2 : les minutes ne s'affichent que quand il en reste moins de 30 */}
         {p.status && !empty && p.left < 1800 && <p className="kw-fine tnum">Il reste {mins(p.left)} min ce mois-ci.</p>}
@@ -481,7 +623,7 @@ export function Setup(p: {
 
       <Sheet open={sheet === 'mission'} onClose={closeMission} footer={
         <div className="sp-foot">
-          <button className="sp-cta" onClick={() => go()} disabled={!canGo}>{empty ? 'Plus de minutes ce mois-ci' : 'Commencer'}</button>
+          <button className="sp-cta" onClick={() => go()} disabled={!canGo && !(write && lastOf(p.scene.id))}>{write && lastOf(p.scene.id) ? 'Reprendre la conversation' : empty ? 'Plus de minutes ce mois-ci' : write ? 'Écrire à Sora' : 'Commencer'}</button>
           <button className="sp-alt" onClick={() => go(true)} disabled={!canCar}>En voiture</button>
         </div>
       }>
