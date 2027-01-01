@@ -58,6 +58,9 @@ describe('v1.79 — un rōmaji lisible', () => {
   })
   // liste écrite par le correcteur et le vérificateur : ce que la première version lisait mal
   const LUES = [
+    '父は会社員です|chichi wa kaishain desu', '音楽を聴きますか？|ongaku o kikimasu ka', 'どんな映画を観ますか？|donna eiga o mimasu ka',
+    '十分かかります|juppun kakarimasu', 'あと十分です|ato juppun desu', '十分後に|juppun go ni', 'もう十分です|mou juubun desu',
+    'にじかんかかりました|nijikan kakarimashita', 'くじらがすきです|kujira ga suki desu', 'はいくがすきです|haiku ga suki desu',
     'はい、そうです|hai, sou desu', 'いいえ、ちがいます|iie, chigaimasu', 'わたしははちじにねます|watashi wa hachiji ni nemasu', 'きょうはいえにいます|kyou wa ie ni imasu',
     'きょうはいいてんきですね|kyou wa ii tenki desu ne', 'あなたはいくつですか|anata wa ikutsu desu ka', 'これはいくらですか|kore wa ikura desu ka', 'トイレはどこですか|toire wa doko desu ka',
     'えきはどこですか|eki wa doko desu ka', 'にほんごをべんきょうしています|nihongo o benkyou shite imasu', 'しごとはいそがしいです|shigoto wa isogashii desu', 'しごとはなんですか|shigoto wa nan desu ka',
@@ -112,6 +115,7 @@ describe('v1.79 — un rōmaji lisible', () => {
       ['今日、日本は寒いです。', 'きょう、にっぽんはさむいです。', 'kyou, nippon wa samui desu.'],
       ['大丈夫、私の家です', 'だいじょうぶ、わたしのうちです', 'daijoubu, watashi no uchi desu'],
       ['日本の方ですか', 'にほんのかたですか', 'nihon no kata desu ka'],
+      ['薔薇が好きです', 'ばらがすきです', 'bara ga suki desu'],
       ['明日、家で', 'あす、うちで', 'ashita, ie de'],
     ]) expect(romajiOf(jp, k)).toBe(ro)
     expect(localReading('日本の方ですか').sure).toBe(false)

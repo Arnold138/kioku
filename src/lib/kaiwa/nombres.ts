@@ -78,7 +78,7 @@ export function countAt(t: string, before: string): { len: number; r: string; un
     const len = m[0].length + c.length
     if (c === '日' && n === 1) return /月$/.test(before) ? { len, r: 'ついたち', unsure: false } : { len, r, unsure: true }
     // 十分 : dix minutes après une heure ou 歩いて, sinon « assez »
-    return t.startsWith('十分') && !/[時て]$/.test(before) ? { len, r: 'じゅうぶん', unsure: true } : { len, r, unsure: false }
+    return t.startsWith('十分') && !/([時て]|あと)$/.test(before) && !/^(後|前|ぐらい|くらい|か[かけ]|待|遅|ほど|間)/.test(rest.slice(1)) ? { len, r: 'じゅうぶん', unsure: true } : { len, r, unsure: false }
   }
   // un nombre seul : en chiffres, il reste en chiffres
   return n !== null && !/^[0-9０-９]/.test(m[0]) ? { len: m[0].length, r: numKana(n), unsure: false } : null
