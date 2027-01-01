@@ -30,7 +30,7 @@ const ROW: Record<string, [string, string, string, string, string]> = { う: ['�
 /** Petits mots écrits en kana : particules, « être », mots de liaison. */
 const SMALL = 'は が を に で と も の へ や か ね よ な わ から まで より だけ しか など ので のに けど けれど けれども でも し って です でした だ だった じゃ ない なかった なくて でしょう でしょうか だろう ください みたい そう よう ごろ ころ ぐらい くらい ほど ずつ たち さん くん ちゃん さま もう まだ また とても ちょっと すこし もっと いちばん たくさん そして それから それで だから じゃあ ええ うん はい いいえ えっと あの その この どの これ それ あれ どれ ここ そこ あそこ どこ なに なん だれ いつ いくら いくつ どう どうして なぜ どんな こんな そんな あんな いい よく よかった よくない よかったら こと もの とき ところ わけ はず つもり ため とか たら なら ば すごい すごく へえ わあ えっ あっ ああ おお さあ まあ ごめん ごめんね ごめんなさい ありがとう おはよう こんにちは こんばんは おやすみ おやすみなさい すみません お ご かな かも かもしれない かもしれません きっと たぶん やっぱり ほんと ほんとう ほんとに ほんとうに ひとり ふたり'.split(' ')
 /** Lectures fixées à la main ; « _ » = une espace en rōmaji. */
-const WORDS = '寿司:すし すし:すし 何:なに 何で:なんで 何て:なんて 何と:なんと 何の:なんの 何だ:なん_だ 何か:なにか 何も:なにも 何です:なん_です 何でした:なん_でした 何でしょう:なん_でしょう 今日:きょう 昨日:きのう 明日:あした 今年:ことし 今朝:けさ 一昨日:おととい 私:わたし 人:ひと 方:ほう あの方:あの_かた この方:この_かた どの方:どの_かた どなた:どなた ご飯:ごはん 朝ごはん:あさごはん 昼ごはん:ひるごはん 晩ごはん:ばんごはん 朝ご飯:あさごはん 昼ご飯:ひるごはん お腹:おなか ごみ箱:ごみばこ お疲れ様:おつかれさま お客様:おきゃくさま お客さん:おきゃくさん 半:はん 子ども:こども こども:こども 友だち:ともだち ともだち:ともだち お姉ちゃん:おねえちゃん お兄ちゃん:おにいちゃん お姉さん:おねえさん お兄さん:おにいさん お母さん:おかあさん お父さん:おとうさん ご馳走様:ごちそうさま ごちそうさま:ごちそうさま 上手く:うまく 上手に:じょうず_に 一緒に:いっしょ_に いっしょに:いっしょ_に 土日:どにち 世界中:せかいじゅう 一日中:いちにちじゅう 仕事中:しごとちゅう 今日中:きょうじゅう 実は:じつ_は じつは:じつ_は では:で_は それでは:それで_は ように:よう_に なのに:な_のに なの:な_の なので:な_ので なんです:なん_です なんで:なんで 後で:あと_で あとで:あと_で まえに:まえ_に ほんとに:ほんと_に ほんとうに:ほんとう_に 本当に:ほんとう_に ほんとうは:ほんとう_は 本当は:ほんとう_は なんにん:なんにん さんにん:さんにん よにん:よにん ごにん:ごにん ろくにん:ろくにん 辛さ:からさ 生の:なま_の 清水寺:きよみずでら 次の方:つぎ_の_かた わかんない:わかんない 分かんない:わかんない そっか:そっか ううん:ううん ねえ:ねえ いってらっしゃい:いってらっしゃい 行ってらっしゃい:いってらっしゃい いってきます:いってきます 行ってきます:いってきます いらっしゃい:いらっしゃい いらっしゃいませ:いらっしゃいませ かしこまりました:かしこまりました おかげさまで:おかげさま_で ちなみに:ちなみに にわとり:にわとり もも:もも はは:はは ちち:ちち かいもの:かいもの よろしく:よろしく おねがいします:おねがいします お願いします:おねがいします ございます:ございます いただきます:いただきます はじめまして:はじめまして 大丈夫:だいじょうぶ 全然:ぜんぜん 二十歳:はたち'.split(' ')
+const WORDS = 'いちじ:いちじ にじ:にじ さんじ:さんじ よじ:よじ ごじ:ごじ ろくじ:ろくじ しちじ:しちじ はちじ:はちじ くじ:くじ じゅうじ:じゅうじ じゅういちじ:じゅういちじ じゅうにじ:じゅうにじ なんじ:なんじ くるま:くるま くるまで:くるま_で がくるまで:が_くる_まで としょかん:としょかん はなや:はなや ほんや:ほんや パンや:パンや こんばん:こんばん あねは:あね_は あには:あに_は ちちは:ちち_は いもうとは:いもうと_は おとうとは:おとうと_は それはね:それ_は_ね 素敵:すてき 素敵な:すてき_な 寿司:すし すし:すし 何:なに 何で:なんで 何て:なんて 何と:なんと 何の:なんの 何だ:なん_だ 何か:なにか 何も:なにも 何です:なん_です 何でした:なん_でした 何でしょう:なん_でしょう 今日:きょう 昨日:きのう 明日:あした 今年:ことし 今朝:けさ 一昨日:おととい 私:わたし 人:ひと 方:ほう あの方:あの_かた この方:この_かた どの方:どの_かた どなた:どなた ご飯:ごはん 朝ごはん:あさごはん 昼ごはん:ひるごはん 晩ごはん:ばんごはん 朝ご飯:あさごはん 昼ご飯:ひるごはん お腹:おなか ごみ箱:ごみばこ お疲れ様:おつかれさま お客様:おきゃくさま お客さん:おきゃくさん 半:はん 子ども:こども こども:こども 友だち:ともだち ともだち:ともだち お姉ちゃん:おねえちゃん お兄ちゃん:おにいちゃん お姉さん:おねえさん お兄さん:おにいさん お母さん:おかあさん お父さん:おとうさん ご馳走様:ごちそうさま ごちそうさま:ごちそうさま 上手く:うまく 上手に:じょうず_に 一緒に:いっしょ_に いっしょに:いっしょ_に 土日:どにち 世界中:せかいじゅう 一日中:いちにちじゅう 仕事中:しごとちゅう 今日中:きょうじゅう 実は:じつ_は じつは:じつ_は では:で_は それでは:それで_は ように:よう_に なのに:な_のに なの:な_の なので:な_ので なんです:なん_です なんで:なんで 後で:あと_で あとで:あと_で まえに:まえ_に ほんとに:ほんと_に ほんとうに:ほんとう_に 本当に:ほんとう_に ほんとうは:ほんとう_は 本当は:ほんとう_は なんにん:なんにん さんにん:さんにん よにん:よにん ごにん:ごにん ろくにん:ろくにん 辛さ:からさ 生の:なま_の 清水寺:きよみずでら 次の方:つぎ_の_かた わかんない:わかんない 分かんない:わかんない そっか:そっか ううん:ううん ねえ:ねえ いってらっしゃい:いってらっしゃい 行ってらっしゃい:いってらっしゃい いってきます:いってきます 行ってきます:いってきます いらっしゃい:いらっしゃい いらっしゃいませ:いらっしゃいませ かしこまりました:かしこまりました おかげさまで:おかげさま_で ちなみに:ちなみに にわとり:にわとり もも:もも はは:はは ちち:ちち かいもの:かいもの よろしく:よろしく おねがいします:おねがいします お願いします:おねがいします ございます:ございます いただきます:いただきます はじめまして:はじめまして 大丈夫:だいじょうぶ 全然:ぜんぜん 二十歳:はたち'.split(' ')
 
 let dict: { size: number; map: Dict } | null = null
 function lexicon(): Dict {
@@ -132,7 +132,7 @@ export function localReading(text: string, kana?: string): { words: Yomi[]; sure
       for (const e of map.get(s) ?? []) {
         const two = e.r.length > 1
         // une particule n'ouvre pas une phrase ; après un kanji, 「は…」 est presque toujours la particule
-        const odd = (start && /^[はがをにのともへ]$/.test(s) ? 0.8 : 0) + (/^[はに]./.test(s) && /[\u3400-\u9fff々ァ-ヺー]/.test(prev) ? 1.6 : 0) + (/^はい(?!$)/.test(s) && !start && (!/[にへをも]/.test(prev) || text.slice(0, i).endsWith('あに')) ? 1.2 : 0)
+        const odd = (s === 'はい' && !start ? 3 : 0) + (s === 'こんばんは' && i + len < text.length && !PUNCT.test(text[i + len]) ? 2 : 0) + (start && /^[はがをにのともへ]$/.test(s) ? 0.8 : 0) + (/^[はに]./.test(s) && /[\u3400-\u9fff々ァ-ヺー]/.test(prev) ? 1.6 : 0) + (/^はい(?!$)/.test(s) && !start && (!/[にへをも]/.test(prev) || text.slice(0, i).endsWith('あに')) ? 1.2 : 0)
         if (!e.ends) { go(len, e.r[0], e.cost + odd, two); continue }
         for (const x of e.ends) if (text.startsWith(x, i + len)) go(len + x.length, e.r[0] + (x === '方' ? 'かた' : x), e.cost + odd + 0.05, two)
       }
@@ -154,6 +154,8 @@ export function localReading(text: string, kana?: string): { words: Yomi[]; sure
     if (/^降/.test(w.s) && !/^降ろ/.test(w.s)) { const rain = /[雨雪]/.test(near); w.unsure = !rain && !/を$/.test(near); if (rain) w.r = w.r.replace(/^お/, 'ふ'); else if (/を$/.test(near)) w.r = w.r.replace(/^ふ/, 'お') }
     if (/^空[いかき]/.test(w.s) && /(腹|おなか)/.test(near)) { w.r = w.r.replace(/^あ/, 'す'); w.unsure = false }
     if (/^入れ/.test(w.s) && !/を$/.test(near)) w.unsure = true // いれる ou はいれる
+    if (/^辛か/.test(w.s)) w.unsure = true // つらい ou からい
+    if (w.s === '方' && prev.endsWith('の') && prev !== 'その') w.unsure = true // ほう ou かた
     if (w.s === '後' && /[間年月]$/.test(prev)) w.r = 'ご'
     else if (w.s === '中' && KANJI.test(prev.slice(-1))) { w.r = 'ちゅう'; w.unsure = true }
     // un kanji seul collé à un autre (新車…) change souvent de lecture
@@ -165,15 +167,19 @@ export function localReading(text: string, kana?: string): { words: Yomi[]; sure
   if (kana) {
     const flat = (x: string) => katakanaToHiragana(x).replace(/[^ぁ-ゖーa-z0-9]/gi, '')
     const k = flat(kana)
-    const fit = (open: (w: (typeof words)[number]) => string | null) => {
-      const at: number[] = []
-      const m = new RegExp(`^${words.map((w, i) => { const o = open(w); if (o) at.push(i); return o ?? flat(w.r) }).join('')}$`, 'i').exec(k)
-      if (m) { at.forEach((i, n) => { if (flat(words[i].r) !== m[n + 1]) words[i].r = m[n + 1] }); sure = true }
-      return !!m
+    // `open` : les mots dont on ignore la lecture ; les autres gardent celle du dictionnaire et servent de repères
+    const fit = (open: number[]) => {
+      const m = new RegExp(`^${words.map((w, i) => (open.includes(i) ? `(${w.s.replace(/[\u3400-\u9fff々0-9０-９]+/g, '~').replace(/[^ぁ-ゖァ-ヺー~]/g, '').replace(/[ァ-ヺ]/g, (c) => katakanaToHiragana(c)).replace(/~/g, '[ぁ-ゖー]+?')})` : flat(w.r))).join('')}$`, 'i').exec(k)
+      if (!m || open.some((_, n) => /^[ぁぃぅぇぉっゃゅょんー]/.test(m[n + 1]))) return false
+      open.forEach((i, n) => { if (flat(words[i].r) !== m[n + 1]) words[i].r = m[n + 1] })
+      return true
     }
-    // d'abord les mots douteux seulement, puis tous les kanji : la lecture fournie l'emporte si elle colle à la phrase
-    if (flat(words.map((w) => w.r).join('')) === k) sure = true
-    else if (!fit((w) => (w.unsure ? '([ぁ-ゖー]+?)' : null)) && !/[0-9]/.test(k)) fit((w) => (KANJI.test(w.s) || /[0-9０-９]/.test(w.s) ? `(${w.s.replace(/[\u3400-\u9fff々0-9０-９]+/g, '[ぁ-ゖー]+?').replace(/[ァ-ヺ]/g, (c) => katakanaToHiragana(c)).replace(/[^ぁ-ゖー[\]+?\-a-z]/gi, '')})` : null))
+    // deux mots inconnus qui se touchent : rien ne dit où couper, on garde la lecture du dictionnaire
+    const real = words.map((_, i) => i).filter((i) => flat(words[i].r))
+    const apart = (o: number[]) => o.every((i, n) => !n || real.indexOf(i) - real.indexOf(o[n - 1]) > 1)
+    const can = real.filter((i) => /[\u3400-\u9fff々0-9０-９]/.test(words[i].s)), doubt = can.filter((i) => words[i].unsure)
+    const tries = [[], doubt, ...can.map((i) => [i]), ...(can.length > 20 ? [] : can.flatMap((i) => can.filter((j) => j > i).map((j) => [i, j])))]
+    if (k && tries.some((o) => apart(o) && fit(o))) sure = true
   }
   return { words: words.map(({ s, r }) => ({ s, r })), sure }
 }

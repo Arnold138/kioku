@@ -58,6 +58,18 @@ describe('v1.79 — un rōmaji lisible', () => {
   })
   // liste écrite par le correcteur et le vérificateur : ce que la première version lisait mal
   const LUES = [
+    'はい、そうです|hai, sou desu', 'いいえ、ちがいます|iie, chigaimasu', 'わたしははちじにねます|watashi wa hachiji ni nemasu', 'きょうはいえにいます|kyou wa ie ni imasu',
+    'きょうはいいてんきですね|kyou wa ii tenki desu ne', 'あなたはいくつですか|anata wa ikutsu desu ka', 'これはいくらですか|kore wa ikura desu ka', 'トイレはどこですか|toire wa doko desu ka',
+    'えきはどこですか|eki wa doko desu ka', 'にほんごをべんきょうしています|nihongo o benkyou shite imasu', 'しごとはいそがしいです|shigoto wa isogashii desu', 'しごとはなんですか|shigoto wa nan desu ka',
+    'ともだちはにほんじんです|tomodachi wa nihonjin desu', 'きのうともだちとえいがをみました|kinou tomodachi to eiga o mimashita', 'くるまをうんてんします|kuruma o unten shimasu', 'あさごはんにパンをたべました|asagohan ni pan o tabemashita',
+    'わたしもいきたい|watashi mo ikitai', 'にちようびはなにをしますか|nichiyoubi wa nani o shimasu ka', 'ラーメンをたべたいです|raamen o tabetai desu', 'わたしはフランスじんです|watashi wa furansujin desu',
+    'いまなんじですか|ima nanji desu ka', 'でんしゃでいきます|densha de ikimasu', 'つまといっしょにいきます|tsuma to issho ni ikimasu', 'はやくおきました|hayaku okimashita',
+    'にほんはいま何時ですか|nihon wa ima nanji desu ka', '家は駅から近いです|ie wa eki kara chikai desu',
+    'はちじにおきました|hachiji ni okimashita', 'きょうははちじはんにおきました|kyou wa hachiji han ni okimashita', 'きょうはいきません|kyou wa ikimasen', 'あしたはいきます|ashita wa ikimasu',
+    'わたしはいきたいです|watashi wa ikitai desu', 'がっこうにはいきません|gakkou ni wa ikimasen', 'くるまでいきました|kuruma de ikimashita', 'ともだちがくるまでまちます|tomodachi ga kuru made machimasu',
+    'としょかんでほんをかりました|toshokan de hon o karimashita', 'あねははなやではたらいています|ane wa hanaya de hataraite imasu', 'はい、いきます|hai, ikimasu', 'おふろにはいります|ofuro ni hairimasu',
+    '一ヶ月間|ikkagetsukan', '三年生です|sannensei desu', '素敵ですね|suteki desu ne', '十分です|juubun desu',
+    'こんばんはなにをしますか|konban wa nani o shimasu ka', 'こんばんは|konbanwa',
     '私はやったことない|watashi wa yatta koto nai', 'あにはいしゃです|ani wa isha desu', '八千円|hassen\'en',
     'ともだちはいますか|tomodachi wa imasu ka', 'ペットはいますか|petto wa imasu ka', 'お兄さんはいますか|oniisan wa imasu ka', 'ねこはいません|neko wa imasen', '家にはいません|ie ni wa imasen',
     'お金はいりません|okane wa irimasen', '袋はいらないです|fukuro wa iranai desu', '街はないと思う|machi wa nai to omou', 'おんせんにはいりました|onsen ni hairimashita',
@@ -87,8 +99,22 @@ describe('v1.79 — un rōmaji lisible', () => {
     const [jp, ro] = x.split('|')
     expect(romajiOf(jp).replace(/[.?!]$/, '')).toBe(ro)
   })
+  it('un long texte avec une lecture qui ne colle pas ne bloque pas l’écran', () => {
+    const t = '今日は友達と東京の駅で会って、新しい店で寿司を食べました。'
+    for (const n of [2, 12]) { const at = performance.now(); localReading(t.repeat(n), 'ぜんぜんちがうよみ'); expect(performance.now() - at).toBeLessThan(400) }
+  })
   it('une lecture fournie corrige aussi un mot que l’on croyait sûr', () => {
     expect(romajiOf('1日に会います', 'ついたちにあいます')).toBe('tsuitachi ni aimasu')
+    // un mot lu autrement ne dérange pas ses voisins, même collés ou séparés par une virgule
+    for (const [jp, k, ro] of [
+      ['明日、友達と行きます。', 'あす、ともだちといきます。', 'asu, tomodachi to ikimasu.'],
+      ['毎日、家で何をしますか？', 'まいにち、うちでなにをしますか？', 'mainichi, uchi de nani o shimasu ka?'],
+      ['今日、日本は寒いです。', 'きょう、にっぽんはさむいです。', 'kyou, nippon wa samui desu.'],
+      ['大丈夫、私の家です', 'だいじょうぶ、わたしのうちです', 'daijoubu, watashi no uchi desu'],
+      ['日本の方ですか', 'にほんのかたですか', 'nihon no kata desu ka'],
+      ['明日、家で', 'あす、うちで', 'ashita, ie de'],
+    ]) expect(romajiOf(jp, k)).toBe(ro)
+    expect(localReading('日本の方ですか').sure).toBe(false)
     expect(romajiOf('新車と家', 'しんしゃといえ')).toBe('shinsha to ie')
   })
   it('sur les phrases de Kioku, presque toutes les lectures sont justes', () => {

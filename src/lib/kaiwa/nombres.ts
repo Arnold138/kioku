@@ -51,6 +51,8 @@ const clock = (n: number) => four(n, 'しち', 'く') + 'じ'
 /** Compteur → sa lecture avec un nombre, puis avec 何. Les plus longs d'abord. */
 const COUNTERS: Array<[string, (n: number) => string | null, string]> = [
   ['時間', (n) => clock(n) + 'かん', 'なんじかん'], ['日間', (n) => (n === 1 ? 'いちにちかん' : day(n) + 'かん'), 'なんにちかん'], ['週間', s('しゅうかん'), 'なんしゅうかん'], ['年間', (n) => four(n, 'なな', 'きゅう') + 'ねんかん', 'なんねんかん'], ['分間', (n) => h(n, 'ふん', 'ぷん', 'ぷん') + 'かん', 'なんぷんかん'],
+  ...['ヶ月間', 'か月間', 'カ月間'].map((c): [string, (n: number) => string, string] => [c, k('かげつかん'), 'なんかげつかん']),
+  ['年生', (n) => four(n, 'なな', 'きゅう') + 'ねんせい', 'なんねんせい'], ['回目', k('かいめ'), 'なんかいめ'], ['番目', plain('ばんめ'), 'なんばんめ'],
   ...['ヶ月', 'か月', 'カ月', 'ヵ月', 'ケ月', '箇月'].map((c): [string, (n: number) => string, string] => [c, k('かげつ'), 'なんかげつ']),
   ['名様', plain('めいさま'), 'なんめいさま'], ['人前', (n) => four(n, 'なな', 'きゅう') + 'にんまえ', 'なんにんまえ'],
   ['時', clock, 'なんじ'], ['分', (n) => (n % 10 === 4 ? numKana(n) + 'ぷん' : h(n, 'ふん', 'ぷん', 'ぷん')), 'なんぷん'], ['秒', plain('びょう'), 'なんびょう'],
@@ -75,7 +77,8 @@ export function countAt(t: string, before: string): { len: number; r: string; un
     if (!r) continue
     const len = m[0].length + c.length
     if (c === '日' && n === 1) return /月$/.test(before) ? { len, r: 'ついたち', unsure: false } : { len, r, unsure: true }
-    return { len, r, unsure: t.startsWith('十分') && !/[時て]$/.test(before) }
+    // 十分 : dix minutes après une heure ou 歩いて, sinon « assez »
+    return t.startsWith('十分') && !/[時て]$/.test(before) ? { len, r: 'じゅうぶん', unsure: true } : { len, r, unsure: false }
   }
   // un nombre seul : en chiffres, il reste en chiffres
   return n !== null && !/^[0-9０-９]/.test(m[0]) ? { len: m[0].length, r: numKana(n), unsure: false } : null
