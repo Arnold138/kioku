@@ -19,7 +19,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60)
 export function dayLabel(t: number, now: number): string {
   const day = (x: number) => new Date(x).setHours(12, 0, 0, 0)
   const n = Math.round((day(now) - day(t)) / 86400_000)
-  return n <= 0 ? 'Aujourd\'hui' : n === 1 ? 'Hier' : new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return n <= 0 ? 'Aujourd\'hui' : n === 1 ? 'Hier' : new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/ 1 /, ' 1er ')
 }
 /** Une date au-dessus d'une bulle : la première, puis après une pause d'une heure. */
 export const showsTime = (l: Msg, prev?: Msg) => !prev || l.at - prev.at > 3600_000
@@ -35,12 +35,13 @@ export function bars(peaks: number[], n = 28): number[] {
 
 const Face = ({ size }: { size: number }) => <span className="smsg-face jp" style={{ width: size, height: size, fontSize: size * 0.46 }} aria-hidden="true">空</span>
 
-export function Messages({ view, session, scene, prefs, setPrefs, back, end }: { view: View; session: MessageSession; scene: Scene; prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void; back: () => void; end: () => void }) {
+export function Messages({ view, session, scene, prefs, setPrefs, back, end }: { view: View; session: MessageSession; scene: Scene; prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void; back: () => void; end: () => Promise<unknown> }) {
   const t = view.thread
   useVisibleHeight(true)
   useScrollLock(true)
   const [info, setInfo] = useState(false)
   const [ending, setEnding] = useState(false)
+  const finish = () => { stick.current = true; setEnding(true); void end().finally(() => setEnding(false)) }
   const [draft, setDraft] = useState('')
   const [all, setAll] = useState(false)
   const list = useRef<HTMLDivElement>(null)
@@ -106,7 +107,7 @@ export function Messages({ view, session, scene, prefs, setPrefs, back, end }: {
           <Face size={46} />
           <span>Sora<svg width="7" height="11" viewBox="0 0 7 11" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m1.500 1 4 4.500-4 4.500" /></svg></span>
         </button>
-        <button className="smsg-end" disabled={ending} onClick={() => { setEnding(true); end() }}>{ending ? '…' : 'Terminer'}</button>
+        <button className="smsg-end" disabled={ending} onClick={finish}>{ending ? '…' : 'Terminer'}</button>
       </header>
 
       <div className="smsg-list" ref={list} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90 }}>
@@ -115,9 +116,9 @@ export function Messages({ view, session, scene, prefs, setPrefs, back, end }: {
           <p className="smsg-scene">{scene.title}</p>
           {bubbles(t.lines)}
           {view.typing && <div className="smsg-row"><div className="smsg-b sora tail smsg-dots" role="status" aria-label="Sora écrit"><i /><i /><i /></div></div>}
-          {t.bye && !view.typing && last?.who === 'sora' && <button className="smsg-more" onClick={() => { setEnding(true); end() }} disabled={ending}>Voir le bilan</button>}
-          {view.error && !view.typing && (
-            <div className="smsg-err" role="alert"><p>{view.error.text}</p>{(failed || !hasSora) && <button onClick={() => session.retry()}>Réessayer</button>}</div>
+          {t.bye && !view.typing && last?.who === 'sora' && <button className="smsg-more" onClick={finish} disabled={ending}>Voir le bilan</button>}
+          {view.error && (
+            <div className="smsg-err" role="alert"><p>{view.error.text}</p>{(failed || !hasSora || view.error.again) && <button onClick={() => session.retry()}>Réessayer</button>}</div>
           )}
         </div>
       </div>
@@ -172,7 +173,7 @@ function SoraBubble({ line, tail, display, fr, newWord }: { line: Msg; tail: boo
       {ja && (
         <div className="smsg-act">
           {!fr && <button onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Masquer' : 'Traduire'}</button>}
-          {canSpeak() && <button onClick={() => void speak(line.text, 0.8)}>Écouter</button>}
+          {canSpeak() && <button onClick={() => void speak(line.text.replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, ''), 0.8)}>Écouter</button>}
         </div>
       )}
     </div>
@@ -194,7 +195,7 @@ function MyBubble({ line, tail, display, fr, foot, session, retry }: { line: Msg
           <small>{natural ? 'Plus naturel' : `À corriger${line.fix.point ? ' · ' : ''}`}{!natural && line.fix.point && <span className="jp">{line.fix.point}</span>}</small>
           <b className="jp">{display === 'romaji' && line.fix.correct_kana ? toRomaji(line.fix.correct_kana) : display === 'kana' && line.fix.correct_kana ? line.fix.correct_kana : line.fix.correct}</b>
           {line.fix.explain && <span>{line.fix.explain}</span>}
-          <button onClick={() => session.undo(line.id)}>Ce n'est pas une faute</button>
+          <button onClick={() => session.undo(line.id)}>{natural ? 'Garder ma phrase' : 'Ce n\'est pas une faute'}</button>
         </div>
       )}
       {fr && line.fr && !line.state && <small className="smsg-foot">{line.fr}</small>}
@@ -234,7 +235,7 @@ function Voice({ line, session }: { line: Msg; session: MessageSession }) {
 function Ideas({ hints, state, display, close, retry, pick }: { hints?: Hint[]; state?: 'loading' | 'error'; display: Display; close: () => void; retry: () => void; pick: (h: Hint) => void }) {
   return (
     <div className="smsg-ideas">
-      <div className="smsg-ideas-h"><small>{state === 'loading' ? 'Je cherche des idées…' : state === 'error' ? 'Pas d\'idées pour l\'instant' : 'Touche une idée, puis change-la à ta façon'}</small>{state === 'error' && <button onClick={retry}>Réessayer</button>}<button onClick={close}>Fermer</button></div>
+      <div className="smsg-ideas-h"><small>{state === 'loading' ? 'Recherche d\'idées…' : state === 'error' ? 'Pas d\'idées pour l\'instant' : 'Touche une idée, puis change-la à ta façon'}</small>{state === 'error' && <button onClick={retry}>Réessayer</button>}<button onClick={close}>Fermer</button></div>
       {hints?.map((h) => (
         <button key={h.full} className="smsg-idea" onClick={() => pick(h)}>
           <b className={display === 'romaji' ? '' : 'jp'}>{display === 'romaji' ? toRomaji(hintKana(h)) : display === 'kana' ? hintKana(h) : h.full}</b>
@@ -295,7 +296,7 @@ function Composer({ draft, setDraft, field, send, voice }: { draft: string; setD
   const ship = () => {
     const c = close()
     if (!c) return
-    if (c.chunks.length < 4 || Math.max(0, ...c.peaks) < SILENT) return setNote('Je n\'ai rien entendu. Réessaie un peu plus fort.')
+    if (c.chunks.length < 4 || Math.max(0, ...c.peaks) < SILENT) return setNote('Rien entendu. Réessaie un peu plus fort.')
     voice(toWav(c.chunks), Math.max(1, Math.round(c.chunks.length / 10)), c.peaks.map((x) => Math.round(x * 100) / 100))
   }
 

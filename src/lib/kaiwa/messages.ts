@@ -69,7 +69,7 @@ export interface MsgOpts {
   onUpdate: (v: View) => void
 }
 
-export interface View { thread: Thread; typing: boolean; error?: { text: string; kind: KaiwaError['kind'] }; hints?: Hint[]; hintsState?: 'loading' | 'error' }
+export interface View { thread: Thread; typing: boolean; error?: { text: string; kind: KaiwaError['kind']; /** « Réessayer » a quelque chose à renvoyer */ again?: boolean }; hints?: Hint[]; hintsState?: 'loading' | 'error' }
 
 interface Reply {
   heard?: string; reply: string; lang: 'ja' | 'fr'; kana?: string; fr?: string
@@ -167,8 +167,9 @@ export class MessageSession {
 
   /** Sora écrit en premier ; une conversation reprise attend simplement la suite. */
   start() {
-    if (!this.t.lines.length) void this.pump()
-    else this.emit()
+    if (this.t.lines.length) return this.emit()
+    void putThread(this.t) // gardée dès l'ouverture : sortir et revenir retrouve la même
+    void this.pump()
   }
 
   send(text: string) {
@@ -196,13 +197,16 @@ export class MessageSession {
   /** Renvoie ce qui n'est pas parti (pas de réseau, limite de Google). */
   retry() {
     this.error = undefined
+    const note = this.redo
     this.emit({ lines: this.t.lines.map((l) => (l.state === 'failed' ? { ...l, state: 'wait' as const } : l)) })
-    void this.pump()
+    void this.pump(note)
   }
+  /** La consigne (« Plus simple », « Explique ») que Sora n'a pas pu suivre. */
+  private redo?: string
 
   simpler() {
     if (this.busy || this.closed) return
-    const level = clampLevel(this.lv.level - 1)
+    const level = clampLevel(Math.max(1, this.lv.level - 1))
     this.lv = { level, streak: 0, misses: 0 }
     this.emit({ level, eased: this.t.eased + 1 })
     void this.pump(simplerNote(level))
@@ -236,9 +240,23 @@ export class MessageSession {
   }
   hideHints() { this.shown = undefined; this.hintsState = undefined; this.emit() }
 
-  /** Fin : on attend un peu les dernières corrections, puis plus rien ne bouge. */
-  async stop(): Promise<Thread> {
-    await Promise.race([Promise.all(this.checks), new Promise((r) => setTimeout(r, 4000))])
+  /** Avant la fin : la réponse de Sora en route (15 s au plus), puis les dernières corrections (4 s). Rend false s'il reste un message pas parti. */
+  async settle(still: () => boolean = () => true): Promise<boolean> {
+    for (let i = 0; i < 150 && this.busy && still(); i++) await new Promise((r) => setTimeout(r, 100))
+    for (let i = 0; i < 40 && this.checks.size && still(); i++) await new Promise((r) => setTimeout(r, 100))
+    return !this.t.lines.some((l) => l.state === 'wait' || l.state === 'failed')
+  }
+  /** Il touche « Terminer » avec un message pas parti : on le prévient une fois. */
+  warn() {
+    if (this.warned) return false
+    this.warned = true
+    this.error = { text: 'Un message n\'est pas parti. Renvoie-le, ou touche encore « Terminer » pour finir sans lui.', kind: 'other' }
+    this.emit()
+    return true
+  }
+  private warned = false
+  /** Fin : plus rien ne bouge. */
+  stop(): Thread {
     this.closed = true
     return this.t
   }
@@ -248,7 +266,7 @@ export class MessageSession {
   back(o: MsgOpts, t: Thread) {
     this.o = o
     if (t.jlpt !== this.t.jlpt) this.lv = { level: t.level, streak: 0, misses: 0 }
-    this.emit({ jlpt: t.jlpt, level: this.lv.level, ceil: t.ceil })
+    this.t = { ...this.t, jlpt: t.jlpt, level: this.lv.level, ceil: t.ceil } // l'écran la lit lui-même en s'ouvrant
   }
   get over() { return this.closed }
 
@@ -265,6 +283,8 @@ export class MessageSession {
     if (this.busy || this.closed) return
     this.busy = true
     this.error = undefined
+    this.redo = undefined
+    this.warned = false
     try {
       let todo = note
       for (;;) {
@@ -278,7 +298,8 @@ export class MessageSession {
       }
     } catch (e) {
       const err = e instanceof KaiwaError ? e : new KaiwaError('Sora n\'a pas pu répondre.')
-      this.error = { text: err.message, kind: err.kind }
+      this.redo = note
+      this.error = { text: err.message, kind: err.kind, again: true }
       this.emit({ lines: this.t.lines.map((l) => (l.state === 'wait' ? { ...l, state: 'failed' as const } : l)) })
     } finally {
       this.busy = false
@@ -294,6 +315,8 @@ export class MessageSession {
     if (voice && !wav) { this.patch(voice.id, { state: 'unheard' }); return } // le son n'existe plus (stockage vidé par l'iPhone)
     const text = mine.map((l) => l.text).join('\n')
     const first = !this.t.lines.length
+    // son bonjour n'était pas passé et il a écrit quand même : la consigne de départ (jeu, activité) part avec son message
+    const late = !first && !note && this.o.start && !this.t.lines.some((l) => l.who === 'sora') ? this.o.start : ''
     const ids = new Set(mine.map((l) => l.id))
     const before = this.t.lines.filter((l) => !ids.has(l.id) && !l.state && l.text.trim())
     const french = !!text && wantsHelp(text)
@@ -301,7 +324,7 @@ export class MessageSession {
     // les consignes en attente partent avec ce message ; si l'envoi rate, elles attendent le suivant
     const due = this.note
     this.note = ''
-    const ask = [due, level(), first ? startNote(this.chat, this.o.start) : note ?? (voice ? voiceNote : textNote(text, french))].filter(Boolean).join(' ')
+    const ask = [due, level(), late, first ? startNote(this.chat, this.o.start) : note ?? (voice ? voiceNote : textNote(text, french))].filter(Boolean).join(' ')
     const history = [{ role: 'user', text: '(début de la conversation)' }, ...before.slice(-38).map((l) => ({ role: l.who === 'sora' ? 'model' : 'user', text: l.text }))]
     const audio = wav ? toBase64(wav) : undefined
     const sora = this.soraLast()
@@ -309,6 +332,7 @@ export class MessageSession {
     // le correcteur lit (ou écoute) en même temps : sa correction s'affiche dès qu'elle arrive, sans retarder Sora
     const done = new Map<number, boolean>()
     const judged = mine.map((l) => {
+      if (l.checked) { done.set(l.id, true); return null } // déjà corrigée : un renvoi ne redemande rien
       const c = l.voice ? this.check(l, sora, audio) : wantsHelp(l.text) || !JP.test(l.text) ? null : this.check(l, sora)
       const p = c?.then((ok) => { done.set(l.id, ok) })
       if (p) { this.checks.add(p); void p.finally(() => this.checks.delete(p)) }
@@ -360,7 +384,7 @@ export class MessageSession {
       this.lv = { level, streak: 0, misses: 0 }
       this.emit({ ceil: clampLevel(Math.max(this.t.ceil, level)) })
       add(harderNote(level))
-    } else if (asksEasier(heard)) this.lv = { level: clampLevel(this.lv.level - 1), streak: 0, misses: 0 }
+    } else if (asksEasier(heard)) this.lv = { level: clampLevel(Math.max(1, this.lv.level - 1)), streak: 0, misses: 0 }
     this.emit({ level: this.lv.level })
   }
 
@@ -436,6 +460,8 @@ export class MessageSession {
 
 /** Une seule séance par conversation : s'il sort et revient pendant que Sora écrit, il retrouve la même. */
 const alive = new Map<string, MessageSession>()
+/** Ouverte puis quittée avant le premier message de Sora : elle est encore là. */
+export const isLive = (t: Thread) => { const s = alive.get(t.id); return !!s && !s.over }
 export function openMessages(thread: Thread, o: MsgOpts): MessageSession {
   const cur = alive.get(thread.id)
   if (cur && !cur.over) { cur.back(o, thread); return cur }
@@ -461,10 +487,13 @@ const change = (f: (b: Box) => Box): Promise<void> => {
 
 /** Les conversations écrites en cours, une par thème. */
 export const loadThreads = async (): Promise<Thread[]> => { await queue; return Object.values(await readBox()).filter((t) => t && Array.isArray(t.lines) && sceneById(t.scene)) }
-export const saveThread = (t: Thread) => change((b) => ({ ...b, [t.scene]: t }))
-/** Conversation finie : elle est partie dans le bilan, on ne garde ni ses bulles ni ses vocaux. */
-export async function dropThread(t: Thread): Promise<void> {
-  await change((b) => { if (b[t.scene]?.id !== t.id) return b; const { [t.scene]: _, ...rest } = b; return rest })
+/** Garde la suite d'une conversation. Une réponse arrivée trop tard ne remplace pas celle qui a pris sa place. */
+export const saveThread = (t: Thread) => change((b) => (b[t.scene] && b[t.scene].id !== t.id ? b : { ...b, [t.scene]: t }))
+/** Ouvre une nouvelle conversation sur ce thème. */
+export const putThread = (t: Thread) => change((b) => ({ ...b, [t.scene]: t }))
+/** Conversation finie : elle est partie dans le bilan, on ne garde ni ses bulles ni ses vocaux. `next` prend sa place, d'un seul coup. */
+export async function dropThread(t: Thread, next?: Thread): Promise<void> {
+  await change((b) => { if (b[t.scene] && b[t.scene].id !== t.id) return b; const { [t.scene]: _, ...rest } = b; return next ? { ...rest, [t.scene]: next } : rest })
   for (const l of t.lines) if (l.voice) await kv('readwrite', (s) => s.delete(voiceKey(t.id, l.id))).catch(() => {})
 }
 const keepVoice = (thread: string, id: number, wav: ArrayBuffer) => kv('readwrite', (s) => s.put(wav, voiceKey(thread, id))).then(() => {}, () => {})
@@ -472,4 +501,4 @@ const loadVoice = (thread: string, id: number) => kv<ArrayBuffer | undefined>('r
 
 /** Une discussion laissée depuis la veille (6 h sans message) est finie : Sora la range dans son carnet et en commence une autre. */
 export const STALE = 6 * 3600_000
-export const isStale = (t: Thread, now: number) => isChat(sceneById(t.scene)?.kind ?? 'voyage') && now - t.last > STALE && spoken(t) && !t.lines.some((l) => l.state === 'failed')
+export const isStale = (t: Thread, now: number) => isChat(sceneById(t.scene)?.kind ?? 'voyage') && now - t.last > STALE && spoken(t) && !t.lines.some((l) => l.state === 'failed' || l.state === 'wait')

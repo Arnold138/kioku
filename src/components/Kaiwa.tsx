@@ -32,7 +32,7 @@ import { digest, loadTalks, refreshTalks, type TalkDigest } from '../lib/talks'
 import { requestMicStream, releaseMicStream } from '../lib/kaiwa/audio'
 import { Icon, Sheet } from './ui'
 import { Messages } from './KaiwaMessages'
-import { dropThread, isStale, loadThreads, newThread, openMessages, pastOf, saveThread, spoken, toSnapshot, type MessageSession, type Thread, type View } from '../lib/kaiwa/messages'
+import { dropThread, isLive, isStale, loadThreads, newThread, STALE, openMessages, pastOf, spoken, toSnapshot, type MessageSession, type Thread, type View } from '../lib/kaiwa/messages'
 
 export type Display = 'kanji' | 'kana' | 'romaji'
 type Fr = 'off' | 'screen' | 'voice'
@@ -133,11 +133,11 @@ export function Kaiwa() {
   useEffect(() => {
     let alive = true
     void flushLogs() // une conversation restée en attente (hors ligne, app fermée) part maintenant
-    void loadMemory().then((m) => {
+    ready.current = loadMemory().then((m) => {
       if (!alive) return
       setMem(m)
       memNow.current = m
-      void tidy()
+      tidy()
       if (!picked.current) setSceneIdState(sceneOfDay(m.reps).id)
       void catchNotes(m).then(() => estimate()) // une note restée en attente (hors ligne, app fermée) arrive maintenant
     })
@@ -310,17 +310,22 @@ export function Kaiwa() {
     return { sn, ...r }
   }
   const opening = useRef(false)
+  // la mémoire des autres appareils arrive après l'ouverture : rien n'est rangé avant elle, sinon elle effacerait ce qu'on vient d'ajouter
+  const ready = useRef<Promise<unknown>>(Promise.resolve())
+  const memoryIn = (ms: number) => Promise.race([ready.current.then(() => true, () => true), new Promise<boolean>((ok) => setTimeout(() => ok(false), ms))])
+  const tidying = useRef<Promise<unknown>>(Promise.resolve())
   const write = async (sc: Scene = scene) => {
     if (opening.current) return
     opening.current = true
     try {
       if (sc.id !== sceneId) setSceneId(sc.id)
       stopSpeaking()
+      await tidying.current
       const now = Date.now()
       let t = (await loadThreads()).find((x) => x.scene === sc.id)
-      if (t && isStale(t, now)) t = await tidyOne(t)
+      if (t && isStale(t, now) && (await memoryIn(3000))) t = await tidyOne(t)
       // pas encore commencée (ou rangée) : elle part d'aujourd'hui, sous les anciennes bulles
-      if (!t?.lines.length) t = newThread({ id: newLogId(), scene: sc.id, played: memNow.current.reps[sc.id] ?? 0, jlpt, level: LEVEL_OF[jlpt], now, past: t?.past })
+      if (!t || (!t.lines.length && !(isLive(t) && now - t.started < STALE))) t = newThread({ id: newLogId(), scene: sc.id, played: memNow.current.reps[sc.id] ?? 0, jlpt, level: LEVEL_OF[jlpt], now, past: t?.past })
       // il a changé de niveau entre-temps : Sora suit
       else if (t.jlpt !== jlpt) t = { ...t, jlpt, level: LEVEL_OF[jlpt], ceil: LEVEL_OF[jlpt] }
       const done = t.played
@@ -352,11 +357,22 @@ export function Kaiwa() {
   const finishText = async () => {
     const s = msg.current
     if (!s || finishing.current) return
-    if (!s.view.thread.lines.some((l) => l.who === 'me')) { await s.stop(); await dropThread(s.thread); return leaveText() }
+    // rien écrit : la discussion se vide, mais les anciennes bulles restent à relire
+    if (!s.thread.lines.some((l) => l.who === 'me')) {
+      const t = s.stop()
+      await dropThread(t, t.past.length ? { ...t, lines: [] } : undefined)
+      return leaveText()
+    }
     finishing.current = true
-    const t = await s.stop()
-    const now = Date.now()
-    if (spoken(t)) {
+    try {
+      const still = () => msg.current === s
+      const sent = await s.settle(still)
+      await memoryIn(8000)
+      // revenu à la liste entre-temps : la conversation l'attend
+      if (!still() || (!sent && s.warn())) return
+      if (!spoken(s.thread)) return leaveText() // aucun message n'est parti : ils restent là
+      const t = s.stop()
+      const now = Date.now()
       const r = closeThread(t, now)
       setCar(false)
       setPlaying(t.played)
@@ -366,31 +382,31 @@ export function Kaiwa() {
       setEnded({ d: now, counted: isCounted(r.sn), pending: r.judged })
       if (r.judged) void estimate()
       setPhase('bilan')
-    } else setPhase('setup')
-    await dropThread(t)
-    if (isChat(scene.kind) && spoken(t)) await saveThread(newThread({ id: newLogId(), scene: t.scene, played: 0, jlpt: t.jlpt, level: t.level, now, past: pastOf(t) }))
-    msg.current = null
-    setView(null)
-    setThreads(await loadThreads())
-    finishing.current = false
+      msg.current = null
+      setView(null)
+      await dropThread(t, afterOf(t, now))
+      const l = await loadThreads()
+      if (alive.current) setThreads(l)
+    } finally { finishing.current = false }
   }
+  /** Après une discussion, la suivante attend, vide, sous ses anciennes bulles. */
+  const afterOf = (t: Thread, now: number) => (isChat(sceneById(t.scene)!.kind) ? newThread({ id: newLogId(), scene: t.scene, played: 0, jlpt: t.jlpt, level: t.level, now, past: pastOf(t) }) : undefined)
   /** Une discussion laissée depuis plus de 6 h : rangée comme si tu avais touché « Terminer ». Ses bulles restent à relire. */
   const tidyOne = async (t: Thread): Promise<Thread> => {
     const r = closeThread(t, t.last, await loadCarnet())
-    const next = newThread({ id: newLogId(), scene: t.scene, played: 0, jlpt: t.jlpt, level: t.level, now: Date.now(), past: pastOf(t) })
-    await dropThread(t)
-    await saveThread(next)
+    const next = afterOf(t, Date.now())!
+    await dropThread(t, next)
     if (r.judged) void estimate()
     return next
   }
-  const tidy = async () => {
+  const tidy = () => {
     if (opening.current || msg.current) return
-    opening.current = true
-    try {
+    // un toucher pendant le rangement attend sa fin, il n'est pas perdu
+    tidying.current = (async () => {
       for (const t of await loadThreads()) if (isStale(t, Date.now())) await tidyOne(t)
       const l = await loadThreads()
       if (alive.current) setThreads(l)
-    } finally { opening.current = false }
+    })().catch(() => {})
   }
 
   const finishing = useRef(false)
@@ -470,7 +486,7 @@ export function Kaiwa() {
           talk={(inCar) => void (prefs.write && !inCar ? write(sceneById('libre')) : start(inCar, sceneById('libre')))}
         />
       )}
-      {phase === 'text' && view && msg.current && <Messages view={view} session={msg.current} scene={scene} prefs={prefs} setPrefs={setPrefs} back={leaveText} end={() => void finishText()} />}
+      {phase === 'text' && view && msg.current && <Messages view={view} session={msg.current} scene={scene} prefs={prefs} setPrefs={setPrefs} back={leaveText} end={finishText} />}
       {phase === 'live' && snap && car && <CarLive snap={snap} sceneId={scene.id} session={session.current} end={() => void finish()} retry={() => void start(true)} />}
       {phase === 'live' && snap && !car && (
         <Live snap={snap} scene={scene} played={playing} prefs={{ ...prefs, mode: usedMode }} setPrefs={setPrefs} session={session.current} end={finish} retry={() => void start()} known={vocab.known.slice(0, 400).join('、')} notice={notice} />
@@ -509,7 +525,10 @@ export function Setup(p: {
   const up = acquired(lvl) ? nextJlpt(jlpt) : null
   const empty = !!p.status && p.left < 60
   // v1.49.1 : la discussion libre se lance sans attendre la réponse du serveur (le bouton restait gris sur un réseau lent)
-  const canTalk = canGo || (!p.status && !p.statusErr)
+  const lastOf = (id: string) => p.threads?.find((t) => t.scene === id)?.lines.filter((l) => l.text.trim()).pop()?.text
+  const write = !!p.prefs.write
+  // une conversation commencée se relit même sans réseau
+  const canTalk = canGo || (!p.status && !p.statusErr) || !!(write && lastOf('libre'))
   // v1.63 : en voiture, on peut partir sans réseau (Sora arrive quand il revient)
   const canCar = (canGo && !noLive) || (!p.status && (!p.statusErr || p.statusErr.kind === 'network'))
   const go = (inCar = false) => { closeMission(); p.go(inCar) }
@@ -517,9 +536,7 @@ export function Setup(p: {
   const notes = notesOf(p.sessions ?? [], p.waitNotes ?? [])
   const lastNote = notes.find((x) => x.ev)?.ev
   const nbWait = notes.filter((x) => !x.ev).length
-  const write = !!p.prefs.write
   /** la conversation écrite en cours : ses derniers mots, comme dans une liste de messages */
-  const lastOf = (id: string) => p.threads?.find((t) => t.scene === id)?.lines.filter((l) => l.text.trim()).pop()?.text
   const row = (s: Scene, sub: ReactNode) => (
     <button key={s.id} className="sp-row" onClick={() => { p.pick(s.id); setSheet('mission') }}>
       <span><b>{s.title}</b><small>{(write && lastOf(s.id)) || sub}</small></span>
@@ -568,11 +585,11 @@ export function Setup(p: {
         {blocked && <SetupHelp err={p.statusErr} status={p.status} />}
         {/* v1.75 : la même chose, à voix haute ou en silence */}
         <div className="sp-way" role="radiogroup" aria-label="Comment parler avec Sora">
-          <button role="radio" aria-checked={!write} className={write ? '' : 'on'} onClick={() => p.setPrefs({ write: false })}>Vocal</button>
+          <button role="radio" aria-checked={!write} className={write ? '' : 'on'} onClick={() => p.setPrefs({ write: false })}>À voix haute</button>
           <button role="radio" aria-checked={write} className={write ? 'on' : ''} onClick={() => p.setPrefs({ write: true })}>Messages</button>
         </div>
         <button className="sp-cta sp-talk" onClick={() => p.talk()} disabled={!canTalk}>
-          <span><b>Discussion libre</b><small>{empty ? 'Plus de minutes ce mois-ci' : !write ? 'Raconte ta journée, parle de tout et de rien' : lastOf('libre') ?? 'Écris à Sora, sans un bruit'}</small></span>
+          <span><b>Discussion libre</b><small>{write && lastOf('libre') ? lastOf('libre') : empty ? 'Plus de minutes ce mois-ci' : write ? 'Écris à Sora, sans un bruit' : 'Raconte ta journée, parle de tout et de rien'}</small></span>
           {write ? <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4c5 0 9 3.300 9 7.500S17 19 12 19c-1 0-2-.130-2.900-.380L4.500 20.500l1.100-3.600C4 15.500 3 13.600 3 11.500 3 7.300 7 4 12 4z" /></svg> :
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></svg>}
         </button>
@@ -606,7 +623,7 @@ export function Setup(p: {
 
       <Sheet open={sheet === 'mission'} onClose={closeMission} footer={
         <div className="sp-foot">
-          <button className="sp-cta" onClick={() => go()} disabled={!canGo}>{empty ? 'Plus de minutes ce mois-ci' : !write ? 'Commencer' : lastOf(p.scene.id) ? 'Reprendre la conversation' : 'Écrire à Sora'}</button>
+          <button className="sp-cta" onClick={() => go()} disabled={!canGo && !(write && lastOf(p.scene.id))}>{write && lastOf(p.scene.id) ? 'Reprendre la conversation' : empty ? 'Plus de minutes ce mois-ci' : write ? 'Écrire à Sora' : 'Commencer'}</button>
           <button className="sp-alt" onClick={() => go(true)} disabled={!canCar}>En voiture</button>
         </div>
       }>

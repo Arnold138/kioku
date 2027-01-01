@@ -30,7 +30,7 @@ import { KaiwaError } from '../lib/kaiwa/api'
 import { evalJob, isCounted, isJudged } from '../lib/kaiwa/estimate'
 import { toLogText } from '../lib/kaiwa/log'
 import { emptyMemory } from '../lib/kaiwa/memory'
-import { dropThread, fixOf, isStale, loadThreads, MessageSession, newThread, openMessages, pastOf, saveThread, STALE, toSnapshot, type MsgOpts, type Thread, type View } from '../lib/kaiwa/messages'
+import { dropThread, fixOf, isLive, isStale, loadThreads, MessageSession, newThread, openMessages, pastOf, putThread, saveThread, STALE, toSnapshot, type MsgOpts, type Thread, type View } from '../lib/kaiwa/messages'
 import { buildPrompt, FRENCH, type PromptCtx } from '../lib/kaiwa/prompt'
 import { applyToMemory, errorsToCards } from '../lib/kaiwa/result'
 import { goalsFor, sceneById } from '../lib/kaiwa/scenes'
@@ -281,7 +281,7 @@ describe('v1.75 — l’écran', () => {
       { id: 1, who: 'sora', text: 'きのうは？', fr: 'Et hier ?', lang: 'ja', done: true, at: now },
       { id: 2, who: 'me', text: '寿司が食べました', at: now, fix: { type: 'particule', point: 'を', said: 'x', correct: '寿司を食べました', fr: 'x', explain: 'Parce que.' } },
     ] })
-    const html = renderToStaticMarkup(createElement(Messages, { view: { thread: t, typing: true }, session: {} as MessageSession, scene: sceneById('libre')!, prefs: loadPrefs(), setPrefs: () => {}, back: () => {}, end: () => {} }))
+    const html = renderToStaticMarkup(createElement(Messages, { view: { thread: t, typing: true }, session: {} as MessageSession, scene: sceneById('libre')!, prefs: loadPrefs(), setPrefs: () => {}, back: () => {}, end: async () => {} }))
     for (const x of ['Sora', 'Et hier ?', 'À corriger', '寿司を食べました', 'Distribué', 'Sora écrit', 'placeholder="Message"', 'Enregistrer un vocal', 'Terminer']) expect(html, x).toContain(x)
   })
   it('le choix Vocal / Messages, et la reprise visible dans la liste', () => {
@@ -298,5 +298,100 @@ describe('v1.75 — l’écran', () => {
     expect(showsTime({ at: 2 * 3600_000 + 1 } as never, { at: 0 } as never)).toBe(true)
     expect(bars([], 5)).toHaveLength(5)
     expect(Math.max(...bars([0.1, 0.4]))).toBe(1)
+  })
+})
+
+describe('v1.75 — rien ne se perd', () => {
+  it('« Terminer » attend la réponse en route : le dernier message compte', async () => {
+    const s = new MessageSession(thread(), opts())
+    s.start(); await wait()
+    h.strict = async () => { await new Promise((r) => setTimeout(r, 60)); return ok('いいね！') }
+    s.send('昨日です')
+    expect(await s.settle()).toBe(true)
+    expect(toSnapshot(s.stop(), [], 'lent').lines.map((l) => l.text)).toEqual(['へえ、いいね！なにを たべましたか？', '昨日です', 'いいね！'])
+  })
+  it('un message pas parti : « Terminer » prévient une fois, puis laisse finir', async () => {
+    const s = new MessageSession(thread(), opts())
+    s.start(); await wait()
+    h.strict = () => { throw new KaiwaError('Pas de réseau.', 'network') }
+    s.send('昨日です'); await wait()
+    expect(await s.settle()).toBe(false)
+    expect(s.warn()).toBe(true)
+    expect(s.view.error?.text).toContain('Terminer')
+    expect(s.warn()).toBe(false)
+    s.retry(); await wait()
+    expect(s.warn()).toBe(true) // un nouvel essai : on prévient de nouveau
+  })
+  it('un message en route quand l’app se ferme empêche le rangement automatique', () => {
+    const at = Date.now() - 2 * STALE
+    const me = { who: 'me' as const, text: '昨日です', at, done: true }
+    expect(isStale(thread({ last: at, lines: [{ ...me, id: 1 }] }), Date.now())).toBe(true)
+    expect(isStale(thread({ last: at, lines: [{ ...me, id: 1 }, { ...me, id: 2, state: 'wait' }] }), Date.now())).toBe(false)
+  })
+  it('« Plus simple » touché trois fois ne remonte jamais le niveau', async () => {
+    const s = new MessageSession(thread(), opts())
+    s.start(); await wait()
+    for (let i = 0; i < 3; i++) { s.simpler(); await wait() }
+    expect(s.thread.level).toBe(1)
+  })
+  it('« Plus simple » sans réseau : « Réessayer » renvoie la même demande', async () => {
+    const s = new MessageSession(thread(), opts())
+    s.start(); await wait()
+    const good = h.strict
+    h.strict = () => { throw new KaiwaError('Pas de réseau.', 'network') }
+    s.simpler(); await wait()
+    expect(s.view.error?.again).toBe(true)
+    h.strict = good
+    s.retry(); await wait()
+    expect(String(strict().slice(-1)[0].b.text)).toContain('Plus simple')
+    expect(s.view.error).toBeUndefined()
+  })
+  it('un message renvoyé n’est pas corrigé deux fois', async () => {
+    const s = new MessageSession(thread(), opts())
+    s.start(); await wait()
+    const good = h.strict
+    h.strict = () => { throw new KaiwaError('Pas de réseau.', 'network') }
+    s.send('昨日です'); await wait()
+    s.retry(); await wait()
+    h.strict = good
+    s.retry(); await wait()
+    expect(h.calls.filter((c) => c.a === 'check')).toHaveLength(1)
+    expect(mine(s)[0].state).toBeUndefined()
+  })
+  it('sortir avant le premier message de Sora : gardée, et retrouvée', async () => {
+    const t = thread({ id: 'vite' })
+    const s = openMessages(t, opts())
+    s.start(); s.leave()
+    expect((await loadThreads()).map((x) => x.id)).toEqual(['vite'])
+    expect(isLive(t)).toBe(true)
+  })
+  it('une réponse en retard ne remplace pas la conversation suivante', async () => {
+    await putThread(thread({ id: 'neuve' }))
+    await saveThread(thread({ id: 'ancienne' }))
+    expect((await loadThreads()).map((x) => x.id)).toEqual(['neuve'])
+  })
+  it('finir laisse les anciennes bulles à relire', async () => {
+    const t = thread({ id: 'a', lines: [{ id: 1, who: 'me', text: '昨日です', at: 1, done: true }] })
+    await putThread(t)
+    await dropThread(t, { ...thread({ id: 'b' }), past: pastOf(t) })
+    const [n] = await loadThreads()
+    expect([n.id, n.lines.length, n.past.map((l) => l.text)]).toEqual(['b', 0, ['昨日です']])
+  })
+  it('le bonjour de Sora a raté : la consigne de départ part avec son premier message', async () => {
+    h.strict = () => { throw new KaiwaError('Pas de réseau.', 'network') }
+    const s = new MessageSession(thread(), opts({ start: 'JEU-DEPART' }))
+    s.start(); await wait()
+    h.strict = () => ok('いいね！')
+    s.send('昨日です'); await wait()
+    const t = String(strict().slice(-1)[0].b.text)
+    expect(t).toContain('JEU-DEPART'); expect(t).toContain('昨日です')
+  })
+  it('rouvrir la même conversation ne prévient pas l’écran avant qu’il soit prêt', async () => {
+    const t = thread({ id: 'rouverte' })
+    const s = openMessages(t, opts())
+    s.start(); await wait(); s.leave()
+    const b: MessageSession = openMessages(s.thread, opts({ onUpdate: () => { expect(b).toBe(s) } }))
+    b.start()
+    expect(b.thread.lines).toHaveLength(1)
   })
 })

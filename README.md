@@ -6,14 +6,14 @@ Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**.
 
 ## Nouveautés de la version 1.75 — Sora par messages
 
-- **« Vocal » ou « Messages », en haut de l'écran de Sora.** En mode Messages, tu écris à Sora sans un bruit, sur un écran qui ressemble aux Messages de l'iPhone. Ton choix est gardé pour la prochaine fois.
+- **« À voix haute » ou « Messages », en haut de l'écran de Sora.** En mode Messages, tu écris à Sora sans un bruit, sur un écran qui ressemble aux Messages de l'iPhone. Ton choix est gardé pour la prochaine fois.
 - **Tout ce que tu fais à la voix marche aussi par écrit** : discussion libre, sujets, réservations et thèmes de voyage, jeux, ton niveau, tes points faibles, le carnet, le bilan, la note et les cartes.
 - **Un vocal, comme à un ami.** Touche le micro, parle, envoie (1 minute au plus). Sora te répond par écrit.
-- **Une faute est corrigée sous ta bulle**, avec la bonne phrase et pourquoi, et la discussion continue. « Ce n'est pas une faute » l'enlève aussi du bilan et de tes cartes.
-- **Touche un mot de Sora** pour son sens. « Traduire » et « Écouter » sont sous chaque message, « Idées », « Plus simple » et « Explique » au-dessus du clavier.
+- **Une faute est corrigée sous ta bulle**, avec la bonne phrase et pourquoi, et la discussion continue. « Ce n'est pas une faute » (ou « Garder ma phrase ») l'enlève aussi du bilan et de tes cartes.
+- **Touche un mot de Sora** pour voir son sens. La traduction est dans chaque bulle (ou derrière « Traduire », si tu choisis « Au toucher »), et « Écouter » est juste en dessous. « Idées », « Plus simple » et « Explique » sont au-dessus du clavier.
 - **Tu peux partir et revenir** : la conversation t'attend. « Terminer » donne le bilan. Une discussion laissée plus de 6 heures se range toute seule, et Sora s'en souvient.
 
-**À savoir** : une conversation en cours reste sur l'appareil où tu l'as commencée ; une fois terminée, elle suit tes autres appareils. Tes messages comptent dans ton niveau comme tes phrases dites à voix haute. Chaque message fait au moins 2 demandes à Google, sur la même réserve gratuite que la voix.
+**À savoir** : une conversation en cours reste sur l'appareil où tu l'as commencée ; une fois terminée, elle suit tes autres appareils. Tes messages comptent dans ton niveau comme tes phrases dites à voix haute. Un message en japonais fait au moins 2 demandes à Google, sur la même réserve gratuite que la voix.
 
 **Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.75` prise au premier lancement.
 

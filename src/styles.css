@@ -2422,18 +2422,18 @@ a { color: var(--accent); }
 .smsg .tap-w.on { background: color-mix(in srgb, var(--ms-blue) 24%, transparent); border-radius: 4px; }
 .smsg-b .kw-heard { text-decoration-color: #ffd60a; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .smsg-b .smsg-fr { margin-top: 5px; padding-top: 5px; border-top: 0.5px solid color-mix(in srgb, var(--ms-ink) 16%, transparent); font-size: 14.5px; color: var(--ms-soft); }
-.smsg-act { display: flex; gap: 2px; margin: -4px 0 0 4px; }
-.smsg-act button { min-height: 36px; padding: 0 9px; font-size: 13px; color: var(--ms-soft); }
+.smsg-act { display: flex; gap: 2px; margin: -8px 0 -4px 4px; }
+.smsg-act button { min-height: 44px; padding: 0 9px; font-size: 13px; color: var(--ms-soft); }
 .smsg-foot { margin: 0 4px 3px; font-size: 12px; line-height: 1.35; color: var(--ms-soft); max-width: 78%; text-align: right; }
 .smsg-foot.bad { color: #ff3b30; }
-button.smsg-foot { min-height: 32px; }
+button.smsg-foot { min-height: 44px; margin-top: -6px; }
 .smsg-fix { max-width: 84%; margin: 2px 0 8px; padding-right: 10px; border-right: 3px solid var(--ms-warn); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
 .smsg-fix.nat { border-right-color: var(--ms-blue); }
 .smsg-fix small { font-size: 12px; font-weight: 600; color: var(--ms-warn); }
 .smsg-fix.nat small { color: var(--ms-blue); }
 .smsg-fix b { font-size: 16px; font-weight: 600; line-height: 1.4; }
 .smsg-fix > span { font-size: 14px; line-height: 1.4; color: var(--ms-soft); }
-.smsg-fix button { min-height: 32px; font-size: 12px; color: var(--ms-soft); text-decoration: underline; text-underline-offset: 2px; }
+.smsg-fix button { min-height: 44px; margin: -6px 0 -8px; font-size: 12px; color: var(--ms-soft); text-decoration: underline; text-underline-offset: 2px; }
 .smsg-dots { display: flex; gap: 5px; align-items: center; height: 38px; }
 .smsg-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ms-soft); animation: smsg-dot 1.2s ease-in-out infinite; }
 .smsg-dots i:nth-child(2) { animation-delay: 0.18s; }
