@@ -83,7 +83,7 @@ async function talk(heard: string, check: Partial<CheckResult> | null, reply: st
 const LONG = '昨日友達と寿司食べました。とても美味しかったです。また行きたいです。'
 const RIGHT = '昨日友達と寿司を食べました。とても美味しかったです。また行きたいです。'
 const slip = { verdict: 'big', gravity: 'light', type: 'particule', point: 'を', said: '寿司食べました', correct: RIGHT, fr: 'Hier…', explain: 'Il manque を.', tip: "N'oublie pas la particule を : 「寿司を食べました」." } as const
-const grave = { verdict: 'big', gravity: 'heavy', type: 'vocabulaire', point: '借りる', said: 'かします', correct: '本を借ります。', fr: "J'emprunte un livre.", explain: 'かします = prêter.' } as const
+const grave = { verdict: 'big', gravity: 'heavy', type: 'vocabulaire', point: '借りる', said: 'かします', correct: '日曜日に駅の近くの図書館で新しい本を借ります。', fr: "J'emprunte un nouveau livre.", explain: 'かします = prêter.' } as const
 const as = (c: object): CheckResult => ({ lang: 'ja', ...c })
 
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('WebSocket', FakeWs); h.wait = 0; h.strict = []; h.said = [] })
@@ -229,7 +229,7 @@ describe('v1.77 — petite faute à voix haute', () => {
     expect(snap.lines.slice(-1)[0].text).toBe('どこで食べましたか？')
     await s.stop()
   })
-  it('vraie faute : Sora s’arrête comme avant', async () => {
+  it('vraie faute dans une longue phrase : Sora s’arrête comme avant', async () => {
     const s = await open()
     await speak('本をかします', grave)
     expect(sent('MODE EXPLICATION')).toBe(1)
@@ -256,12 +256,12 @@ describe('v1.77 — reconnaître la gravité', () => {
     const n = explainNote({ ...as(slip), heard: LONG })
     expect(n).toContain('Ses autres phrases étaient bonnes')
     expect(n).toContain('ne lui fais redire que 「昨日友達と寿司を食べました。」')
-    expect(n).toContain('deux essais')
+    expect(n).toContain('UN SEUL ESSAI')
     expect(explainNote(as(grave))).not.toContain('autres phrases')
   })
   it('la remarque : celle du correcteur, sinon la bonne phrase', () => {
     expect(slipTip(as(slip))).toBe(slip.tip)
-    expect(slipTip(as({ ...slip, heard: LONG, tip: '' }))).toBe('On dit : 「昨日友達と寿司を食べました」.')
+    expect(slipTip(as({ ...slip, heard: LONG, tip: '' }))).toBe('Il manque を. On dit : 「昨日友達と寿司を食べました」.')
     expect(slipTip(as({ ...slip, heard: LONG, tip: 'a_b{' }))).toContain('On dit :')
     expect(slipNote(as(slip))).toContain('Ne lui fais RIEN redire')
   })

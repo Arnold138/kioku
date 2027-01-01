@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.78 — Sora te dit pourquoi
+
+- **Chaque faute entendue est expliquée, en deux ou trois phrases.** Sora te dit ce que ta phrase veut vraiment dire, ou pourquoi elle ne va pas, puis le bon bout de phrase. Ensuite, la conversation continue.
+- **Une astuce pour retenir**, quand il y en a une qui correspond : « に, c'est une flèche : elle montre où tu arrives. » Les astuces sont écrites et relues d'avance, Sora n'en invente pas. À voix haute, chacune est dite une seule fois par conversation.
+- **Tu ne répètes presque plus.** Seulement après une grosse erreur dans une longue phrase, et une seule fois. Ensuite, Sora reprend, sans attendre « c'est bon ».
+- **« Comment on dit… ? »** : Sora te donne la phrase, sans te demander de la répéter. Si tu veux t'entraîner, dis « fais-moi répéter ».
+- **Le correcteur est plus attentif** : il relit chaque mot (forme du verbe, mot de question, ordre des mots) avant de dire que ta phrase est bonne.
+- **Une phrase pouvait passer sans être vérifiée**, quand le correcteur répondait juste après Sora : c'est réparé.
+
+**À savoir** : une vraie faute dans une phrase courte ne t'arrête plus, mais elle compte toujours comme une phrase fausse. L'astuce est aussi écrite dans le bilan et, en mode Messages, sous ta bulle. Le bouton « Explique » marche comme avant.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.78` prise au premier lancement.
+
 ## Nouveautés de la version 1.77 — Des corrections à la bonne mesure
 
 - **Une petite faute = une petite remarque.** Une particule oubliée ou fausse, un mot qui manque : Sora te le dit en une phrase (« N'oublie pas la particule を »), puis répond à ce que tu as raconté. Tu ne redis rien.

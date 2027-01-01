@@ -34,12 +34,12 @@ describe('v1.44.1 — le code « explique » / « c\'est bon »', () => {
 })
 
 describe('v1.44.1 — consignes de Sora', () => {
-  it('la note d\'explication donne la correction et impose le français jusqu\'à « c\'est bon »', () => {
+  it('la note d\'explication donne la correction en français ; s\'il l\'a demandée, jusqu\'à « c\'est bon » (v1.78)', () => {
     const n = explainNote({ heard: '本をかします', explain: 'かします = prêter', correct: '本をかります', fr: "J'emprunte un livre" })
     expect(n).toContain('[Kioku] MODE EXPLICATION')
     expect(n).toContain('本をかります')
     expect(n).toContain('UNIQUEMENT EN FRANÇAIS')
-    expect(n).toContain('RESTE EN FRANÇAIS')
+    expect(explainNote({ correct: '本をかります' }, true)).toContain('RESTE EN FRANÇAIS')
     expect(n).toContain("Ne lui dis surtout pas que c'était bon")
     expect(explainNote(undefined, true)).toContain('demande une explication')
   })
