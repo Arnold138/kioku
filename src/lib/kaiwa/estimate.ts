@@ -14,6 +14,8 @@ import { isFrench, sameAsSaid } from './struggle'
 /** Note d'une conversation : 5 points de 0 à 4 (comprendre, rester en japonais, justesse, tournures, autonomie). */
 export interface Evaluation {
   j: Jlpt; s: number[]; n: number; good: string; work: string
+  /** v1.77 : ce qu'il fait mieux que dans ses notes d'avant (absent = rien de net, ou première note) */
+  up?: string
   /** v1.53 : phrases lues dans les idées affichées (c sur t), et les points qu'elles ont coûté */
   aid?: { t: number; c: number; lost: number }
 }
@@ -51,8 +53,15 @@ export interface EvalJob {
 /** Y a-t-il quelque chose à relire ? Une phrase en japonais suffit pour vérifier les objectifs. */
 export const isJudged = (s: Snapshot) => said(s).some((l) => JP.test(l.text))
 
-export function evalJob(s: Snapshot, d: number, title: string, goals: string[], page?: { id: string; scene: string; day: string; known: string[] }): EvalJob {
-  const errors = s.errors.filter((e) => e.type !== 'naturel' && !sameAsSaid(e)).slice(0, 12).map((e) => ({ said: e.said, correct: e.correct }))
+/** v1.77 : ses notes d'avant, pour que la relecture voie ses progrès : les 2 plus anciennes des 45 derniers jours et les 3 dernières. */
+export function beforeOf(sessions: SessionLog[], d: number) {
+  const evs = sessions.filter((l) => l.d < d && l.d > d - 45 * 86400_000).flatMap((l) => { const e = evOf(l); return e ? [{ days: Math.round((d - l.d) / 86400_000), j: e.j, n: e.n, good: e.good, work: e.work }] : [] })
+  return evs.length > 5 ? [...evs.slice(0, 2), ...evs.slice(-3)] : evs
+}
+
+export function evalJob(s: Snapshot, d: number, title: string, goals: string[], page?: { id: string; scene: string; day: string; known: string[] }, past: SessionLog[] = []): EvalJob {
+  const before = beforeOf(past, d)
+  const errors = s.errors.filter((e) => e.type !== 'naturel' && !sameAsSaid(e)).slice(0, 12).map((e) => ({ said: e.said, correct: e.correct, ...(e.light ? { light: true } : {}) }))
   const { lines, mine } = numberLines(s.lines, page ? 240 : 90)
   return {
     d,
@@ -71,6 +80,7 @@ export function evalJob(s: Snapshot, d: number, title: string, goals: string[], 
       errors,
       hints: s.allHints?.length ? Math.ceil(s.allHints.length / 3) : 0,
       eased: s.eased ?? 0,
+      ...(before.length ? { before } : {}),
       ...(page ? { carnet: { day: page.day, known: page.known } } : {}),
     },
   }
@@ -89,7 +99,7 @@ export function toEvaluation(raw: unknown, j: Jlpt, aid?: Aid): Evaluation | nul
   // v1.53 : comprendre Sora compte en entier ; les 16 points de ses phrases suivent la part qui vient de lui
   const speak = s.slice(1).reduce((a, b) => a + b, 0)
   const kept = Math.round(speak * (aid?.own ?? 1))
-  return { j, s, n: s[0] + kept, good: text(r.good), work: text(r.work), ...(aid?.c ? { aid: { t: aid.t, c: aid.c, lost: speak - kept } } : {}) }
+  return { j, s, n: s[0] + kept, good: text(r.good), work: text(r.work), ...(text(r.up) ? { up: text(r.up) } : {}), ...(aid?.c ? { aid: { t: aid.t, c: aid.c, lost: speak - kept } } : {}) }
 }
 
 export const evOf = (l: SessionLog): Evaluation | null => {

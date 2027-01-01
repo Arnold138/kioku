@@ -25,6 +25,8 @@ export interface TalkDetail {
   /** longueur de ses phrases à lui, en signes : la médiane et la plus longue */
   len: number; max: number
   errs: TalkError[]
+  /** v1.77 : parmi elles, les petites fautes (absent = aucune, ou conversation plus ancienne) */
+  light?: number
   /** combien de fois chaque particule est sortie dans ses phrases à lui */
   use: Record<string, number>
 }
@@ -62,7 +64,8 @@ export function detail(txt: string, scene: string, own: string[]): TalkDetail {
   for (const l of lines) { const e = errorOf(l); if (e && !errs.some((x) => x.ok === e.ok || (e.why && x.why === e.why))) errs.push(e) }
   // sans point, la transcription colle parfois tout un tour : on ne garde pas ces longueurs-là
   const sizes = own.map((l) => l.replace(/[、。！？!?\s]/g, '').length).filter((n) => n > 0 && n <= 45)
-  return { scene, jp, fr: said.length - jp, len: middle(sizes), max: Math.max(0, ...sizes), errs, use: usesOf(own) }
+  const light = Math.min(errs.length, Number(/^petites fautes : (\d+)$/m.exec(txt)?.[1] ?? 0))
+  return { ...(light ? { light } : {}), scene, jp, fr: said.length - jp, len: middle(sizes), max: Math.max(0, ...sizes), errs, use: usesOf(own) }
 }
 
 /** Les phrases dites par Arnold (lignes « A: »), sans les espaces que la reconnaissance vocale ajoute. */

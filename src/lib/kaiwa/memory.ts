@@ -26,7 +26,7 @@ export interface SessionLog {
   mode: 'fluide' | 'strict'
   /** v1.47 : niveau choisi, et note de la conversation (estimate.ts). Rangés ici parce qu'une ancienne version garde les séances telles quelles. */
   j?: string
-  ev?: { j: string; s: number[]; n: number; good: string; work: string; aid?: { t: number; c: number; lost: number } }
+  ev?: { j: string; s: number[]; n: number; good: string; work: string; up?: string; aid?: { t: number; c: number; lost: number } }
   /** v1.47.2 : objectifs revérifiés à la fin (goals.ts) : ceux qui sont réussis, et le nombre de phrases dites pour chacun */
   gl?: { ok: number[]; n: number[] }
   /** v1.51 : discussion libre, quelques phrases qu'il a dites, pour que Sora demande la suite */

@@ -4,6 +4,19 @@ Flashcards de japonais avec **répétition espacée** (comme Anki), une interfac
 
 Application web installable (PWA), hébergée gratuitement sur **GitHub Pages**. Elle fonctionne aussi **hors ligne**.
 
+## Nouveautés de la version 1.77 — Des corrections à la bonne mesure
+
+- **Une petite faute = une petite remarque.** Une particule oubliée ou fausse, un mot qui manque : Sora te le dit en une phrase (« N'oublie pas la particule を »), puis répond à ce que tu as raconté. Tu ne redis rien.
+- **Sora s'arrête seulement pour une vraie faute** : on ne comprend pas ta phrase, elle dit autre chose, ou sa grammaire ne tient pas. Cela remplace « reprise à chaque erreur » (v1.50.1).
+- **Trois phrases, une seule fausse ?** Tu ne redis que celle-là, en deux essais au plus.
+- **Une petite faute ne rend plus ta phrase fausse.** Dans ton pourcentage de phrases justes, elle compte pour un quart de faute, et elle ne fait plus baisser la difficulté.
+- **Ta note juge toute la phrase.** Une phrase longue et claire avec une particule oubliée reste une bonne phrase.
+- **« En progrès », sous ta note** : ce que tu fais mieux que dans tes notes d'avant, avec une phrase de ta conversation.
+
+**À savoir** : en mode Messages, la discussion ne s'arrêtait déjà pas ; quand la faute est petite, la correction sous ta bulle dit maintenant « Petite faute ». Un を oublié dans une phrase polie est maintenant signalé (avant, il était accepté). Si Sora t'a déjà répondu quand la faute est trouvée, il la dit au début de sa réplique suivante. Tes anciennes notes ne changent pas.
+
+**Sécurité** : format de sauvegarde inchangé, copie `kioku:backup:avant-v1.77` prise au premier lancement.
+
 ## Nouveautés de la version 1.76 — Les thèmes de Sora en dessins
 
 - **Fini la longue liste de textes.** Sous « Discussion libre », trois boutons : **Voyage**, **Discuter** et **Jouer**. C'est pareil à voix haute et en mode Messages.

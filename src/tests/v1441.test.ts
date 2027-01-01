@@ -51,8 +51,8 @@ describe('v1.44.1 — consignes de Sora', () => {
   for (const mode of ['fluide', 'strict'] as const) {
     it(`le prompt reprend les phrases fausses même comprises (${mode})`, () => {
       const p = buildPrompt(ctx({ mode }))
-      expect(p).toContain("même si tu l'as comprise")
-      expect(p).toContain('compréhensible mais incorrecte')
+      expect(p).toContain("tu ne fais pas comme si de rien n'était")
+      expect(p).toContain('une phrase **cassée**')
       expect(p).toContain("Tu restes en français tant qu'il n'a pas dit « c'est bon »")
       expect(p).toContain('MODE EXPLICATION')
     })
