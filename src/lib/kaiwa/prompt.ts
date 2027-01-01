@@ -430,6 +430,9 @@ export function slipNote(c: CheckResult, late = false, trick = ''): string {
     : `[Kioku] ${name}. Arnold a dit 「${heard}」${light ? ' : on comprend très bien, sa phrase compte comme une vraie réponse.' : ' : tel quel, ça ne passe pas.'}${meant} Il n'a pas entendu ta réplique d'avant : recommence-la. Ta réplique : ${how}, en répondant à ce qu'il a voulu raconter, comme d'habitude. ${not}`
 }
 
+/** v1.78 : un bruit a coupé la remarque avant la fin de sa partie en français. */
+export const SLIP_CUT_NOTE = "[Kioku] Un bruit t'a coupé au milieu de ta remarque : Arnold n'a rien dit et il ne l'a pas entendue en entier. Reprends-la depuis le début, en français, en 2 ou 3 phrases courtes, puis réponds-lui en japonais dans la même réplique. Ne mentionne pas cette note."
+
 /** v1.44.1 : mode explication. Sora passe en français et y reste jusqu'à ce qu'Arnold dise « c'est bon ». */
 export function explainNote(c?: { heard?: string; said?: string; correct?: string; correct_kana?: string; fr?: string; explain?: string; trick?: string }, asked = false, q?: { question?: string; sora?: string; mine?: string }, stay = ''): string {
   if (q?.question) return helpNote(c, q, stay)

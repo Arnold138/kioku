@@ -195,6 +195,13 @@ export function splitSlip(text: string): [string, string] | null {
   return m && (m[2].match(/[\u3040-\u30ff\u4e00-\u9fff]/g) ?? []).length >= 2 ? [t.slice(0, m[1].length).trim(), t.slice(m[1].length).trim()] : null
 }
 
+/** v1.78 : pendant une pause, Sora donne (ou redonne) un bout de la phrase à redire : la scène n'a pas repris. */
+export function stillTeaching(text: string, correct = ''): boolean {
+  if (/(redi[st]|redire|r[ée]p[èe]t|essaie|essaye|à toi|(premi[èe]re|deuxi[èe]me|seconde) partie)/i.test(text)) return true
+  const jp = bare(text.replace(/「[^」]*」|«[^»]*»/g, '').replace(/^[\s\S]*[a-zà-ÿ]/i, '')).replace(/[:;»"'’]/g, '')
+  return jp.length >= 2 && bare(correct).includes(jp)
+}
+
 /** v1.44.1 : « on va un peu plus loin » → il veut que ça monte d'un cran. */
 export const asksHarder = (t: string) =>
   /(plus loin|plus difficile|plus dur\b|augmente|monte (un peu )?le niveau|niveau au-dessus|plus compliqu)/i.test(t)

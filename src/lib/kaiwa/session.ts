@@ -10,7 +10,7 @@ import { needFor } from './scenes'
 import { EchoGuard, isEcho } from './echo'
 import { STAY_EVERY, stayNote, watchOf, type Game, type Lies, type Watch } from './activities'
 import { ideaTexts, isCopy, oral } from './oral'
-import { startNote, emptyNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, slipNote, resumeNote, harderNote } from './prompt'
+import { startNote, emptyNote, closeNote, nextGoalNote, repeatNote, tooHardNote, silenceNote, voiceHelpNote, struggleNote, explainNote, slipNote, SLIP_CUT_NOTE, resumeNote, harderNote } from './prompt'
 import { asksDeeper, deeperNote, DepthCoach, lastTold, RESUME_CHAT } from './chat'
 import { backNote, threadNote, carCommand, carTalk, REVIEWING, UNHEARD, type CarCommand, chime, retryDelay, STUCK_BYTES } from './car'
 import { CarEar } from './carear'
@@ -18,7 +18,7 @@ import { RoomEar } from './room'
 import { hunks, withHeard } from './hear'
 import { tripNote, type Take } from './trip'
 import { cutAloud, aloudNote } from './aloud'
-import { bare, explainOf, isLight, needsPause, isSlip, slipTip, trickOf, splitSlip, graveErrors, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, deniesFault, saidRight, doubtful, broken, speaksFrench, type CheckResult } from './struggle'
+import { bare, explainOf, stillTeaching, isLight, needsPause, isSlip, slipTip, trickOf, splitSlip, graveErrors, StruggleWatch, realErrors, asksExplain, saysDone, asksHarder, asksEasier, asksSlower, sameAsSaid, wantsHelp, deniesFault, saidRight, doubtful, broken, speaksFrench, type CheckResult } from './struggle'
 
 
 /** v1.45.2 : la limite gratuite de Google (quota, 429) */
@@ -318,6 +318,12 @@ export class KaiwaSession {
   private explainAt = 0
   /** v1.78 : la pause vient d'une faute (il n'a rien demandé) : la scène reprend dès que sa phrase est redite */
   private fixing = false
+  /** la phrase à redire, et sa dernière réplique avant la pause */
+  private fix = { correct: '', line: 0 }
+  private startFix(c: CheckResult | null) {
+    this.fixing = true
+    this.fix = { correct: c?.correct ?? '', line: this.seq }
+  }
   private busy = false
   /** v1.47 : le plus haut palier où Sora peut remonter seule (il monte si Arnold demande « plus loin ») */
   private ceil: Level
@@ -555,8 +561,9 @@ export class KaiwaSession {
     // v1.77 : une petite faute jugée trop tard ouvre la réplique suivante, jamais celle d'après
     const due = this.slipDue && !this.s.explaining && this.turnNo - this.slipDue.turn <= 1 ? this.slipDue.c : null
     this.slipDue = null
-    if (due) this.startSlip(true)
-    const n = [due && slipNote(due, true, this.trick(due)), this.goalNote()].filter(Boolean).join(' ')
+    const trick = due ? this.trick(due) : ''
+    if (due) this.startSlip(true, `${slipTip(due)} ${trick}`)
+    const n = [due && slipNote(due, true, trick), this.goalNote()].filter(Boolean).join(' ')
     if (n) this.sendText(n, false)
   }
 
@@ -1031,9 +1038,25 @@ export class KaiwaSession {
    */
   private lesson: { from: number; on: boolean; again: boolean } | null = null
   private teaching(): boolean {
+    // v1.78 : la partie en français d'une remarque aussi, pas la réponse en japonais qui suit
+    if (this.remark && !this.o.ptt && this.player.playing && Date.now() < this.remark.until) return true
     if (!this.s.explaining || this.o.ptt) return false
     // elle prépare son explication, puis elle parle (français compris dans ses réponses suivantes)
     return this.player.playing || (this.modelStarted && !this.dropOld) || (!!this.lesson && !this.lesson.on && Date.now() - this.lesson.from < LESSON_WAIT)
+  }
+  /** v1.78 : la remarque en cours, et jusqu'à quand dure à peu près sa partie en français (0 : pas commencée). */
+  private remark: { ms: number; until: number; again: boolean } | null = null
+  private resumeRemark(): boolean {
+    const r = this.remark
+    if (!r?.until || Date.now() >= r.until || r.again || this.s.explaining || this.o.ptt || this.o.car) return false
+    const last = this.s.lines[this.s.lines.length - 1]
+    if (last?.who === 'me' && !last.done) this.set({ lines: this.s.lines.slice(0, -1) })
+    this.sendText(SLIP_CUT_NOTE, true)
+    this.remark = { ...r, until: 0, again: true }
+    this.slip = { at: Date.now(), on: false }
+    this.turnActed = true
+    this.set({ status: 'thinking', saved: (this.s.saved ?? 0) + 1 })
+    return true
   }
   /** Un mot parti juste avant l'explication l'a quand même coupée : elle la reprend, une seule fois. */
   private resumeLesson(): boolean {
@@ -1117,7 +1140,10 @@ export class KaiwaSession {
           this.expectUntil = 0
           // les tout premiers instants peuvent encore être la fin de sa réplique d'avant
           if (this.lesson && Date.now() - this.lesson.from > 700) this.lesson.on = true
-          if (this.slip && Date.now() - this.slip.at > 300) this.slip.on = true
+          if (this.slip && Date.now() - this.slip.at > 300) {
+            this.slip.on = true
+            if (this.remark && !this.remark.until) this.remark.until = Date.now() + this.remark.ms
+          }
           this.player.push(buf, rate)
           this.noteWait()
           if (this.s.status !== 'speaking') this.set({ status: 'speaking' })
@@ -1129,7 +1155,7 @@ export class KaiwaSession {
       if (out && !this.s.paused && !(this.slip && this.dropOld) && !this.selfTalk && !this.aloud) { this.appendTo('sora', out); this.hushAloud() }
       const inp = (sc.inputTranscription as { text?: string } | undefined)?.text
       // le bruit qui vient de couper l'explication, transcrit après coup : ce n'est pas une phrase à lui
-      if (inp && !(this.lesson?.again && !this.lesson.on)) {
+      if (inp && !(this.lesson?.again && !this.lesson.on) && !(this.remark?.again && !this.remark.until)) {
         this.selfTalk = false
         this.appendTo('me', inp)
         this.clearSilence()
@@ -1157,9 +1183,10 @@ export class KaiwaSession {
         if (this.slip && Date.now() - this.slip.at < SLIP_CUT) {
           // c'était encore l'ancienne réplique : la remarque n'a pas commencé
           this.slip.on = false
+          if (this.remark) this.remark.until = 0
           if (last && last.who === 'sora' && !this.checked.has(last.id)) this.set({ lines: this.s.lines.filter((l) => l.id !== last.id) })
         }
-        if (this.resumeLesson()) return
+        if (this.resumeLesson() || this.resumeRemark()) return
       }
       if (sc.turnComplete) {
         if (this.lesson?.on) this.lesson = null
@@ -1199,7 +1226,9 @@ export class KaiwaSession {
    */
   private slip: { at: number; on: boolean } | null = null
   private slipDue: { c: CheckResult; turn: number } | null = null
-  private startSlip(on: boolean) {
+  private startSlip(on: boolean, said = '') {
+    // environ 14 signes par seconde en français
+    this.remark = said ? { ms: said.length * 70, until: 0, again: false } : null
     this.slip = { at: Date.now(), on }
     this.set({ slips: (this.s.slips ?? 0) + 1 })
   }
@@ -1228,9 +1257,10 @@ export class KaiwaSession {
     const last = this.s.lines[this.s.lines.length - 1]
     if (last?.who === 'sora' && (held || !this.checked.has(last.id))) this.set({ lines: this.s.lines.slice(0, -1) })
     this.clearSilence()
-    this.startSlip(false)
+    const trick = this.trick(c)
+    this.startSlip(false, `${slipTip(c)} ${trick}`)
     this.set({ status: 'thinking', stuck: false, hints: undefined, hintsState: undefined })
-    this.sendText(slipNote(c, false, this.trick(c)), true)
+    this.sendText(slipNote(c, false, trick), true)
   }
 
   private nudgedEmpty = false
@@ -1243,8 +1273,9 @@ export class KaiwaSession {
     }
     // une remarque dite d'elle-même compte pareil, sauf si elle fait redire (là, c'est une vraie pause)
     // v1.78 : après une phrase redite, « Voilà ! », puis le japonais : la scène a repris
-    const own = this.s.explaining && !this.fixing ? undefined : [...this.s.lines].reverse().find((x) => x.who === 'sora' && !this.checked.has(x.id))
-    const slip = !!this.slip || (!!own && !PAUSE_WORDS.test(own.text) && !/(redis|r[ée]p[èe]te)/i.test(own.text) && !!splitSlip(own.text))
+    const redone = this.fixing && this.s.lines.some((l) => l.who === 'me' && l.id > this.fix.line)
+    const own = this.s.explaining && !redone ? undefined : [...this.s.lines].reverse().find((x) => x.who === 'sora' && !this.checked.has(x.id))
+    const slip = !!this.slip || (!!own && !PAUSE_WORDS.test(own.text) && !/(redis|r[ée]p[èe]te)/i.test(own.text) && !(this.fixing && stillTeaching(own.text, this.fix.correct)) && !!splitSlip(own.text))
     this.slip = null
     if (slip) {
       // la remarque et la réponse deviennent deux répliques : la traduction et les mots à toucher marchent sur la réponse
@@ -1266,7 +1297,8 @@ export class KaiwaSession {
       // v1.44.1 : l'écran suit la langue de Sora (français = explication en cours, japonais = scène reprise)
       // v1.63 : en voiture, chaque réplique est suivie de sa traduction. Elle passait pour une explication, et le
       // correcteur restait éteint pendant tout le trajet.
-      const scene = ja || slip || (!!this.o.car && carTalk(text))
+      // v1.78 : hors voiture aussi, avec l'aide à voix haute
+      const scene = (ja && !(this.fixing && stillTeaching(text, this.fix.correct))) || slip || ((!!this.o.car || !!this.o.voiceHelp) && !this.fixing && carTalk(text))
       if (text && !this.reviewing && Date.now() - this.explainAt > 4000 && !!this.s.explaining === scene) this.set({ explaining: !scene })
       this.countSaid(text)
       const prior = lines[lines.findIndex((l) => l.id === last.id) - 1]
@@ -1470,7 +1502,7 @@ export class KaiwaSession {
       const lvlNote = `[Kioku] Palier à utiliser pour ta réplique : ${this.lv.level}.`
       const base = t.silent ? `[Kioku] Arnold n'a rien dit depuis 10 secondes. ${lvlNote}` : t.note ? `${t.note} ${lvlNote}` : lvlNote
       const explaining = this.s.explaining && this.fixing && !t.note
-        ? "[Kioku] PAUSE en cours : Arnold vient de redire la phrase, ou te pose une question. Une question : réponds en français. S'il reste une deuxième partie à lui faire dire : donne-la, avec son explication en français. Sinon, bien dite ou non, reprends la scène en japonais : toute ta réplique est en japonais. "
+        ? "[Kioku] PAUSE en cours : Arnold vient de redire la phrase, ou te pose une question. Une question : réponds en français. S'il reste une deuxième partie à lui faire dire : donne-la, avec son explication en français. Sinon, bien dite ou non, reprends la scène en japonais : toute ta réplique est en japonais. " + (this.fix.correct ? `La phrase entière : 「${this.fix.correct}」. ` : '')
         : this.s.explaining ? "[Kioku] MODE EXPLICATION en cours : réponds en français. Si Arnold dit « c'est bon » (ou « j'ai compris », « on reprend »), repasse en japonais et reprends la scène là où elle s'était arrêtée. " : ''
       const text = explaining + (this.strictNote ? `${this.strictNote} ${base}` : base)
       this.strictNote = ''
@@ -1491,7 +1523,7 @@ export class KaiwaSession {
       if (this.s.explaining && deniesFault(heard)) this.undoFault()
       if (this.s.explaining && heard && saysDone(heard) && !asksExplain(heard)) this.set({ explaining: false })
       // v1.78 : Sora a repris en japonais → la pause est finie, comme en Direct
-      if (this.s.explaining && !t.note && t.wav && r.lang !== 'fr') this.set({ explaining: false })
+      if (this.s.explaining && !t.note && t.wav && r.lang !== 'fr' && !(this.fixing && stillTeaching(r.reply, this.fix.correct))) this.set({ explaining: false })
       if (!this.s.explaining && !t.note && heard && wantsHelp(heard)) {
         // v1.45.3 : il pose une question en français → Sora y répond vraiment, en français
         this.set({ explaining: true })
@@ -1510,7 +1542,7 @@ export class KaiwaSession {
         // phrase fausse que Sora allait laisser passer → elle s'arrête et explique en français
         this.noteCheck(chk)
         this.set({ explaining: true, pauses: (this.s.pauses ?? 0) + 1 })
-        this.fixing = true
+        this.startFix(chk)
         const r2 = await call<StrictReply>('strict', { system: this.o.system, history: [...this.history, { role: 'user', text: heard || chk.heard || '' }], text: explainNote({ ...chk, heard: heard || chk.heard, trick: this.trick(chk) }), sec: 3 })
         r = { ...r, reply: r2.reply, kana: r2.kana, fr: r2.fr, lang: 'fr' }
       } else if (chk) {
@@ -1944,7 +1976,7 @@ export class KaiwaSession {
       // Sora a déjà commencé la pause d'elle-même : on la laisse finir au lieu de la faire recommencer
       this.turnActed = true
       this.explainAt = Date.now()
-      this.fixing = true
+      this.startFix(c)
       this.set({ explaining: true, stuck: false, hints: undefined, hintsState: undefined, pauses: (this.s.pauses ?? 0) + 1 })
       this.releaseGate()
     } else if (wrong) {
@@ -2031,8 +2063,11 @@ export class KaiwaSession {
     this.explainAt = Date.now()
     this.clearSilence()
     this.slip = this.slipDue = null
-    this.fixing = !asked
-    const note = explainNote(c ? { ...c, trick: this.trick(c) } : undefined, asked, q, this.stay)
+    if (asked) this.fixing = false
+    else this.startFix(c)
+    this.remark = null
+    // il demande l'explication : l'astuce est redonnée, même déjà dite
+    const note = explainNote(c ? { ...c, trick: asked ? trickOf(c) : this.trick(c) } : undefined, asked, q, this.stay)
     if (this.o.mode === 'fluide') {
       this.player.stop()
       this.sendText(note, true)

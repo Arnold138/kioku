@@ -9,11 +9,12 @@ import { emptyState, mergeStates, sanitize } from '../lib/state'
 import { buildPrompt, explainNote, FRENCH, slipNote, struggleNote, type PromptCtx } from '../lib/kaiwa/prompt'
 import { explainOf, isLight, isSlip, slipTip, trickOf, type CheckResult } from '../lib/kaiwa/struggle'
 import { accuracy } from '../lib/kaiwa/result'
+import { precisePoint } from '../lib/kaiwa/memory'
 import { fixOf } from '../lib/kaiwa/messages'
 import { sceneById } from '../lib/kaiwa/scenes'
 
 const h = vi.hoisted(() => ({
-  mic: null as null | ((pcm: ArrayBuffer, peak: number) => void), check: null as unknown, wait: 0, strict: [] as Array<Record<string, unknown>>, said: [] as string[], reply: {} as unknown,
+  mic: null as null | ((pcm: ArrayBuffer, peak: number) => void), check: null as unknown, wait: 0, playing: false, strict: [] as Array<Record<string, unknown>>, said: [] as string[], reply: {} as unknown,
 }))
 vi.mock('../lib/kaiwa/api', () => ({
   KaiwaError: class extends Error { constructor(m: string, public kind = 'other') { super(m) } },
@@ -32,7 +33,7 @@ vi.mock('../lib/kaiwa/audio', async (orig) => ({
   ...(await orig<typeof import('../lib/kaiwa/audio')>()),
   newAudioContext: () => ({ state: 'running', resume: async () => {} }),
   openMic: async (cb: (pcm: ArrayBuffer, peak: number) => void) => { h.mic = cb; return { stop() {} } },
-  Player: class { speed = 1; playing = false; unlock = async () => {}; push() {} flush() {} stop() {} close() {} level() { return 0 } },
+  Player: class { speed = 1; get playing() { return h.playing } unlock = async () => {}; push() {} flush() {} stop() {} close() {} level() { return 0 } },
 }))
 import { KaiwaSession, type Snapshot } from '../lib/kaiwa/session'
 
@@ -78,7 +79,7 @@ async function talk(heard: string, check: Partial<CheckResult> | null, reply: st
   await go(50)
 }
 
-beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('WebSocket', FakeWs); h.wait = 0; h.strict = []; h.said = [] })
+beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('WebSocket', FakeWs); h.wait = 0; h.playing = false; h.strict = []; h.said = [] })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 /** Google coupe la réplique en cours, finit ce tour, puis Sora dit sa nouvelle réplique. */
@@ -186,6 +187,73 @@ describe('v1.78 — expliquer sans faire répéter', () => {
     await speak(SHORT, short)
     expect(sent('FAUTE EN PASSANT')).toBe(1)
     await s.stop()
+  })
+})
+
+describe('v1.78 — la pause et la remarque vont au bout', () => {
+  const pause = async (first: string) => {
+    const s = await open()
+    await speak(BIG, big)
+    await redo(first)
+    await go(5000)
+    return s
+  }
+  it('« Tu peux la redire ? » suivi de la phrase : la pause reste ouverte', async () => {
+    const s = await pause('Ah, pas tout à fait ! Ça veut dire autre chose. Tu peux la dire ? 来週友達と一緒に。')
+    expect(snap.explaining).toBe(true)
+    await s.stop()
+  })
+  it('la deuxième partie ne referme pas la pause, la reprise de la scène si', async () => {
+    const s = await pause('Attends, petite pause. 「来週友達と一緒に」. Répète.')
+    await talk('来週友達と一緒に', null, 'Très bien ! Ensuite, ça veut dire aller manger. 京都の有名な野菜を食べに行きたいです。')
+    expect(snap.explaining).toBe(true)
+    await go(5000)
+    await talk('京都の有名な野菜を食べに行きたいです', null, 'Voilà ! いいですね。だれと？')
+    expect(snap.explaining).toBe(false)
+    await s.stop()
+  })
+  const voiceSent = () => ws().sent.filter((x) => x.includes('realtimeInput') && !/"data":"A+=*"/.test(x)).length
+  const loud = () => new Int16Array(1600).fill(9000).buffer
+  const noise = async () => { const n = voiceSent(); for (let i = 0; i < 8; i++) { h.mic!(loud(), 0.6); await go(100) } return voiceSent() - n }
+  it('un bruit ne coupe pas la remarque en français ; pendant la réponse en japonais, il peut reprendre la parole', async () => {
+    const s = await open()
+    await speak(SHORT, short)
+    content({ interrupted: true }); content({ turnComplete: true })
+    await go(400)
+    h.playing = true
+    content({ ...audio, outputTranscription: { text: '「野菜の京都」, ça veut dire' } })
+    expect(await noise()).toBe(0)
+    await go(14000)
+    expect(await noise()).toBeGreaterThan(0)
+    await s.stop()
+  })
+  it('remarque coupée quand même : Sora la reprend, une seule fois', async () => {
+    const s = await open()
+    await speak(SHORT, short)
+    content({ interrupted: true }); content({ turnComplete: true })
+    await go(1600)
+    for (let i = 0; i < 2; i++) {
+      content({ ...audio, outputTranscription: { text: '「野菜の京都」, ça veut dire' } })
+      await go(500)
+      content({ interrupted: true })
+      if (!i) content({ inputTranscription: { text: 'おはよう。' } })
+      content({ turnComplete: true })
+      expect(sent('au milieu de ta remarque')).toBe(1)
+      await go(1600)
+    }
+    expect(snap.lines.some((l) => l.text.includes('おはよう'))).toBe(false)
+    await s.stop()
+  })
+  it('aide à voix haute : une réplique suivie de sa traduction n’éteint plus le correcteur', async () => {
+    const s = await open({ voiceHelp: true })
+    await go(5000)
+    await talk('山に行きました', { verdict: 'ok' }, 'いいですね。だれと行きましたか？ C’est bien. Avec qui ?')
+    expect(snap.explaining).toBeFalsy()
+    await s.stop()
+  })
+  it('l’astuce ne change pas le point faible retenu', () => {
+    const e = { point: 'particule', correct: '公園で友達に会いました', explain: 'Il faut で.' }
+    expect(precisePoint({ ...e, explain: `${e.explain} Astuce : Tu fais quelque chose : で. Tu y vas : に.` })).toBe(precisePoint(e))
   })
 })
 
