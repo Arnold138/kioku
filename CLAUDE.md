@@ -8,7 +8,9 @@ App de flashcards japonais (React, TypeScript, Vite, PWA) utilisée tous les jou
 - Ne change ni la clé `kioku:v1`, ni `v: 1`. Dans la sauvegarde (`src/lib/state.ts`), ajoute seulement des champs optionnels : pas de renommage, de suppression ni de changement de sens.
 - Pas de nouveau champ racine dans `AppState` : l'historique va dans `ach`, avec une clé préfixée.
 - Changer la valeur par défaut d'un réglage existant n'a aucun effet sur les sauvegardes déjà faites : il faut un nouveau champ.
-- **Un push sur `main` met l'app en ligne.** Travaille sur une branche, ouvre une pull request et laisse Arnold la valider. Seule exception : « Amélioration du jour pour Kioku », la tâche quotidienne qu'Arnold a autorisée à publier seule, avec ses propres vérifications.
+- **Un push sur `main` met l'app en ligne.** Arnold a demandé le 01/01/2027 de publier directement, sans attendre son accord. Dans l'ordre : une branche, une pull request, le vérificateur sans rien « À corriger », les tests GitHub au vert, la copie de la sauvegarde d'Arnold, puis la fusion. Jamais de push direct sur `main`.
+- **La copie de la sauvegarde** : avant de fusionner un changement de l'app, copie la ligne de `kioku_state` dans la table `kioku_backups` de Supabase (elle n'est pas décrite dans ce dépôt : regarde d'abord ses colonnes), puis relis la copie (même nombre de cartes). Si tu n'as pas accès à Supabase, ne fusionne pas : dis-le à Arnold. Ne mets jamais sa sauvegarde dans ce dépôt, il est public.
+- **Plusieurs personnes modifient Kioku.** Avant de fusionner, récupère le dernier `main` et relance les tests s'il a bougé.
 
 ## Cadrer la demande
 
@@ -38,11 +40,19 @@ Ce résumé n'est pas une demande d'accord : continue sans attendre, sauf si un 
 
 Un changement qui ne touche pas l'app (documentation, GitHub Actions) n'a pas besoin de nouvelle version.
 
+## Le vérificateur (obligatoire avant chaque pull request)
+
+- Lance l'agent `verificateur` (`.claude/agents/verificateur.md`) avec la demande d'Arnold et la branche, même pour une petite modification. S'il n'est pas dans ta liste d'agents, lance un agent général avec ce fichier comme consignes. Arnold a demandé ce sous-agent : pas besoin de son accord.
+- Si un texte japonais ou français a changé, lance d'abord le correcteur.
+- Corrige ce qu'il trouve, puis relance-le sur les corrections. Ouvre la pull request quand il ne reste rien « À corriger », et mets-y son verdict.
+- La tâche quotidienne garde ses propres vérifications.
+
 ## Le correcteur (obligatoire pour tout texte japonais ou français)
 
 Arnold apprend avec ces cartes : une traduction fausse est le pire des bugs.
 
 - Mot, phrase, exemple ou explication ajouté ou modifié dans `src/data` : lance l'agent `correcteur` (`.claude/agents/correcteur.md`) sur la liste donnée par `node scripts/correcteur/verifier.mjs`, applique ses corrections, puis `node scripts/correcteur/verifier.mjs --ok`. Arnold a demandé ce sous-agent : pas besoin de son accord. Le test v172 échoue si une ligne n'est pas relue.
+- Texte japonais, ou son explication, écrit dans le code (`src/lib/kaiwa`, `conjugate.ts`, `exam.ts`…) : même relecture. Aucun test ne le rappelle, car le script ne regarde que `src/data`.
 - Jamais `--ok` sans relecture.
 - Deux mots n'ont jamais la même traduction. Mots de sens proche ou qui se prononcent pareil : une précision entre parenthèses dans `fr`, et le groupe dans `src/data/nuances.json` (90 caractères au plus par explication).
 - Pas de japonais ni de symbole dans le `fr` d'un mot : la voix le lit. Après un changement de `fr`, relance `scripts/voix/fr.py` puis `manifest.py`.
